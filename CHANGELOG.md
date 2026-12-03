@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Song notifications: an unrated library song shows a small grey `?` right of the title, where a rating
+  goes, instead of an `unrated` line under the artist and album
+
 ## [1.96.2] - 2026-12-02
 
 ### Fixed

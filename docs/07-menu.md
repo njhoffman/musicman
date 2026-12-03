@@ -157,8 +157,8 @@ when it runs, so it follows each commit.
 service loads, for continuing a `musicman shuffle` past the tracks it started. It shows a notification when a new track starts in MPD or
 the Spotify desktop app; pausing, seeking, or the volume never notify, and each notification replaces the
 last. The summary is the title; right of it, on the same line, the heart when the song is in Liked Songs
-(the bar's Nerd Font glyph and `bar.colors.heart`) and the rating as a number (none for an unrated song or
-one outside the library). The heart is drawn in `daemon.glyphFont` (polybar's FiraCode Nerd Font Mono by
+(the bar's Nerd Font glyph and `bar.colors.heart`) and the rating as a number (a small grey `?` for an
+unrated library song, nothing for one outside the library). The heart is drawn in `daemon.glyphFont` (polybar's FiraCode Nerd Font Mono by
 default), since fonts such as Arial have symbols of their own at that code point that font fallback would
 otherwise pick. That part goes in the `x-notifyd-title-end`
 hint, which [notifyd](https://github.com/njhoffman/notifyd) draws right-aligned and quieter than the title
@@ -166,7 +166,7 @@ hint, which [notifyd](https://github.com/njhoffman/notifyd) draws right-aligned 
 Spotify is asked (one request shared with the bar) and the notification waits up to a second for the answer,
 else it goes by the Liked Songs cached at the last sync, the local likes (`sync.likedPlaylistId`) and the
 confirmed exports. The body is the artist and album, then the song's
-`daemon.fields` (context, mood, picks by default) as tags colored like the menu's, `unrated`, or `not in library`
+`daemon.fields` (context, mood, picks by default) as tags colored like the menu's, or `not in library`
 for a Spotify song without a library match (by its Spotify id). The image is the cover (`daemon.icon`, sent as the `image-path` hint), the
 same one the menu shows. The app name is `musicman` and the player (`mpd` or `spotify`) is in the
 `x-musicman-player` hint, for notification server rules; how long a notification shows is up to the

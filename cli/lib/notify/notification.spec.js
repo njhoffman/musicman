@@ -88,15 +88,15 @@ describe('Notify Daemon', () => {
       expect(args.some(arg => /^--icon|^--hint=string:image-path/.test(arg))).to.equal(false);
     });
 
-    it('should mark unrated songs and songs not in the library, escaping markup', () => {
+    it('should mark songs not in the library, and leave unrated to the title, escaping markup', () => {
       const unrated = buildNotification(
         { ...notice, rating: null, meta: {}, artist: 'A & B' },
         daemon
       ).args;
-      expect(unrated.slice(-2)).to.deep.equal([
-        'Fade Into You',
-        '<b>A &amp; B</b>  ·  So Tonight\n<span foreground="#7f8796">unrated</span>'
-      ]);
+      expect(unrated.slice(-2)).to.deep.equal(['Fade Into You', '<b>A &amp; B</b>  ·  So Tonight']);
+      expect(unrated).to.include(
+        '--hint=string:x-notifyd-title-end:<span size="small" foreground="#7f8796">?</span>'
+      );
       const remote = buildNotification(
         { ...notice, rating: null, inLibrary: false, meta: null },
         daemon
@@ -119,9 +119,14 @@ describe('Notify Daemon', () => {
       expect(titleEnd({ inLibrary: true, rating: 3.5 })).to.equal('3.5');
     });
 
-    it('should show nothing for unrated songs and songs outside the library', () => {
-      expect(titleEnd({ inLibrary: true, rating: null })).to.equal('');
-      expect(titleEnd({ inLibrary: true, rating: 'abc' })).to.equal('');
+    it('should show a small question mark for an unrated library song', () => {
+      const mark = '<span size="small" foreground="#7f8796">?</span>';
+      expect(titleEnd({ inLibrary: true, rating: null })).to.equal(mark);
+      expect(titleEnd({ inLibrary: true, rating: 'abc' })).to.equal(mark);
+      expect(titleEnd({ inLibrary: true, rating: null, liked: true })).to.equal(`${heart} ${mark}`);
+    });
+
+    it('should show nothing for a song outside the library', () => {
       expect(titleEnd({ inLibrary: false, rating: null })).to.equal('');
     });
 

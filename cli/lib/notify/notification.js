@@ -47,6 +47,9 @@ const valuesOf = value => _.compact(_.map(`${_.isNil(value) ? '' : value}`.split
 const trackKey = (source, track) =>
   track ? `${source}:${track.trackId || track.file || `${track.artist}-${track.title}`}` : null;
 
+// what an unrated library song shows where the rating goes: a small question mark, dimmed
+const unratedMark = `<span size="small" foreground="${tones.ignore}">?</span>`;
+
 // Pango markup of a glyph in a color, in font when one is given
 const colored = (color, text, font) =>
   `<span ${font ? `font_family="${escapeMarkup(font)}" ` : ''}foreground="${escapeMarkup(
@@ -56,21 +59,22 @@ const colored = (color, text, font) =>
 /**
  * What goes right of the title (Pango markup, for notifyd's x-notifyd-title-end hint): the bar's heart
  * (status/bar.js glyph and color) when the song is in Liked Songs, then the rating of a rated library
- * song as a number (unrated ones have none: the body says so); '' when there is nothing to show. The
+ * song as a number, or a small question mark for an unrated one; '' when there is nothing to show. The
  * heart is drawn in font (a Nerd Font; '' for the daemon's own).
  */
 const titleEnd = (notice, colors = barSettings({}).colors, font = defaultGlyphFont) => {
   const value = Number(notice.rating);
   return _.compact([
     notice.liked ? colored(colors.heart, glyphs.heart, font) : null,
-    notice.inLibrary && value ? value.toFixed(1) : null
+    notice.inLibrary ? (value ? value.toFixed(1) : unratedMark) : null
   ]).join(' ');
 };
 
 /**
  * The command and arguments that show a song notification: the title as the summary, with the heart
  * and rating right of it (titleEnd, in notifyd's x-notifyd-title-end hint, which other daemons
- * leave out), and as the body (Pango markup) the artist and album, then each of daemon.fields as colored
+ * leave out), and as the body (Pango markup) the artist and album, 'not in library' for a song outside
+ * it, then each of daemon.fields as colored
  * tags. The app name is musicman and the player (mpd, spotify) goes in the x-musicman-player hint, so
  * daemon rules can match songs; daemon.duration, when set, asks for a display time (else the daemon
  * decides). The cover, when daemon.icon is on, goes in the image-path hint, which daemons show as the
@@ -99,11 +103,7 @@ const buildNotification = (
       notice.artist && `<b>${escapeMarkup(notice.artist)}</b>`,
       notice.album && escapeMarkup(notice.album)
     ]).join('  ·  '),
-    notice.inLibrary
-      ? notice.rating
-        ? null
-        : `<span foreground="${tones.ignore}">unrated</span>`
-      : `<span foreground="${tones.ignore}"><i>not in library</i></span>`,
+    notice.inLibrary ? null : `<span foreground="${tones.ignore}"><i>not in library</i></span>`,
     tags.length ? tags.join(' ') : null
   ]).join('\n');
   const args = [
