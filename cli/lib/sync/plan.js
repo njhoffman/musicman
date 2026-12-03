@@ -4,6 +4,7 @@ const path = require('path');
 const { transaction } = require('../db/database.js');
 const { excludedTracks } = require('../db/exclusions.js');
 const { confirmedFiles, exportable, localTracks } = require('./localFiles.js');
+const { isrcTracks } = require('./releases.js');
 const { rejectedTracks, spotifyIdFrame } = require('./match.js');
 const {
   conflictingTargets,
@@ -23,29 +24,6 @@ const localSpotifyIds = (db, config) => {
     .all(spotifyIdFrame);
   return new Map(
     _.map(rows, ({ path: songPath, value }) => [path.join(baseDirectory, songPath), value])
-  );
-};
-
-// frame holding a song's Spotify ISRC: the spotify.fields entry for track.external_ids.isrc
-const isrcFrame = config =>
-  `TXXX.${_.get(
-    _.find(_.get(config, 'spotify.fields', []), { path: 'track.external_ids.isrc' }),
-    'name',
-    'sp_isrc'
-  )}`;
-
-// library track id of every ISRC the library's songs have, the lowest when songs of one recording are
-// linked to different tracks
-const isrcTracks = (db, config) => {
-  const rows = db
-    .prepare(
-      `SELECT i.value AS isrc, t.value AS track_id FROM song_tags i
-       JOIN song_tags t ON t.song_id = i.song_id AND t.frame_id = ?
-       WHERE i.frame_id = ? AND i.value != ''`
-    )
-    .all(spotifyIdFrame, isrcFrame(config));
-  return new Map(
-    _.map(_.groupBy(rows, 'isrc'), (group, isrc) => [isrc, _.min(_.map(group, 'track_id'))])
   );
 };
 

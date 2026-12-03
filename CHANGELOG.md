@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Song notifications, `musicman menu` and now playing find the library song of a Spotify track from
+  another release of it (a compilation or deluxe copy of the album track, with the same ISRC in the
+  playlist cache), as sync already did, instead of calling it not in the library
+
 ## [1.96.3] - 2026-12-02
 
 ### Changed

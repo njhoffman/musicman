@@ -47,6 +47,20 @@ describe('Player library lookups', () => {
     expect(libraryFileForTrack(db, config, null)).to.equal(null);
   });
 
+  it('should find the library file of another release of a song by its cached ISRC', () => {
+    db.prepare(
+      "INSERT INTO song_tags (song_id, frame_id, value) VALUES (2, 'TXXX.sp_isrc', 'US1')"
+    ).run();
+    db.prepare(
+      "INSERT INTO spotify_playlist_tracks (playlist_id, track_id, isrc) VALUES ('p3', 'best-of', 'US1')"
+    ).run();
+    expect(libraryFileForTrack(db, config, 'best-of')).to.equal('/music/Rated/a.mp3');
+    expect(
+      libraryFileForPlaying(db, config, { source: 'spotify' }, { trackId: 'best-of' })
+    ).to.equal('/music/Rated/a.mp3');
+    expect(libraryFileForTrack(db, config, 'track2')).to.equal(null);
+  });
+
   it('should find the Spotify track of a library file, only by its Spotify id frame', () => {
     expect(trackForLibraryFile(db, config, '/music/Rated/a.mp3')).to.equal('track1');
     expect(trackForLibraryFile(db, config, '/music/Rated/other.mp3')).to.equal(null);

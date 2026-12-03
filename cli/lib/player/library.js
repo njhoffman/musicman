@@ -3,16 +3,11 @@ const path = require('path');
 
 const { isLocalTrackOf } = require('../sync/localFiles.js');
 const { spotifyIdFrame } = require('../sync/match.js');
+const { releaseTrack } = require('../sync/releases.js');
 const { likedId } = require('../sync/targets.js');
 
-/**
- * The library file (absolute) linked to a Spotify track id by its TXXX.sp_track_id tag, the first one when
- * several copies share it, or null.
- */
-const libraryFileForTrack = (db, config, trackId) => {
-  if (!trackId) {
-    return null;
-  }
+// the library file (absolute) tagged with a Spotify track id, the first by path, or null
+const fileTaggedWith = (db, config, trackId) => {
   const row = db
     .prepare(
       `SELECT s.path FROM song_tags t JOIN songs s ON s.id = t.song_id
@@ -20,6 +15,23 @@ const libraryFileForTrack = (db, config, trackId) => {
     )
     .get(spotifyIdFrame, trackId);
   return row ? path.join(path.resolve(config.mpd.baseDirectory), row.path) : null;
+};
+
+/**
+ * The library file (absolute) linked to a Spotify track id by its TXXX.sp_track_id tag, the first one when
+ * several copies share it; else, for another release of a library song (a compilation of the album
+ * track, as sync/releases.js finds it from the playlist cache), that song's file; null when neither.
+ */
+const libraryFileForTrack = (db, config, trackId) => {
+  if (!trackId) {
+    return null;
+  }
+  const own = fileTaggedWith(db, config, trackId);
+  if (own) {
+    return own;
+  }
+  const release = releaseTrack(db, config, trackId);
+  return release ? fileTaggedWith(db, config, release) : null;
 };
 
 /**
