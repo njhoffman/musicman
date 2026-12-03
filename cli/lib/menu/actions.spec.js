@@ -574,10 +574,22 @@ describe('Menu song actions', () => {
       expect(rating).to.match(
         /^<span foreground="#f5c542">★★★★<\/span> {2}4\.0 .*Ambient\.Artists/
       );
-      expect(chips).to.include(' Run </span>').and.include(' Study </span>');
+      expect(chips).to.include(' Run </span>').and.include(' Study </span>');
       expect((await menu.song(remote)).status).to.deep.equal(['not in library']);
       expect(stars('4.5')).to.equal('★★★★½');
       expect(songDetails({}, ['context'])).to.deep.equal(['<span alpha="50%">unrated</span>']);
+    });
+
+    it('should keep each tag chip on one line, breaking only between chips', () => {
+      const [, chips] = songDetails({ context: 'Study', picks: 'Fix Ending' }, [
+        'context',
+        'picks'
+      ]);
+      const spans = chips.match(/<span [^>]*>[^<]*<\/span>/g);
+      expect(spans).to.have.length(2);
+      spans.forEach(span => expect(span.replace(/^<span [^>]*>/, '')).not.to.include(' '));
+      expect(spans[1]).to.include('Fix Ending');
+      expect(chips).to.include('</span>  <span');
     });
 
     it('should put details, genre, tags, ratings, like and ignore on the main menu, without tag buttons', async () => {

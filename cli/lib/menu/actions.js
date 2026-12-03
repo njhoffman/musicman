@@ -206,12 +206,17 @@ const hasValue = (meta, { field, value }) =>
 const valuesOf = (meta, field) =>
   _.compact(_.map(`${(meta && meta[field]) || ''}`.split(','), _.trim));
 
+// spaces inside a chip are no-break spaces, so rofi wraps the details only between chips, never
+// between a tag's icon and its name or inside a name of several words
+const nbsp = ' ';
+
 // a tag of the song in the details, colored per field
 const chip = (field, value) => {
   const [foreground, background] = chipColors[field] || defaultChip;
-  return `<span foreground="${foreground}" background="${background}"> ${
+  const name = escapeMarkup(value).replace(/ /g, nbsp);
+  return `<span foreground="${foreground}" background="${background}">${nbsp}${
     icons[field] || icons.tag
-  } ${escapeMarkup(value)} </span>`;
+  }${nbsp}${name}${nbsp}</span>`;
 };
 
 // the song's rating, grouping and year, then its tags of fields as chips, as Pango markup lines

@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `musicman menu`: a tag in the song details no longer wraps between its icon and its name (or inside a
+  name of several words); the details wrap only between tags
+
 ## [1.96.1] - 2026-11-28
 
 ### Fixed
