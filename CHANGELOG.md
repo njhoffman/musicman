@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.96.4] - 2026-12-02
+
 ### Fixed
 
 - Song notifications, `musicman menu` and now playing find the library song of a Spotify track from
@@ -1812,7 +1814,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.96.3...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.96.4...HEAD
+[1.96.4]: https://github.com/njhoffman/musicman/compare/v1.96.3...v1.96.4
 [1.96.3]: https://github.com/njhoffman/musicman/compare/v1.96.2...v1.96.3
 [1.96.2]: https://github.com/njhoffman/musicman/compare/v1.96.1...v1.96.2
 [1.96.1]: https://github.com/njhoffman/musicman/compare/v1.96.0...v1.96.1
