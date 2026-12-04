@@ -129,6 +129,10 @@ describe('Bar line', () => {
       expect(renderBar({ ...view, title }, { bar: { titleLength: 10 } })).to.contain(
         'A Very Lo… - Mazzy Star'
       );
+      // a cut right after a space puts the ellipsis on the last word
+      expect(
+        renderBar({ ...view, title: 'Ghetto Supastar (That is What You Are) [Remix]' }, {})
+      ).to.contain('Ghetto Supastar (That is What You Are)… - Mazzy Star');
     });
 
     it('should take colors and length from config.bar over the defaults', () => {

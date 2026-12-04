@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A status bar title cut right after a space no longer shows a gap before the ellipsis
+
 ## [1.103.0] - 2026-12-04
 
 ### Changed

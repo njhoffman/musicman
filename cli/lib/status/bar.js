@@ -79,10 +79,10 @@ const formatRemaining = seconds => {
  * otherwise recolor the bar or bind a command to a click, and it gets a space.
  */
 const barText = (text, length) =>
-  _.truncate(_.trim(`${text}`.replace(/\s+/g, ' ')), { length, omission: '…' }).replace(
-    /%\{/g,
-    '% {'
-  );
+  _.truncate(_.trim(`${text}`.replace(/\s+/g, ' ')), { length, omission: '…' })
+    // a cut right after a space leaves no gap before the ellipsis
+    .replace(/\s+…$/, '…')
+    .replace(/%\{/g, '% {');
 
 /**
  * The polybar line of a track: its player, a pause glyph when paused, the title and artist, the time
