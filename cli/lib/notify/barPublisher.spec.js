@@ -15,8 +15,24 @@ const config = { mpd: { baseDirectory: base } };
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 // a player with a state the test changes
+// a playing Spotify fake moves on with each read, like the app does (choosePlayer checks it)
 const fakePlayer = (source, state = { state: null }) => {
-  const player = { source, name: source, current: state, state: async () => player.current };
+  let reads = 0;
+  const player = {
+    source,
+    name: source,
+    current: state,
+    state: async () => {
+      const { current } = player;
+      reads += 0.06;
+      return source === 'spotify' && current && current.state === 'playing' && current.track
+        ? {
+            ...current,
+            track: { ...current.track, position: (current.track.position || 0) + reads }
+          }
+        : current;
+    }
+  };
   return player;
 };
 

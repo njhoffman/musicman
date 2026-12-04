@@ -16,6 +16,7 @@ describe('Player command', () => {
   // a player with a fixed state that records the controls used
   const fakePlayer = (source, state, extra = {}) => {
     const calls = [];
+    let reads = 0;
     const record =
       name =>
       async (...args) => {
@@ -25,14 +26,24 @@ describe('Player command', () => {
       calls,
       source,
       name: source === 'mpd' ? 'MPD' : 'Spotify',
-      state: async () => ({
-        state,
-        volume: 50,
-        shuffle: false,
-        repeat: 'off',
-        track: state ? track : null,
-        ...extra
-      }),
+      // a playing fake moves on with each read, like a playing player (choosePlayer checks Spotify's)
+      state: async () => {
+        const result = {
+          state,
+          volume: 50,
+          shuffle: false,
+          repeat: 'off',
+          track: state ? track : null,
+          ...extra
+        };
+        reads += 0.06;
+        return state === 'playing' && result.track
+          ? {
+              ...result,
+              track: { ...result.track, position: (result.track.position || 0) + reads }
+            }
+          : result;
+      },
       ...Object.fromEntries(
         [
           'toggle',

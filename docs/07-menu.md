@@ -24,7 +24,7 @@ colored per kind of button (playback, modes, song, ratings, like).
 
 ### Which player
 
-The one playing; Spotify when both are. With neither playing, a paused one, else a stopped MPD (so play
+The one playing; Spotify when both are, unless the app is stuck: when Spotify and MPD both say they play, Spotify is asked again after 400 ms, and a position that did not move picks MPD (the app can say playing at 0:00 for minutes). With neither playing, a paused one, else a stopped MPD (so play
 works). The menu follows whichever player takes over (see Following the song); there is no switch.
 
 The Spotify desktop app on this machine is controlled through MPRIS (`playerctl -p spotify`). Spotify

@@ -503,8 +503,16 @@ const spotifyConnectPlayer = ({ client, hostname = os.hostname() }) => {
  * Players that are not running have state null. Remote players (spotifyConnectPlayer) are asked only
  * when none on this computer is playing, so a menu following local playback makes no Web API calls;
  * a remote one playing comes before a local one paused, and a remote one paused after.
+ * When Spotify and another player here both say they play, Spotify is asked again after stallWait ms:
+ * a position that did not move means the app is stuck (it said playing at 0:00 for minutes on
+ * 2026-12-04, hiding MPD), and the other player is picked; its status is kept, marked stalled.
  */
-const choosePlayer = async (players, { preferred } = {}) => {
+const stallWait = 400;
+const positionOf = status => Number(_.get(status, 'track.position')) || 0;
+const choosePlayer = async (
+  players,
+  { preferred, wait = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}
+) => {
   const [remote, local] = _.partition(players, 'remote');
   const withStates = async list => {
     const states = await Promise.all(_.map(list, player => player.state()));
@@ -513,7 +521,26 @@ const choosePlayer = async (players, { preferred } = {}) => {
   const isPlaying = ({ status }) => status.state === 'playing';
   const isPaused = ({ status }) => status.state === 'paused';
   const locals = await withStates(local);
-  const playing = _.filter(locals, isPlaying);
+  const stalled = async entry => {
+    await wait(stallWait);
+    const again = await entry.player.state();
+    return (
+      _.get(again, 'state') === 'playing' &&
+      Math.abs(positionOf(again) - positionOf(entry.status)) < 0.05
+    );
+  };
+  const spotifyPlaying = _.find(
+    locals,
+    entry => entry.player.source === 'spotify' && isPlaying(entry)
+  );
+  if (
+    spotifyPlaying &&
+    _.some(locals, entry => entry !== spotifyPlaying && isPlaying(entry)) &&
+    (await stalled(spotifyPlaying))
+  ) {
+    spotifyPlaying.stalled = true;
+  }
+  const playing = _.filter(locals, entry => isPlaying(entry) && !entry.stalled);
   const remotes = playing.length || !remote.length ? [] : await withStates(remote);
   const ordered = _.sortBy(locals, ({ player }) => (player.source === preferred ? 0 : 1));
   const pick =

@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `sync --push` records the tracks it added and removed as in sync: it fetched the pushed playlists
+  again, and Spotify answered with them as they were before the push, so a song regrouped right after
+  showed as added on Spotify (+Spotify), where a `--pull` would have given it its old tag back
+- A Spotify app that says it plays but is stuck (its position not moving) no longer hides MPD playing:
+  the bar, the menu, `status` and the notifications show MPD
+
 ## [1.99.0] - 2026-12-04
 
 ### Added

@@ -637,8 +637,36 @@ describe('Menu players', () => {
       const mpd = player('mpd', 'playing');
       const spotify = player('spotify', 'paused');
       expect((await choosePlayer([spotify, mpd])).active.player).to.equal(mpd);
-      const both = player('spotify', 'playing');
-      expect((await choosePlayer([both, mpd])).active.player).to.equal(both);
+      // a Spotify that plays moves on between two reads
+      let at = 10;
+      const both = {
+        source: 'spotify',
+        state: async () => {
+          at += 0.4;
+          return { state: 'playing', track: { position: at } };
+        }
+      };
+      const wait = sinon.stub().resolves();
+      expect((await choosePlayer([both, mpd], { wait })).active.player).to.equal(both);
+      expect(wait.calledOnceWith(400)).to.equal(true);
+    });
+
+    it('should pick the other player when a playing Spotify is stuck, its position not moving', async () => {
+      const mpd = player('mpd', 'playing');
+      const stuck = {
+        source: 'spotify',
+        state: async () => ({ state: 'playing', track: { position: 0.00004 } })
+      };
+      const { active, all } = await choosePlayer([stuck, mpd], { wait: async () => {} });
+      expect(active.player).to.equal(mpd);
+      expect(all.find(({ player: p }) => p === stuck)).to.include({ stalled: true });
+      // alone, a stuck Spotify is still the one playing (nothing else to show), and is not asked twice
+      const once = sinon.spy(stuck, 'state');
+      expect(
+        (await choosePlayer([stuck, player('mpd', 'paused')], { wait: async () => {} })).active
+          .player
+      ).to.equal(stuck);
+      expect(once.callCount).to.equal(1);
     });
 
     it('should pick a paused player, the preferred one when both are paused', async () => {

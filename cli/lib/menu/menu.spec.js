@@ -12,11 +12,20 @@ describe('Menu', () => {
       async (...args) => {
         calls.push([name, ...args]);
       };
+    // a playing fake moves on with each read, like a playing player (choosePlayer checks Spotify's)
+    let reads = 0;
+    const moving = current =>
+      state === 'playing' && current
+        ? { ...current, position: (current.position || 0) + (reads += 0.06) }
+        : current;
     return {
       calls,
       source,
       name: source === 'mpd' ? 'MPD' : 'Spotify',
-      state: async () => ({ state, volume: 50, track, ...extra }),
+      state: async () => {
+        const result = { state, volume: 50, track, ...extra };
+        return { ...result, track: moving(result.track) };
+      },
       toggle: record('toggle'),
       next: record('next'),
       prev: record('prev'),

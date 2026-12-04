@@ -167,6 +167,11 @@ Reviewed: 2026-11-26
 
 ## 7. Spotify sync (`docs/03-spotify-id.md`, `docs/05-spotify-push.md`)
 
+- [x] **A push does not record what it added or removed.** (p2) [bug] after `sync --push` the cache refresh
+      (`refreshCache` in `cli/lib/sync/cache.js`) found the pushed playlists unchanged (Spotify answers the
+      playlist's `snapshot_id` from before the writes for a while), so `recordSynced` stored the old state: on
+      2026-12-04, 30 tracks added to Bigbeat & Dubstep were not recorded, and 3 of them regrouped right after
+      showed as +Spotify (a `--pull` would have tagged them back) instead of Prune. Fixed by hand that day.
 - [x] **Use the Liked Songs playlist view everywhere.** (p2) [feature] `sync.likedPlaylistId` (the playlist the player
       reports while playing Liked Songs) lists local files and follows the app in both directions, tested 2026-11-05.
       Sync's cache and snapshots read it (`fetchLiked` in `cli/lib/sync/cache.js`), so the plan, `sync --export`, status,
@@ -323,6 +328,9 @@ Reviewed: 2026-11-26
 
 ## 9. Playback, menu, and shuffle (`docs/07-menu.md`, README "Spotify shuffle")
 
+- [x] **A stuck Spotify app hides MPD.** (p2) [bug] the desktop app reported Playing with its position
+      stuck at 0 (2026-12-04) while MPD played, and the bar, menu and `status` showed the Spotify track, since
+      a playing Spotify comes first. Treat Playing without the position moving as paused when picking.
 - [x] **Side trips and `player back`.** (p2) [feature] `player play <terms>` remembers what played
       (`cli/lib/player/back.js`, meta `player.back`), `player back` restores it: MPD queue, modes,
       song and time; Spotify context or shuffle playlist at the track; chained side trips return to the main list.
