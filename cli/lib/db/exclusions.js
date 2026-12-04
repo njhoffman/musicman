@@ -20,6 +20,18 @@ const excludedTracks = db =>
     )
   );
 
+// the copy kept in the library (its path) for the Spotify track of an excluded song, when one was
+// kept and is still in the library; null otherwise
+const keptCopyOfTrack = (db, trackId) => {
+  const row = db
+    .prepare(
+      `SELECT e.kept FROM excluded_songs e JOIN songs s ON s.path = e.kept
+       WHERE e.track_id = ? AND e.kept IS NOT NULL ORDER BY e.kept LIMIT 1`
+    )
+    .get(trackId);
+  return row ? row.kept : null;
+};
+
 // takes a song out of the library: listed as excluded (why, and the copy kept), its row removed
 const excludeSong = (db, { path, trackId = null, kept = null, reason = null }) => {
   db.prepare(
@@ -48,6 +60,7 @@ const includeSong = (db, path) =>
 
 module.exports = {
   excludeSong,
+  keptCopyOfTrack,
   excludedPaths,
   excludedSongs,
   excludedTracks,

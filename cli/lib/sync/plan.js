@@ -4,7 +4,7 @@ const path = require('path');
 const { transaction } = require('../db/database.js');
 const { excludedTracks } = require('../db/exclusions.js');
 const { confirmedFiles, exportable, localTracks } = require('./localFiles.js');
-const { isrcTracks } = require('./releases.js');
+const { isrcKey, isrcTracks } = require('./releases.js');
 const { rejectedTracks, spotifyIdFrame } = require('./match.js');
 const {
   conflictingTargets,
@@ -132,11 +132,11 @@ const syncPlan = (db, config, songs) => {
     !trackId ||
     songByTrack.has(trackId) ||
     !isrc ||
-    !releases.has(isrc) ||
+    !releases.has(isrcKey(isrc)) ||
     rejected.has(trackId) ||
     ignoredIds.has(trackId)
       ? trackId
-      : releases.get(isrc);
+      : releases.get(isrcKey(isrc));
 
   return _.map(playlists, ({ id, name, snapshot_id: snapshotId }) => {
     // Liked Songs lists local tracks only when read through sync.likedPlaylistId, which gives a snapshot

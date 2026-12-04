@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A Spotify track of a duplicate `check --fix` took out of the library (a trashed `_Singles` copy) is shown
+  as the copy kept in the bar, the notifications and the menu, instead of "not in library"
+- ISRCs Spotify gives in lower case match the library's (the player lookups and the sync plan compare them
+  in upper case, without hyphens)
+
 ## [1.103.1] - 2026-12-04
 
 ### Fixed

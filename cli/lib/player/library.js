@@ -1,6 +1,7 @@
 const _ = require('lodash');
 const path = require('path');
 
+const { keptCopyOfTrack } = require('../db/exclusions.js');
 const { isLocalTrackOf } = require('../sync/localFiles.js');
 const { spotifyIdFrame } = require('../sync/match.js');
 const { notRelease, releaseTrack } = require('../sync/releases.js');
@@ -19,7 +20,8 @@ const fileTaggedWith = (db, config, trackId) => {
 
 /**
  * The library file (absolute) linked to a Spotify track id by its TXXX.sp_track_id tag, the first one when
- * several copies share it; else, for another release of a library song (a compilation of the album
+ * several copies share it; else, for the track of a copy taken out of the library as a duplicate, the
+ * copy kept; else, for another release of a library song (a compilation of the album
  * track, as sync/releases.js finds it by the ISRC known for the track), that song's file; null when
  * neither.
  */
@@ -30,6 +32,10 @@ const libraryFileForTrack = (db, config, trackId) => {
   const own = fileTaggedWith(db, config, trackId);
   if (own) {
     return own;
+  }
+  const kept = keptCopyOfTrack(db, trackId);
+  if (kept) {
+    return path.join(path.resolve(config.mpd.baseDirectory), kept);
   }
   const release = releaseTrack(db, config, trackId);
   return release ? fileTaggedWith(db, config, release) : null;

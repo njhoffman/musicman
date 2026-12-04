@@ -61,6 +61,29 @@ describe('Player library lookups', () => {
     expect(libraryFileForTrack(db, config, 'track2')).to.equal(null);
   });
 
+  it('should match an ISRC Spotify gives in lower case to the library one', () => {
+    db.prepare(
+      "INSERT INTO song_tags (song_id, frame_id, value) VALUES (2, 'TXXX.sp_isrc', 'USCGJ0575620')"
+    ).run();
+    db.prepare(
+      "INSERT INTO spotify_track_isrcs (track_id, isrc) VALUES ('relinked', 'uscgj0575620')"
+    ).run();
+    expect(libraryFileForTrack(db, config, 'relinked')).to.equal('/music/Rated/a.mp3');
+  });
+
+  it('should find the copy kept for the track of a duplicate taken out of the library', () => {
+    db.prepare(
+      `INSERT INTO excluded_songs (path, track_id, kept, reason)
+       VALUES ('Unrated/_Singles/a.mp3', 'trashed', 'Rated/other.mp3', 'Unrated import of a Rated song')`
+    ).run();
+    expect(libraryFileForTrack(db, config, 'trashed')).to.equal('/music/Rated/other.mp3');
+    // a kept copy no longer in the library leads nowhere
+    db.prepare(
+      `INSERT INTO excluded_songs (path, track_id, kept) VALUES ('x.mp3', 'gone', 'Rated/gone.mp3')`
+    ).run();
+    expect(libraryFileForTrack(db, config, 'gone')).to.equal(null);
+  });
+
   it('should find the song of a Spotify track known by neither id nor ISRC by its tags', () => {
     const tag = db.prepare('INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, ?, ?)');
     db.prepare('UPDATE songs SET duration = 204.2 WHERE id = 2').run();

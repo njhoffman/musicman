@@ -20,8 +20,11 @@ const isrcFrame = config =>
     'sp_isrc'
   )}`;
 
-// library track id of every ISRC the library's songs have, the lowest when songs of one recording are
-// linked to different tracks
+// an ISRC as compared: upper case, without hyphens or spaces (Spotify can give one in lower case)
+const isrcKey = isrc => _.toUpper(`${isrc || ''}`).replace(/[^A-Z0-9]/g, '');
+
+// library track id of every ISRC the library's songs have (by isrcKey), the lowest when songs of one
+// recording are linked to different tracks
 const isrcTracks = (db, config) => {
   const rows = db
     .prepare(
@@ -31,7 +34,10 @@ const isrcTracks = (db, config) => {
     )
     .all(spotifyIdFrame, isrcFrame(config));
   return new Map(
-    _.map(_.groupBy(rows, 'isrc'), (group, isrc) => [isrc, _.min(_.map(group, 'track_id'))])
+    _.map(
+      _.groupBy(rows, row => isrcKey(row.isrc)),
+      (group, isrc) => [isrc, _.min(_.map(group, 'track_id'))]
+    )
   );
 };
 
@@ -87,18 +93,11 @@ const releaseTrack = (db, config, trackId) => {
   if (!trackId) {
     return null;
   }
-  const isrc = trackIsrc(db, trackId);
+  const isrc = isrcKey(trackIsrc(db, trackId));
   if (!isrc || notRelease(db, config, trackId)) {
     return null;
   }
-  const row = db
-    .prepare(
-      `SELECT MIN(t.value) AS track_id FROM song_tags i
-       JOIN song_tags t ON t.song_id = i.song_id AND t.frame_id = ?
-       WHERE i.frame_id = ? AND i.value = ?`
-    )
-    .get(spotifyIdFrame, isrcFrame(config), isrc);
-  return (row && row.track_id) || null;
+  return isrcTracks(db, config).get(isrc) || null;
 };
 
 // the ISRC Spotify gives for a track, '' when it has none; rejects when the request fails
@@ -144,6 +143,7 @@ const learnIsrc = async ({ openDb, fetch }, trackId) => {
 module.exports = {
   fetchIsrc,
   isrcFrame,
+  isrcKey,
   isrcKnown,
   isrcTracks,
   learnIsrc,
