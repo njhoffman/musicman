@@ -600,6 +600,46 @@ describe('check --fix', () => {
         expect(offline.apic.imageBuffer.equals(local)).to.equal(true);
       });
 
+      it('should replace a low resolution cover only with a larger one', async () => {
+        const db = openDatabase(':memory:');
+        const plan = await planFixes({
+          db,
+          config: { mpd: { baseDirectory: '/music' } },
+          results: [
+            {
+              name: 'artwork',
+              findings: [
+                {
+                  file: 'a.mp3',
+                  detail: 'x',
+                  replace: { folder: null, image: 'https://i/a', area: 200 * 200 }
+                }
+              ]
+            }
+          ],
+          songs: [],
+          readRaw: () => ({})
+        });
+        db.close();
+        expect(plan.files[0].changes).to.deep.equal([
+          {
+            check: 'artwork',
+            text: 'replace the low resolution cover with the Spotify album cover when larger'
+          }
+        ]);
+        const big = testImage('spotify', { type: 'jpeg', width: 640, height: 640 });
+        const replace = { folder: null, image: 'https://i/a', area: 200 * 200 };
+        expect(
+          (await applyBroken(replace, spotifyFetch(big))).apic.imageBuffer.equals(big)
+        ).to.equal(true);
+        const small = testImage('spotify', { type: 'jpeg', width: 150, height: 150 });
+        const kept = await applyBroken(replace, spotifyFetch(small));
+        expect(kept.apic).to.equal(null);
+        expect(kept.failed).to.deep.equal([
+          { file: 'a.mp3', error: 'no larger cover than the embedded one' }
+        ]);
+      });
+
       it('should fail a file nothing readable replaces, leaving its tag', async () => {
         const folder = path.join(dir, 'cover.jpg');
         fs.writeFileSync(folder, 'not an image');

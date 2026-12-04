@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `check artwork` finds covers of their own smaller than `check.coverMinSize` (500 px on the shortest
+  side; 1283 library files, mostly 200x200), and `check --fix` replaces each with the folder's cover
+  image or the Spotify album image, the larger, only when it is larger. A song in an album folder gets
+  the Spotify image most of its folder's songs are matched to, so a song matched to a single or a
+  compilation never brings that cover into its album
+
 ## [1.97.1] - 2026-12-04
 
 ### Fixed

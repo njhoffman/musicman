@@ -260,6 +260,9 @@ check:
   # custom field spellings check --fix renames the others of their name to (after the configured tag
   # ids, before the most used spelling), e.g. [replaygain_album_gain, replaygain_album_peak]
   names: []
+  # covers a song came with smaller than this on their shortest side (pixels) are low resolution:
+  # check --fix replaces them with the folder's cover image or the Spotify album image when larger
+  coverMinSize: 500
 
 # rofi menu for the playing song (musicman menu), for MPD and Spotify
 menu:

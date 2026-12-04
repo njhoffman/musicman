@@ -428,6 +428,20 @@ describe('Library checks', () => {
         addSong('A/B/03 - broken.mp3', spotify);
         song('Singles/X - broken.mp3', broken);
         addSong('Singles/X - broken.mp3', { APIC: '1' });
+        // low resolution covers: an album whose songs are mostly matched to its own release, one to a
+        // single; a single with its Spotify image; one with nothing larger; one large enough
+        const small = testImage('small', { type: 'jpeg', width: 200, height: 200 });
+        fs.mkdirSync(path.join(dir, 'C', 'D'), { recursive: true });
+        ['01', '02', '03'].forEach(n => song(`C/D/${n} - low.mp3`, small));
+        addSong('C/D/01 - low.mp3', { APIC: '1', 'TXXX.sp_album_image': 'https://i/album' });
+        addSong('C/D/02 - low.mp3', { APIC: '1', 'TXXX.sp_album_image': 'https://i/album' });
+        addSong('C/D/03 - low.mp3', { APIC: '1', 'TXXX.sp_album_image': 'https://i/single' });
+        song('Singles/X - low.mp3', small);
+        addSong('Singles/X - low.mp3', { APIC: '1', 'TXXX.sp_album_image': 'https://i/s2' });
+        song('Singles/X - low unmatched.mp3', small);
+        addSong('Singles/X - low unmatched.mp3', { APIC: '1' });
+        song('Singles/X - large.mp3', testImage('large', { width: 800, height: 800 }));
+        addSong('Singles/X - large.mp3', { APIC: '1', 'TXXX.sp_album_image': 'https://i/s3' });
         const own = {
           ...config,
           mpd: { baseDirectory: dir },
@@ -438,7 +452,29 @@ describe('Library checks', () => {
         const findings = library.withScope(db, scope, () =>
           library.artwork({ db, config: own, songs: scope })
         );
-        expect(findings.filter(({ file }) => /^(Singles|A)\//.test(file))).to.deep.equal([
+        const low = n => ({
+          file: `C/D/${n} - low.mp3`,
+          detail: 'low resolution cover (200x200), replaced by the Spotify album cover when larger',
+          replace: { folder: null, image: 'https://i/album', area: 40000 }
+        });
+        expect(findings.filter(({ file }) => /^C\//.test(file))).to.deep.equal([
+          low('01'),
+          low('02'),
+          low('03')
+        ]);
+        expect(
+          findings.filter(({ file }) => /low|large/.test(file) && /^Singles/.test(file))
+        ).to.deep.equal([
+          {
+            file: 'Singles/X - low.mp3',
+            detail:
+              'low resolution cover (200x200), replaced by the Spotify album cover when larger',
+            replace: { folder: null, image: 'https://i/s2', area: 40000 }
+          }
+        ]);
+        expect(
+          findings.filter(({ file }) => /^(Singles|A)\//.test(file) && !/low|large/.test(file))
+        ).to.deep.equal([
           {
             file: 'A/B/02 - unmatched.mp3',
             detail: 'no cover, and no Spotify album image (not matched on Spotify)'

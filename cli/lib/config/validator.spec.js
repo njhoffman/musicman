@@ -126,6 +126,10 @@ describe('analysis styles', () => {
     });
     expect(errors).to.have.length(3);
     expect(errors.join('\n')).to.include('analyze.styles.min').and.include('analyze.styles.max');
+    expect(loadConfig({}).check.coverMinSize).to.equal(500);
+    expect(
+      checkConfig({ userConfig: { check: { coverMinSize: 0 } } }).errors.join('\n')
+    ).to.include('check.coverMinSize');
     const ignore = checkConfig({ userConfig: { analyze: { styles: { ignore: 'Grime' } } } });
     expect(ignore.errors.join('\n')).to.include('analyze.styles.ignore');
   });

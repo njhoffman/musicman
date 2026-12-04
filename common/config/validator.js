@@ -103,7 +103,8 @@ const configSchema = {
     type: 'object',
     properties: {
       rareCount: { type: 'number', min: 1, required: false },
-      names: { type: 'array', required: false }
+      names: { type: 'array', required: false },
+      coverMinSize: { type: 'number', min: 1, required: false }
     }
   },
   spotify: {

@@ -161,6 +161,19 @@ describe('Covers', () => {
       expect(kept.imageBuffer.equals(fs.readFileSync(folder()))).to.equal(true);
     });
 
+    it('should take one only when it has more pixels than the cover it replaces', async () => {
+      fs.writeFileSync(folder(), testImage('folder', { width: 500, height: 500 }));
+      const spotify = testImage('spotify', { type: 'jpeg', width: 640, height: 640 });
+      const both = { folder: folder(), url: 'https://i/1' };
+      expect(await largerCover({ ...both, than: 640 * 640 }, download(spotify))).to.equal(null);
+      expect(
+        (await largerCover({ ...both, than: 600 * 600 }, download(spotify))).imageBuffer
+      ).to.equal(spotify);
+      expect(
+        (await largerCover({ folder: folder(), than: 200 * 200 }, download(null))).mime
+      ).to.equal('image/png');
+    });
+
     it('should take whichever one is there and readable, or none', async () => {
       const big = testImage('spotify', { type: 'jpeg', width: 640, height: 640 });
       expect((await largerCover({ url: 'https://i/1' }, download(big))).imageBuffer).to.equal(big);

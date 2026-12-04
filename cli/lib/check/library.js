@@ -1,10 +1,11 @@
 const _ = require('lodash');
+const fs = require('fs');
 const path = require('path');
 
 const { nameKey } = require('../db/tags.js');
 const { beetsLayouts, isSingle } = require('../beets/layout.js');
 const { folderCover } = require('../menu/cover.js');
-const { coverState, defaultCover, embeddedCover } = require('../metadata/cover.js');
+const { coverState, defaultCover, embeddedCover, imageInfo } = require('../metadata/cover.js');
 const {
   duplicateGroups,
   inSinglesFolder,
@@ -467,14 +468,49 @@ const actionableDuplicates = ({ db, config, findings }) => {
   return _.filter(findings, ({ files }) => _.some(files, file => acting.has(file)));
 };
 
+// shortest side (pixels) under which a cover a song came with counts as low resolution
+const defaultCoverMinSize = 500;
+
+/**
+ * The Spotify album image of each folder (relative path): the one most of its songs have, the first by
+ * value on a tie, so an album gets one cover even when a few songs are matched to another release.
+ */
+const folderImages = db => {
+  const rows = db
+    .prepare(
+      `SELECT s.path, t.value AS image FROM song_tags t JOIN songs s ON s.id = t.song_id
+       WHERE t.frame_id = 'TXXX.sp_album_image' AND t.value != ''`
+    )
+    .all();
+  return new Map(
+    _.map(
+      _.groupBy(rows, row => path.dirname(row.path)),
+      (group, dir) => [
+        dir,
+        _.head(
+          _.orderBy(
+            _.toPairs(_.countBy(group, 'image')),
+            [([, count]) => count, ([value]) => value],
+            ['desc', 'asc']
+          )
+        )[0]
+      ]
+    )
+  );
+};
+
 /**
  * Songs whose embedded cover check --fix can improve: songs without one (no APIC frame), each with the
  * Spotify album image it embeds (sp_album_image) when the song was matched on Spotify, else for a
  * single (sync.beetsConfig's path rules) the default image (library.defaultCover, cover: 'default');
  * singles matched on Spotify that still carry the default image; and songs whose embedded cover is
  * broken (no image a program can show, coverState), each with what can replace it: the cover image in
- * its folder (folder) and the Spotify album image (image), check --fix taking the larger. Embedded
- * covers are read from the files' tags.
+ * its folder (folder) and the Spotify album image (image), check --fix taking the larger; and songs whose
+ * cover of their own is smaller than check.coverMinSize on its shortest side, when the folder's cover
+ * image is larger or a Spotify image is known, check --fix taking the larger of them only when it is
+ * larger than the cover (replace.area). A song in an album folder gets the Spotify image most of the
+ * folder's songs have (folderImage), so a song matched to a single or a compilation never brings that
+ * cover into its album, and the album keeps one cover. Embedded covers are read from the files' tags.
  */
 const artwork = ({ db, config }) => {
   const layouts = beetsLayouts(config);
@@ -493,6 +529,24 @@ const artwork = ({ db, config }) => {
        ORDER BY songs.path`
     )
     .all();
+  const minSize = _.get(config, 'check.coverMinSize', defaultCoverMinSize);
+  const folderImage = folderImages(db);
+  const folderSizes = new Map();
+  // the folder cover image of a song and its size, read once per folder
+  const folderOf = absolute => {
+    const dir = path.dirname(absolute);
+    if (!folderSizes.has(dir)) {
+      const folder = folderCover(absolute);
+      let info;
+      try {
+        info = folder ? imageInfo(fs.readFileSync(folder)) : null;
+      } catch {
+        info = null;
+      }
+      folderSizes.set(dir, { folder: info ? folder : null, info });
+    }
+    return folderSizes.get(dir);
+  };
   return _.compact(
     _.map(rows, ({ path: file, image, album, covered }) => {
       const single = isSingle(layouts, file);
@@ -509,7 +563,8 @@ const artwork = ({ db, config }) => {
           : { file, detail: 'no cover, and no Spotify album image (not matched on Spotify)' };
       }
       const absolute = path.join(baseDirectory, file);
-      const state = coverState(embeddedCover(absolute), config);
+      const embedded = embeddedCover(absolute);
+      const state = coverState(embedded, config);
       if (state === 'broken') {
         const folder = folderCover(absolute);
         const replacements = _.compact([
@@ -526,6 +581,25 @@ const artwork = ({ db, config }) => {
       }
       if (single && image && withDefault && state === 'default') {
         return { file, detail: `the default image, ${spotifyCover(album)}`, image };
+      }
+      const info = state === 'own' || state === 'spotify' ? imageInfo(embedded.imageBuffer) : null;
+      if (info && Math.min(info.width, info.height) < minSize) {
+        const { folder, info: folderInfo } = folderOf(absolute);
+        const area = info.width * info.height;
+        const larger = folder && folderInfo.width * folderInfo.height > area ? folder : null;
+        const spotifyImage = single ? image : folderImage.get(path.dirname(file)) || null;
+        if (!larger && !spotifyImage) {
+          return null;
+        }
+        const replacements = _.compact([
+          larger ? `${path.basename(larger)} (${folderInfo.width}x${folderInfo.height})` : null,
+          spotifyImage ? 'the Spotify album cover' : null
+        ]);
+        return {
+          file,
+          detail: `low resolution cover (${info.width}x${info.height}), replaced by ${replacements.join(' or ')}${replacements.length > 1 ? ', the larger' : ' when larger'}`,
+          replace: { folder: larger, image: spotifyImage, area }
+        };
       }
       return null;
     })

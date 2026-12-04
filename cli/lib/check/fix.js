@@ -264,10 +264,16 @@ const planFixes = async ({
       planned.changes.push({
         check: 'artwork',
         text: _.isPlainObject(covers[file])
-          ? `replace the broken cover with ${_.compact([
+          ? `replace the ${covers[file].area ? 'low resolution' : 'broken'} cover with ${_.compact([
               covers[file].folder ? path.basename(covers[file].folder) : null,
               covers[file].image ? 'the Spotify album cover' : null
-            ]).join(' or ')}${covers[file].folder && covers[file].image ? ', the larger' : ''}`
+            ]).join(' or ')}${
+              covers[file].folder && covers[file].image
+                ? ', the larger'
+                : covers[file].area
+                  ? ' when larger'
+                  : ''
+            }`
           : covers[file] === 'default'
             ? 'embed the default image'
             : 'embed the Spotify album cover'
@@ -298,8 +304,9 @@ const planFixes = async ({
  * Writes a plan (planFixes): each file's tag is rewritten once with fixRaw applied to its tag as it is
  * now, keeping frames node-id3 does not understand, plus the cover of the files in plan.covers: the
  * Spotify image (downloaded once per URL with fetchImpl), the default image for 'default', or for a
- * broken cover ({ folder, image }) the larger of the folder's cover image and the Spotify image; a file
- * neither gives a readable image for fails, keeping its tag as it is.
+ * broken or low resolution cover ({ folder, image, area }) the larger of the folder's cover image and
+ * the Spotify image, for a low resolution one only when larger than it (area); a file neither gives a
+ * usable image for fails, keeping its tag as it is.
  * Resolves to { written, failed } with absolute paths written and [{ file, error }].
  */
 const applyFixes = async ({
@@ -325,14 +332,18 @@ const applyFixes = async ({
     try {
       const url = _.get(plan, ['covers', plan.files[i].file]);
       const apic = _.isPlainObject(url)
-        ? await largerCover({ folder: url.folder, url: url.image }, cover)
+        ? await largerCover({ folder: url.folder, url: url.image, than: url.area || 0 }, cover)
         : url === 'default'
           ? defaultCoverFrame(config)
           : url
             ? await cover(url)
             : null;
       if (_.isPlainObject(url) && !apic) {
-        throw new Error('no readable cover to replace the broken one');
+        throw new Error(
+          url.area
+            ? 'no larger cover than the embedded one'
+            : 'no readable cover to replace the broken one'
+        );
       }
       const result = write(file, raw => {
         const fixed = fixRaw(raw, plan.context).raw;

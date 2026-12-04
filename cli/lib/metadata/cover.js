@@ -173,9 +173,9 @@ const coverDownloader = (fetchImpl = fetch) => {
  * The cover that replaces a broken one: the folder's cover image (folder, a path) or the Spotify album
  * image (url, downloaded with download(url) to an APIC frame), whichever has more pixels, the folder's
  * when they are the same size or the download fails. Resolves to an APIC frame, or null when neither is
- * a readable image.
+ * a readable image, or neither has more pixels than than (the area of the cover it would replace).
  */
-const largerCover = async ({ folder = null, url = null }, download) => {
+const largerCover = async ({ folder = null, url = null, than = 0 }, download) => {
   let local = null;
   if (folder) {
     try {
@@ -196,7 +196,7 @@ const largerCover = async ({ folder = null, url = null }, download) => {
   }
   const area = cover => (cover ? cover.info.width * cover.info.height : 0);
   const best = area(remote) > area(local) ? remote : local;
-  return best ? best.frame : null;
+  return best && area(best) > than ? best.frame : null;
 };
 
 module.exports = {
