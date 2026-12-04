@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.99.0] - 2026-12-04
+
 ### Added
 
 - `analyze --suggest-moods` (`-U`): suggests a mood for each analysed song, learnt from the moods given by
@@ -1883,7 +1885,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.98.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.99.0...HEAD
+[1.99.0]: https://github.com/njhoffman/musicman/compare/v1.98.1...v1.99.0
 [1.98.1]: https://github.com/njhoffman/musicman/compare/v1.98.0...v1.98.1
 [1.98.0]: https://github.com/njhoffman/musicman/compare/v1.97.1...v1.98.0
 [1.97.1]: https://github.com/njhoffman/musicman/compare/v1.97.0...v1.97.1
