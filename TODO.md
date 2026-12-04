@@ -221,7 +221,7 @@ Reviewed: 2026-11-26
       Done 2026-11-28: the crash is reported with its signal (uv exits 139 for SIGSEGV) and the worker
       replaced; failures go to `analysis_failures` (3, then left out until the file changes). Worker stderr
       stays in the debug log: it is TensorFlow start-up noise, and a segfault prints nothing there.
-- [ ] **Re-pick styles from their scores.** (p3) [feature] changing `analyze.styles` (min, relative, max)
+- [x] **Re-pick styles from their scores.** (p3) [feature] changing `analyze.styles` (min, relative, max)
       only affects songs analysed afterwards. `es_style_scores` keeps the 5 best, so `analyze --restyle` (or
       part of `check --fix`) could rewrite `es_styles` from it in seconds instead of rerunning Essentia.
 - [ ] **Suggest `mood` values from the Essentia moods.** (p3) [feature] once `analyze` has run, offer `mood` values

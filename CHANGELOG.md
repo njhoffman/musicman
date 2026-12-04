@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `analyze.styles.ignore`: styles never picked, the next best taking their place; Horrorcore, Britcore,
+  Grime and Speedcore by default, which the whole library showed going to songs they do not fit (Nas,
+  Cypress Hill, 2Pac, a piano piece) at any score
+- `analyze --restyle` (`-S`): picks every song's styles again from `es_style_scores` with the current
+  `analyze.styles` settings and writes `es_styles` where they change, in seconds and without Essentia
+  (`--dry-run` lists the styles that go and come); a rounded score at a threshold keeps the song's
+  current decision
+
 ## [1.96.6] - 2026-12-03
 
 ### Changed

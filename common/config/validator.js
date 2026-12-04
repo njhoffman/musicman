@@ -155,7 +155,8 @@ const configSchema = {
         properties: {
           min: { type: 'number', min: 0, max: 1, required: false },
           relative: { type: 'number', min: 0, max: 1, required: false },
-          max: { type: 'number', min: 1, required: false }
+          max: { type: 'number', min: 1, required: false },
+          ignore: { type: 'array', required: false }
         }
       }
     }

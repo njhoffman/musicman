@@ -6,10 +6,12 @@ const NodeId3 = require('node-id3');
 const {
   analysisFields,
   analysisWrites,
+  restyledSongs,
   runAnalysis,
   songsToAnalyze,
   songsWithoutStyles,
-  styleSettings
+  styleSettings,
+  stylesName
 } = require('../analyze/essentia.js');
 const {
   clearFailure,
@@ -120,9 +122,14 @@ const analyzeCommand = async ({
 }) => {
   const switches = _.get(options, 'switches', {});
   const idle = Boolean(switches.idle);
-  if (idle && (switches.refresh || switches.limit || switches.dryRun)) {
+  if (idle && (switches.refresh || switches.limit || switches.dryRun || switches.restyle)) {
     throw new Error(
       'analyze --idle takes no other switches: it analyses the songs left, in the background'
+    );
+  }
+  if (switches.restyle && (switches.refresh || switches.limit)) {
+    throw new Error(
+      'analyze --restyle takes only --dry-run and --yes: it picks the styles of every analysed song again'
     );
   }
   if (idle) {
@@ -148,6 +155,9 @@ const analyzeCommand = async ({
     );
   }
   try {
+    if (switches.restyle) {
+      return await restyleSongs({ switches, config, confirm, openDb });
+    }
     return await analyzeSongs({
       switches,
       idle,
@@ -160,6 +170,102 @@ const analyzeCommand = async ({
     });
   } finally {
     release();
+  }
+};
+
+// how often each style is added and taken away by restyled songs: '-Grime 78, +Hip Hop 40, ...'
+const styleChanges = changes => {
+  const counts = _.countBy(
+    _.flatMap(changes, ({ styles, before }) => [
+      ..._.map(_.difference(before, styles), name => `-${name}`),
+      ..._.map(_.difference(styles, before), name => `+${name}`)
+    ])
+  );
+  return _.map(
+    _.orderBy(_.toPairs(counts), [([, count]) => count, ([change]) => change], ['desc', 'asc']),
+    ([change, count]) => `${change} ${count}`
+  );
+};
+
+/**
+ * analyze --restyle: picks the styles of every song with es_style_scores again with the analyze.styles
+ * settings (restyledSongs) and writes es_styles to the songs whose styles change, after a confirmation
+ * (--yes: without; --dry-run: only says what would change). No analysis: seconds for the whole library.
+ * Recorded for musicman undo like an analysis; the database is updated every 25 files and at the end.
+ */
+const restyleSongs = async ({ switches, config, confirm, openDb }) => {
+  const baseDirectory = path.resolve(config.mpd.baseDirectory);
+  const db = openDb();
+  try {
+    const changes = restyledSongs(db, styleSettings(config));
+    const summary = styleChanges(changes);
+    logger.info(
+      `${changes.length} songs get other styles${summary.length ? `: ${_.take(summary, 12).join(', ')}${summary.length > 12 ? ', ...' : ''}` : ''}`
+    );
+    if (changes.length === 0 || switches.dryRun) {
+      return {
+        analyze: {
+          restyle: true,
+          songs: changes.length,
+          written: 0,
+          dryRun: Boolean(switches.dryRun),
+          changes: summary
+        }
+      };
+    }
+    if (!switches.yes && !(await confirm(`Write the new styles of ${changes.length} songs?`))) {
+      logger.info('Restyle cancelled');
+      return { analyze: { restyle: true, songs: changes.length, written: 0 } };
+    }
+    const written = [];
+    const failed = [];
+    let pending = [];
+    const flush = async () => {
+      const files = pending;
+      pending = [];
+      if (files.length > 0) {
+        await updateDatabase(db, { config, files });
+      }
+    };
+    const startedAt = new Date();
+    for (const [index, { path: relative, styles }] of changes.entries()) {
+      const file = path.join(baseDirectory, relative);
+      const write = fs.existsSync(file)
+        ? updateTags(
+            { userDefinedText: [{ description: stylesName, value: styles.join(',') }] },
+            file
+          )
+        : new Error('file is gone');
+      if (write instanceof Error) {
+        failed.push({ file: relative, error: write.message });
+      } else {
+        written.push(relative);
+        pending.push(file);
+        if (pending.length >= updateEvery) {
+          await flush();
+        }
+      }
+      logger.progress(
+        progressBar({ done: index + 1, total: changes.length, startedAt, label: 'Restyling' })
+      );
+    }
+    await flush();
+    logger.progressDone();
+    failed.forEach(({ file, error }) => logger.warn(`FAILED  ${file}: ${error}`));
+    logger.info(
+      `Restyled ${written.length} songs${failed.length ? `, ${failed.length} failed` : ''}`
+    );
+    return {
+      analyze: {
+        restyle: true,
+        songs: changes.length,
+        written: written.length,
+        failed,
+        changes: summary
+      }
+    };
+  } finally {
+    db.close();
   }
 };
 
@@ -331,11 +437,14 @@ module.exports = {
   name: 'analyze',
   description:
     'Analyse the library files with Essentia: tempo and key where missing, danceability, mood probabilities, and Discogs styles',
-  usage: 'musicman analyze [--refresh] [--limit N] [--dry-run] [--yes] | --idle',
-  switches: ['refresh', 'limit', 'dry-run', 'yes', 'idle'],
+  usage:
+    'musicman analyze [--refresh] [--limit N] [--dry-run] [--yes] | --restyle [--dry-run] [--yes] | --idle',
+  switches: ['refresh', 'limit', 'dry-run', 'yes', 'idle', 'restyle'],
   switchHelp: {
     idle: 'The background run (musicman-analyze timer): only when idle on AC power, stopping when busy',
     refresh: 'Analyse every song again, not only the ones not analysed yet',
+    restyle:
+      'Pick the styles again from the stored scores (analyze.styles: min, relative, max, ignore), without analysing',
     'dry-run': 'Show how many songs would be analysed and the time estimate, without analysing',
     yes: 'Start without asking first'
   },

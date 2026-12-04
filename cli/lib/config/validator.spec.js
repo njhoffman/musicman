@@ -103,7 +103,17 @@ describe('analysis styles', () => {
       'es_styles',
       'es_style_scores'
     ]);
-    expect(config.analyze.styles).to.deep.equal({ min: 0.12, relative: 0.5, max: 3 });
+    expect(config.analyze.styles).to.deep.equal({
+      min: 0.12,
+      relative: 0.5,
+      max: 3,
+      ignore: ['Horrorcore', 'Britcore', 'Grime', 'Speedcore']
+    });
+    // a user list replaces the default one
+    expect(
+      loadConfig({ userConfig: { analyze: { styles: { ignore: ['Gangsta'] } } } }).analyze.styles
+        .ignore
+    ).to.deep.equal(['Gangsta']);
     // without styles in analyze.fields neither is registered
     const moods = loadConfig({ userConfig: { analyze: { fields: ['mood_happy'] } } });
     expect(moods.tags.map(tag => tag.name)).to.not.include('es_styles');
@@ -116,5 +126,7 @@ describe('analysis styles', () => {
     });
     expect(errors).to.have.length(3);
     expect(errors.join('\n')).to.include('analyze.styles.min').and.include('analyze.styles.max');
+    const ignore = checkConfig({ userConfig: { analyze: { styles: { ignore: 'Grime' } } } });
+    expect(ignore.errors.join('\n')).to.include('analyze.styles.ignore');
   });
 });

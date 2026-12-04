@@ -34,28 +34,65 @@ const analysisName = field => `${analysisPrefix}${field}`;
 const stylesName = analysisName('styles');
 const styleScoresName = analysisName('style_scores');
 
+// half the last place es_style_scores keeps (2 decimals), with room for float error
+const roundingMargin = 0.005 + 1e-9;
+
 /**
  * Which Discogs styles a song gets from its scores (the script's [name, score] pairs, best first):
- * at most max of them, each scoring at least min and at least relative times the best score. The
- * defaults come from a sample of 44 songs (2026-11-28): the scores are low (the best is often under
- * 0.3), so a fixed high threshold leaves most songs without a style.
+ * at most max of them, each scoring at least min and at least relative times the best score, leaving out
+ * the ignored ones (any case) as if they had not scored. The defaults come from a sample of 44 songs
+ * (2026-11-28): the scores are low (the best is often under 0.3), so a fixed high threshold leaves most
+ * songs without a style. The whole library (2026-12-04) kept them: a higher min takes styles from
+ * hundreds of songs and few wrong ones, which are particular styles (ignore) heard at any score.
+ * Scores picked again from es_style_scores are rounded: given kept (the song's styles now, a Set), a
+ * score within rounding of the cut keeps the decision the analysis made from the exact score.
  */
-const defaultStyleSettings = { min: 0.12, relative: 0.5, max: 3 };
+const defaultStyleSettings = {
+  min: 0.12,
+  relative: 0.5,
+  max: 3,
+  ignore: ['Horrorcore', 'Britcore', 'Grime', 'Speedcore']
+};
 const styleSettings = config => ({
   ...defaultStyleSettings,
-  ..._.pick(_.get(config, 'analyze.styles') || {}, ['min', 'relative', 'max'])
+  ..._.pick(_.get(config, 'analyze.styles') || {}, ['min', 'relative', 'max', 'ignore'])
 });
-const pickStyles = (scores, { min, relative, max } = defaultStyleSettings) => {
+const pickStyles = (
+  allScores,
+  { min, relative, max, ignore = [] } = defaultStyleSettings,
+  { kept = null } = {}
+) => {
+  const ignored = new Set(_.map(ignore, name => _.toLower(_.trim(name))));
+  const scores = _.reject(allScores, ([name]) => ignored.has(_.toLower(name)));
   const best = _.get(scores, [0, 1], 0);
   const cut = Math.max(min, relative * best);
+  // a rounded score this close to the cut may have been on either side of it
+  const borderline = score => Math.abs(score - cut) < roundingMargin;
   return _.take(
-    _.filter(scores, ([, score]) => score >= cut).map(([name]) => name),
+    _.filter(scores, ([name, score]) =>
+      kept && borderline(score) ? kept.has(name) : score >= cut
+    ).map(([name]) => name),
     max
   );
 };
 // the scores as written to es_style_scores: Name=0.43; Other=0.36 (';', since styles are a comma list)
 const styleScoresText = scores =>
   _.map(scores, ([name, score]) => `${name}=${score.toFixed(2)}`).join('; ');
+
+// es_style_scores back to [name, score] pairs, best first; items that do not parse are left out
+const parseStyleScores = text =>
+  _.orderBy(
+    _.compact(
+      _.map(`${text || ''}`.split(';'), item => {
+        const at = item.lastIndexOf('=');
+        const name = item.slice(0, at).trim();
+        const score = Number(item.slice(at + 1));
+        return at > 0 && name && Number.isFinite(score) ? [name, score] : null;
+      })
+    ),
+    [([, score]) => score],
+    ['desc']
+  );
 
 // Essentia names some keys with flats; TKEY gets the sharps ReccoBeats' keys are written with
 const sharps = { Db: 'C#', Eb: 'D#', Gb: 'F#', Ab: 'G#', Bb: 'A#' };
@@ -258,6 +295,36 @@ const songsWithoutStyles = (db, { limit = null } = {}) => {
   return _.map(limit ? _.take(rows, limit) : rows, 'path');
 };
 
+/**
+ * The songs whose styles change when picked again from their es_style_scores with settings
+ * (styleSettings): [{ path, styles, before }], styles in pick order, by path. A score within rounding
+ * of the cut keeps the song's current decision (pickStyles kept), so only a settings change moves
+ * styles. Takes seconds where analysing again takes hours, so changed styles settings reach the songs
+ * analysed before.
+ */
+const restyledSongs = (db, settings) => {
+  const rows = db
+    .prepare(
+      `SELECT s.path, sc.value AS scores,
+         (SELECT group_concat(st.value, ',') FROM song_tags st
+          WHERE st.song_id = s.id AND st.frame_id = ?) AS styles
+       FROM songs s JOIN song_tags sc ON sc.song_id = s.id AND sc.frame_id = ?
+       ORDER BY s.path`
+    )
+    .all(`TXXX.${stylesName}`, `TXXX.${styleScoresName}`);
+  return _.compact(
+    _.map(rows, row => {
+      // one row a style, or one comma list where the database keeps the frame as written; styles
+      // never hold a comma, which separates them in the file
+      const before = _.uniq(_.compact(_.map(`${row.styles || ''}`.split(','), _.trim)));
+      const styles = pickStyles(parseStyleScores(row.scores), settings, { kept: new Set(before) });
+      return _.isEqual(_.sortBy(styles), _.sortBy(before))
+        ? null
+        : { path: row.path, styles, before };
+    })
+  );
+};
+
 module.exports = {
   analysisFields,
   analysisName,
@@ -266,9 +333,12 @@ module.exports = {
   analyzedName,
   defaultStyleSettings,
   keyName,
+  parseStyleScores,
   pickStyles,
+  restyledSongs,
   runAnalysis,
   songsToAnalyze,
   songsWithoutStyles,
-  styleSettings
+  styleSettings,
+  stylesName
 };

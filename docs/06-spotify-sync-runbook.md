@@ -176,6 +176,16 @@ environment on the first run; the models, about 23 MB, go to `~/.cache/musicman/
   sure enough. `es_style_scores` keeps the 5 best with their scores (`Ambient=0.43; Downtempo=0.36; ...`).
   The scores are low (on a 44 song sample on 2026-11-28 the best was often under 0.3) and neighbouring
   styles get confused, so treat them as hints next to `grouping`, which stays the primary genre.
+- Some styles are heard where they do not fit at any score: on the whole library (2026-12-04) Horrorcore
+  went to Nas and Cypress Hill, Britcore to 2Pac and the Beastie Boys, Grime to Nas and OutKast. A higher
+  `min` would have taken styles from about 800 more songs per 0.03 and kept most of these, so
+  `analyze.styles.ignore` lists styles never picked instead (Horrorcore, Britcore, Grime, Speedcore by
+  default); the next best style takes their place.
+- `analyze --restyle` picks every song's styles again from `es_style_scores` with the current
+  `analyze.styles` settings and writes `es_styles` where they change, in seconds and without Essentia;
+  `--dry-run` says how many songs change and which styles go and come (`-Grime 78, +Boom Bap 12, ...`).
+  The scores are kept rounded to 2 places, so a song right at a threshold may come out differently from
+  its analysis.
 - Songs analysed before styles were a field get them on their own (`analyze` says how many): only the
   embeddings and the classifier, about 6 seconds a file against 13 to 20 for a full analysis, so about 6
   hours for the whole library with 2 workers in the background.

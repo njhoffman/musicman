@@ -81,6 +81,12 @@ module.exports = {
     alias: '-j',
     func: () => ({ main: true })
   },
+  restyle: {
+    description:
+      'With analyze, pick the styles again from the stored scores with the analyze.styles settings, without analysing',
+    alias: '-S',
+    func: () => ({ restyle: true })
+  },
   idle: {
     description:
       'With analyze, the background run: only when the computer is idle and on AC power, stopping when busy',

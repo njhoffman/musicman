@@ -10,7 +10,9 @@ const { openDatabase } = require('../db/database.js');
 const {
   analysisWrites,
   keyName,
+  parseStyleScores,
   pickStyles,
+  restyledSongs,
   runAnalysis,
   songsToAnalyze,
   songsWithoutStyles,
@@ -78,12 +80,93 @@ describe('Essentia analysis', () => {
     expect(pickStyles([['Grime', 0.08]])).to.deep.equal([]);
     expect(pickStyles([])).to.deep.equal([]);
     // analyze.styles overrides some of the defaults
+    const ignore = ['Horrorcore', 'Britcore', 'Grime', 'Speedcore'];
     expect(styleSettings({ analyze: { styles: { max: 2 } } })).to.deep.equal({
       min: 0.12,
       relative: 0.5,
-      max: 2
+      max: 2,
+      ignore
     });
-    expect(styleSettings({})).to.deep.equal({ min: 0.12, relative: 0.5, max: 3 });
+    expect(styleSettings({})).to.deep.equal({ min: 0.12, relative: 0.5, max: 3, ignore });
+    expect(styleSettings({ analyze: { styles: { ignore: [] } } }).ignore).to.deep.equal([]);
+  });
+
+  it('should never pick an ignored style, in any case, the next best taking its place', () => {
+    const settings = { min: 0.12, relative: 0.5, max: 3, ignore: ['alternative rock'] };
+    // without Alternative Rock the best is 0.258: Pop Rock (0.2) is over half of it
+    expect(pickStyles(styles, settings)).to.deep.equal(['Indie Rock', 'Brit Pop', 'Pop Rock']);
+    expect(
+      pickStyles([
+        ['Grime', 0.5],
+        ['Dubstep', 0.3]
+      ])
+    ).to.deep.equal(['Dubstep']);
+    expect(
+      pickStyles([
+        ['Horrorcore', 0.5],
+        ['Boom Bap', 0.1]
+      ])
+    ).to.deep.equal([]);
+  });
+
+  it('should keep the current decision for a rounded score within rounding of the cut', () => {
+    // half of 0.26 is 0.13: Electro at 0.13 may have been under it before rounding
+    const rounded = [
+      ['Big Beat', 0.26],
+      ['Breakbeat', 0.15],
+      ['Electro', 0.13],
+      ['Industrial', 0.12]
+    ];
+    expect(pickStyles(rounded)).to.deep.equal(['Big Beat', 'Breakbeat', 'Electro']);
+    expect(
+      pickStyles(rounded, undefined, { kept: new Set(['Big Beat', 'Breakbeat']) })
+    ).to.deep.equal(['Big Beat', 'Breakbeat']);
+    expect(
+      pickStyles(rounded, undefined, { kept: new Set(['Big Beat', 'Breakbeat', 'Electro']) })
+    ).to.deep.equal(['Big Beat', 'Breakbeat', 'Electro']);
+    // at min: 0.12 kept out stays out, kept in stays in
+    expect(pickStyles([['Big Beat', 0.12]], undefined, { kept: new Set() })).to.deep.equal([]);
+    expect(
+      pickStyles([['Big Beat', 0.12]], undefined, { kept: new Set(['Big Beat']) })
+    ).to.deep.equal(['Big Beat']);
+    // clear of the cut, the score decides
+    expect(pickStyles(rounded, undefined, { kept: new Set(['Industrial']) })).to.deep.equal([
+      'Big Beat',
+      'Breakbeat'
+    ]);
+  });
+
+  it('should read es_style_scores back, best first, leaving out what does not parse', () => {
+    expect(parseStyleScores('Ambient=0.43; Drum n Bass=0.36; RnB/Swing=0.5')).to.deep.equal([
+      ['RnB/Swing', 0.5],
+      ['Ambient', 0.43],
+      ['Drum n Bass', 0.36]
+    ]);
+    expect(parseStyleScores('broken; =0.2; Name=x; ')).to.deep.equal([]);
+    expect(parseStyleScores(null)).to.deep.equal([]);
+  });
+
+  it('should list the songs whose styles change with the settings, and none with the same ones', () => {
+    const db = openDatabase(':memory:');
+    const song = db.prepare('INSERT INTO songs (id, path, mtime, size) VALUES (?, ?, 0, 0)');
+    const tag = db.prepare('INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, ?, ?)');
+    song.run(1, 'b.mp3');
+    song.run(2, 'a.mp3');
+    song.run(3, 'c.mp3');
+    tag.run(1, 'TXXX.es_style_scores', 'Grime=0.30; Dubstep=0.25; House=0.10');
+    tag.run(1, 'TXXX.es_styles', 'Grime');
+    tag.run(1, 'TXXX.es_styles', 'Dubstep');
+    tag.run(2, 'TXXX.es_style_scores', 'Horrorcore=0.20; Boom Bap=0.09');
+    tag.run(2, 'TXXX.es_styles', 'Horrorcore');
+    tag.run(3, 'TXXX.es_style_scores', 'House=0.40; Techno=0.20');
+    tag.run(3, 'TXXX.es_styles', 'House');
+    tag.run(3, 'TXXX.es_styles', 'Techno');
+    expect(restyledSongs(db, styleSettings({}))).to.deep.equal([
+      { path: 'a.mp3', styles: [], before: ['Horrorcore'] },
+      { path: 'b.mp3', styles: ['Dubstep'], before: ['Grime', 'Dubstep'] }
+    ]);
+    expect(restyledSongs(db, { ...styleSettings({}), ignore: [] })).to.deep.equal([]);
+    db.close();
   });
 
   it('should write the chosen styles and their scores, and leave fields a styles only result lacks', () => {
@@ -371,6 +454,80 @@ describe('Essentia analysis', () => {
           })
         ).analyze
       ).to.include({ songs: 0 });
+    });
+
+    describe('--restyle', () => {
+      const custom = name =>
+        Object.fromEntries(
+          []
+            .concat(NodeId3.read(path.join(config.mpd.baseDirectory, name)).raw.TXXX)
+            .map(t => [t.description, t.value])
+        );
+
+      it('should pick the styles again from the scores and write the songs that change', async () => {
+        await analyze({ options: { switches: { yes: true } }, config, run: fakeRun() });
+        const same = await analyze({ options: { switches: { restyle: true, yes: true } }, config });
+        expect(same.analyze).to.include({ restyle: true, songs: 0, written: 0 });
+        const ignoring = {
+          ...config,
+          analyze: { workers: 2, styles: { ignore: ['Indie Rock'] } }
+        };
+        const dry = await analyze({
+          options: { switches: { restyle: true, dryRun: true } },
+          config: ignoring
+        });
+        expect(dry.analyze).to.deep.include({
+          songs: 2,
+          written: 0,
+          dryRun: true,
+          changes: ['+Pop Rock 2', '-Indie Rock 2']
+        });
+        expect(custom('a.mp3').es_styles).to.equal('Alternative Rock,Indie Rock,Brit Pop');
+        const told = await analyze({
+          options: { switches: { restyle: true } },
+          config: ignoring,
+          confirm: async () => false
+        });
+        expect(told.analyze).to.include({ songs: 2, written: 0 });
+        const done = await analyze({
+          options: { switches: { restyle: true, yes: true } },
+          config: ignoring
+        });
+        expect(done.analyze).to.include({ songs: 2, written: 2 });
+        expect(custom('a.mp3').es_styles).to.equal('Alternative Rock,Brit Pop,Pop Rock');
+        // the database has the new styles (one row a style, or the comma list), so nothing is left
+        const db = openDatabase(config.db.path);
+        const stored = db
+          .prepare(
+            `SELECT t.value FROM song_tags t JOIN songs s ON s.id = t.song_id
+             WHERE s.path = 'b.mp3' AND t.frame_id = 'TXXX.es_styles'`
+          )
+          .all();
+        db.close();
+        expect(_.sortBy(_.flatMap(stored, ({ value }) => value.split(',')))).to.deep.equal([
+          'Alternative Rock',
+          'Brit Pop',
+          'Pop Rock'
+        ]);
+        expect(
+          (await analyze({ options: { switches: { restyle: true, yes: true } }, config: ignoring }))
+            .analyze
+        ).to.include({ songs: 0 });
+      });
+
+      it('should take only --dry-run and --yes', async () => {
+        for (const switches of [{ limit: '5' }, { refresh: true }, { idle: true }]) {
+          let error = null;
+          await analyze({
+            options: { switches: { restyle: true, ...switches } },
+            config,
+            check: () => ({ ready: true })
+          }).catch(err => {
+            error = err;
+          });
+          expect(error, JSON.stringify(switches)).to.be.an('error');
+        }
+      });
     });
 
     describe('--idle', () => {
