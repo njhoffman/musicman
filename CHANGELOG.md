@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.98.0] - 2026-12-04
+
 ### Added
 
 - `check artwork` finds covers of their own smaller than `check.coverMinSize` (500 px on the shortest
@@ -1867,7 +1869,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.97.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.98.0...HEAD
+[1.98.0]: https://github.com/njhoffman/musicman/compare/v1.97.1...v1.98.0
 [1.97.1]: https://github.com/njhoffman/musicman/compare/v1.97.0...v1.97.1
 [1.97.0]: https://github.com/njhoffman/musicman/compare/v1.96.6...v1.97.0
 [1.96.6]: https://github.com/njhoffman/musicman/compare/v1.96.5...v1.96.6
