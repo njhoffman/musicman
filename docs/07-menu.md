@@ -20,7 +20,10 @@ binds it to `$mod+Shift+m`.
 ```
 
 The song's tags are shown as chips colored per field (context blue, mood purple, picks red); icons are
-colored per kind of button (playback, modes, song, ratings, like).
+colored per kind of button (playback, modes, song, ratings, like). Under them, a dim `suggested` line
+shows the moods suggested for a library song (`es_mood_suggested`, from `analyze --suggest-moods`) as
+chips of `analyze.moods.field` (mood), leaving out moods the song already has; add one with the tags
+submenu (`e`).
 
 ### Which player
 
@@ -94,9 +97,7 @@ mood by default) used on at least `menu.tagMinSongs` songs (5), most used first 
 song's own values and `menu.extraTags` (values no song has yet) added. `menu.buttons` are pinned first,
 pressed with Alt and their key (`Alt+a`, shown as `M-a`), since plain letters filter. A highlighted tag
 (✓) is one the song has; pressing a tag adds or removes it, and the menu stays open with the song read
-again, so several tags can be changed in a row. The moods suggested for a library song
-(`es_mood_suggested`, from `analyze --suggest-moods`) come right after the pinned tags, captioned
-`Mellow  (suggested)`; picking one adds it to the song's `analyze.moods.field` (mood), like any tag.
+again, so several tags can be changed in a row.
 
 ```yaml
 menu:

@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The menu shows the moods suggested for a song (`es_mood_suggested`) in the song panel, on a line under
+  its tags, instead of in the tags submenu; moods the song already has are left out
+
 ## [1.101.0] - 2026-12-04
 
 ### Added

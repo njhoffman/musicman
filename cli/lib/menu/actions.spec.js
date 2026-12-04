@@ -140,29 +140,6 @@ describe('Menu song actions', () => {
         ['context', 'Run', false],
         ['context', 'Cook', false]
       ]);
-      const withSuggestions = tagList({
-        pinned: [{ field: 'context', value: 'Study', label: 'Study', key: 'a' }],
-        fields: [{ name: 'context' }],
-        values: [{ field: 'context', value: 'Run', count: 4 }],
-        extras: [],
-        songTags: [],
-        minSongs: 2,
-        suggested: [
-          { field: 'context', value: 'study' },
-          { field: 'context', value: 'Chill' }
-        ]
-      });
-      expect(
-        withSuggestions.map(({ value, pinned, suggested }) => [
-          value,
-          Boolean(pinned),
-          Boolean(suggested)
-        ])
-      ).to.deep.equal([
-        ['Study', true, true],
-        ['Chill', false, true],
-        ['Run', false, false]
-      ]);
     });
   });
 
@@ -603,6 +580,26 @@ describe('Menu song actions', () => {
       expect(songDetails({}, ['context'])).to.deep.equal(['<span alpha="50%">unrated</span>']);
     });
 
+    it('should show the moods suggested for the song under its tags, but not the ones it has', () => {
+      const details = songDetails(
+        { mood: 'Mellow', context: 'Study', es_mood_suggested: 'Mellow,Upbeat' },
+        ['context', 'mood'],
+        { moodField: 'mood' }
+      );
+      expect(details).to.have.length(3);
+      expect(details[1]).to.include('Study').and.include('Mellow');
+      expect(details[2]).to.match(
+        /^<span alpha="65%">suggested<\/span> {2}<span foreground="#dda0f0"/
+      );
+      expect(details[2]).to.include('Upbeat').and.not.include('Mellow');
+      // every suggestion already on the song: no line
+      expect(
+        songDetails({ mood: 'Mellow', es_mood_suggested: 'mellow' }, ['mood'], {
+          moodField: 'mood'
+        })
+      ).to.have.length(2);
+    });
+
     it('should keep each tag chip on one line, breaking only between chips', () => {
       const [, chips] = songDetails({ context: 'Study', picks: 'Fix Ending' }, [
         'context',
@@ -642,25 +639,13 @@ describe('Menu song actions', () => {
       ]);
     });
 
-    it('should list the moods suggested for the song after the pinned tags, marked suggested', async () => {
-      // the mood field of these tests is context, which the tags submenu lists
+    it('should not list the moods suggested for the song in the tags submenu', async () => {
       config.analyze = { moods: { field: 'context' } };
-      metas['/music/a.mp3'].es_mood_suggested = 'Study,Chill';
+      metas['/music/a.mp3'].es_mood_suggested = 'Chill';
       try {
-        const { choices } = await tagChoice(mpd, 'Chill');
-        expect(
-          choices.map(({ label, caption, key, active }) => [label, caption, key, active])
-        ).to.deep.equal([
-          ['Study', 'Study  (suggested)', 'Alt+a', true],
-          ['Hot', undefined, 'Alt+s', false],
-          ["Nick's Picks", undefined, 'Alt+d', false],
-          ['Chill', 'Chill  (suggested)', undefined, false],
-          ['Cook', undefined, undefined, false],
-          ['Run', undefined, undefined, true]
-        ]);
-        // picking a suggestion gives the song the mood, like any tag
-        await choices.find(({ label }) => label === 'Chill').run();
-        expect(writes).to.deep.equal([['/music/a.mp3', { context: ['+Chill'] }]]);
+        const { choices } = await tagChoice(mpd, 'Cook');
+        expect(choices.map(({ label }) => label)).to.not.include('Chill');
+        expect(choices.filter(({ caption }) => caption)).to.be.empty;
       } finally {
         delete config.analyze;
         delete metas['/music/a.mp3'].es_mood_suggested;
