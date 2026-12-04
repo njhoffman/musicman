@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The genre submenu of `musicman menu` lists the groupings in alphabetical order instead of most used first
+
 ## [1.100.0] - 2026-12-04
 
 ### Added

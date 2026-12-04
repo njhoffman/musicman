@@ -42,13 +42,13 @@ const detailsLayout = { columns: 1, height: 1, maxLines: 18, align: 'left' };
 // width of the field names in the details, so the values line up
 const detailsFieldWidth = 22;
 
-// grouping values used in the library, most used first
+// grouping values used in the library, alphabetical (in any case)
 const libraryGroupings = (db, frameId) =>
   _.map(
     db
       .prepare(
-        `SELECT value, COUNT(*) AS count FROM song_tags WHERE frame_id = ?
-         GROUP BY value ORDER BY count DESC, value`
+        `SELECT DISTINCT value FROM song_tags WHERE frame_id = ?
+         ORDER BY value COLLATE NOCASE, value`
       )
       .all(frameId),
     'value'

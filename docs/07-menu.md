@@ -82,7 +82,7 @@ Enter on a line copies its value (the path, the link; not the field name) to the
 ### Genre
 
 `g` (captioned with the song's grouping, `genre` when it has none) opens the groupings used in the
-library, most used first. Picking one sets the grouping tag of an MPD song or a Spotify song in the
+library, in alphabetical order. Picking one sets the grouping tag of an MPD song or a Spotify song in the
 library (pushed right away, like tags). A Spotify song not in the library moves to the `sync.playlists`
 playlist of that grouping (an entry whose filter is just `grouping:<value>`) and out of the other grouping
 playlists; groupings without such a playlist are disabled for it.

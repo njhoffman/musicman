@@ -547,7 +547,7 @@ describe('Menu song actions', () => {
       expect(requests).to.be.empty;
     });
 
-    it('should pick the grouping of a library song from the groupings in use, most used first', async () => {
+    it('should pick the grouping of a library song from the groupings in use, alphabetical', async () => {
       const { entry } = await press(mpd, 'g');
       expect(entry).to.include({
         label: 'genre',
@@ -558,12 +558,12 @@ describe('Menu song actions', () => {
       const choices = await entry.choices();
       expect(choices.map(({ label, active, disabled }) => [label, active, disabled])).to.deep.equal(
         [
-          ['Rock.Singles', false, false],
           ['Ambient.Artists', true, true],
-          ['Jazz', false, false]
+          ['Jazz', false, false],
+          ['Rock.Singles', false, false]
         ]
       );
-      await choices[0].run();
+      await choices[2].run();
       expect(writes).to.deep.equal([['/music/a.mp3', { grouping: 'Rock.Singles' }]]);
       expect(runs).to.deep.equal(['grouping=Rock.Singles X - A']);
     });
