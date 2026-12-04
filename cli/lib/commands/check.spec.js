@@ -131,6 +131,52 @@ describe('Check command', () => {
       expect(unasked.fixed.duplicates.failed).to.be.empty;
     });
 
+    it('should leave the unrates out with --trash-only, and the groups with nothing to trash', async () => {
+      // one song as a rated album copy, a rated compilation copy (unrated by --fix), and an Unrated
+      // _Singles import (trashed); another as an album copy and a rated compilation copy only
+      const db = openDatabase(':memory:');
+      [
+        ['Rated/G/Artists/A/album/2000 - Album/01 - Song.mp3', 't1', 5],
+        ['Rated/G/Artists/A/compilation/2009 - Hits/07 - Song.mp3', 't1', 5],
+        ['Unrated/_Singles/A - Song.mp3', 't1', 5],
+        ['Rated/G/Artists/A/album/2000 - Album/02 - Other.mp3', 't3', 5],
+        ['Rated/G/Artists/A/compilation/2009 - Hits/08 - Other.mp3', 't3', 4]
+      ].forEach(([file, trackId, rating]) => {
+        const { lastInsertRowid: id } = db
+          .prepare('INSERT INTO songs (path, mtime, size, rating) VALUES (?, 1, 1, ?)')
+          .run(file, rating);
+        db.prepare(
+          "INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, 'TXXX.sp_track_id', ?)"
+        ).run(id, trackId);
+      });
+      const asked = [];
+      const { fixed } = await run({
+        config,
+        options: options({ trashOnly: true }),
+        openDb: () => db,
+        list: () => [],
+        confirm: async question => asked.push(question) && false
+      });
+      expect(asked).to.deep.equal(['Repair 1 duplicate group: move 1 file to the trash?']);
+      expect(
+        fixed.duplicates.groups.map(({ keep, trash, unrate, clear, exclude }) => ({
+          keep,
+          trash,
+          unrate,
+          clear,
+          exclude
+        }))
+      ).to.deep.equal([
+        {
+          keep: 'Rated/G/Artists/A/album/2000 - Album/01 - Song.mp3',
+          trash: ['Unrated/_Singles/A - Song.mp3'],
+          unrate: [],
+          clear: [],
+          exclude: []
+        }
+      ]);
+    });
+
     it('should go through the groups to pick with --pick, showing what tells the copies apart', async () => {
       const picks = [];
       const { fixed } = await run({

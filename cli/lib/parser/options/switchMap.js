@@ -166,6 +166,12 @@ module.exports = {
     alias: '-k',
     func: () => ({ pick: true })
   },
+  'trash-only': {
+    description:
+      'With check --fix, repair only the duplicates that go to the trash (Singles and Unrated _Singles copies), leaving unrates and re-matches for later',
+    alias: '-T',
+    func: () => ({ trashOnly: true })
+  },
   'dry-run': {
     description:
       'Show what would change without writing files or Spotify (sync --match still caches its lookups)',

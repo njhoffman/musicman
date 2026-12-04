@@ -65,6 +65,7 @@ musicman check --pick                         # duplicate groups no rule decides
 musicman check some/dir --fix --only=multi    # one check under one directory
 musicman check --fix                          # every repair, after one confirmation
 musicman check --fix --yes                    # every repair without asking, also from a script
+musicman check --fix --only=duplicates --trash-only  # only the duplicates that go to the trash
 ```
 
 `--fix` runs the checks, prints the report, then plans the repairs of the ones below by reading each
@@ -127,6 +128,11 @@ What happens to a copy that is not kept:
 | a rated copy outside the Singles folders | stays, unrated (off Spotify) | stays, its rating moved to the copy kept |
 | an unrated copy outside the Singles folders | stays | stays (nothing to do, not reported) |
 | a Singles copy not picked (`--pick`) | out | stays where it is |
+
+`--trash-only` applies the trash alone: the Singles and `_Singles` copies of the groups the rules decide go
+to the trash (their tags merged into the kept copy as above), while unrates and re-matches are left for a
+later `--fix`. Use it to clear stray imports without deciding yet which copies under `Artists` keep their
+rating.
 
 Only groups `--fix` acts on are reported: an album copy beside its unrated compilation copy is no
 finding. Playlists filtered on grouping alone (`grouping:IndieRock.Artists`) include unrated copies.

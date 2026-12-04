@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `check --fix --trash-only` (`-T`) repairs only the duplicates that go to the trash (Singles and
+  `Unrated/_Singles` copies of a song the library has), leaving unrates and re-matches for a later `--fix`
+
 ## [1.99.1] - 2026-12-04
 
 ### Fixed

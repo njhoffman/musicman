@@ -63,7 +63,7 @@ Reviewed: 2026-12-04
       Folder names are no safe signal (`Live Through This`); maybe the beets `albumtype`/MusicBrainz
       secondary types, or Spotify's own ISRC differing from TSRC. Length does not tell them apart (Lost@
       is 0 s from Lost!). Also `And She Was (early version).mp3`: `early` is not in `versionWords`.
-- [ ] **Review the 105 Artists copies let back in.** (p2) [chore] 1.94.0 readmitted the 91 Artists copies
+- [~] **Review the 105 Artists copies let back in.** (p2) [chore] 1.94.0 readmitted the 91 Artists copies
       earlier `check --fix` runs excluded (70 compilation, 15 single release, 6 EP); 1.95.0's
       `check --fix` unrates them (rating moved to the kept copy). The 14 numbered copies with the same
       audio (`Mickey Mouse Operation/*.1.mp3`) stay in the trash. List and plan:

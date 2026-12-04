@@ -136,13 +136,31 @@ const duplicatesSummary = result =>
   );
 
 /**
+ * The groups planned, cut to their trash (check --fix --trash-only): the groups the rules decide that
+ * send a copy to the trash, without their unrates, exclusions and cleared matches. Only the trashed
+ * copies' tags reach the kept copy. Groups to pick and groups with nothing to trash are left out.
+ */
+const trashOnly = planned =>
+  _.map(
+    _.filter(planned, group => group.candidates.length === 0 && group.trash.length > 0),
+    group => ({
+      ...group,
+      exclude: [],
+      unrate: [],
+      clear: [],
+      reasons: _.pick(group.reasons, group.trash)
+    })
+  );
+
+/**
  * check --fix for duplicates: plans each group (planDuplicates), shows the plan, and after one confirm
  * applies every group the rules decide (applyDuplicates), recorded for musicman undo. Groups that need
  * a pick are left for check --pick or the Duplicates tab of musicman ui. Without a terminal, or with
  * dryRun, only the plan is shown.
  */
 const runDuplicateFix = async ({ db, config, results, switches, confirm }) => {
-  const planned = plannedDuplicates(db, config, results);
+  const all = plannedDuplicates(db, config, results);
+  const planned = switches.trashOnly ? trashOnly(all) : all;
   if (planned.length === 0) {
     return null;
   }
@@ -410,8 +428,8 @@ module.exports = {
   name: 'check',
   description:
     'Report library problems: drift, unreadable files, field names, duplicates, ratings, encoding',
-  usage: `musicman check [target] [--only=${checkNames.join(',')}] [--format=json] [--fix [--dry-run | --yes]] [--pick]`,
-  switches: ['only', 'format', 'fix', 'dry-run', 'yes', 'pick'],
+  usage: `musicman check [target] [--only=${checkNames.join(',')}] [--format=json] [--fix [--dry-run | --yes] [--trash-only]] [--pick]`,
+  switches: ['only', 'format', 'fix', 'dry-run', 'yes', 'trash-only', 'pick'],
   switchHelp: {
     format: 'Output format: default, or json',
     'dry-run': 'With --fix or --pick, show the plan without changing anything',
