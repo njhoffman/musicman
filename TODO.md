@@ -63,12 +63,22 @@ Reviewed: 2026-12-04
       Folder names are no safe signal (`Live Through This`); maybe the beets `albumtype`/MusicBrainz
       secondary types, or Spotify's own ISRC differing from TSRC. Length does not tell them apart (Lost@
       is 0 s from Lost!). Also `And She Was (early version).mp3`: `early` is not in `versionWords`.
-- [~] **Review the 105 Artists copies let back in.** (p2) [chore] 1.94.0 readmitted the 91 Artists copies
+- [x] **Review the 105 Artists copies let back in.** (p2) [chore] 1.94.0 readmitted the 91 Artists copies
       earlier `check --fix` runs excluded (70 compilation, 15 single release, 6 EP); 1.95.0's
       `check --fix` unrates them (rating moved to the kept copy). The 14 numbered copies with the same
       audio (`Mickey Mouse Operation/*.1.mp3`) stay in the trash. List and plan:
       `~/.cache/musicman-review/`. 26 rated ties under Artists are left to `check --pick`; some are other
       recordings to skip (`Right Where It Belongs V.2`, `Lost@`, the `Acoustic` EP).
+      Done 2026-12-04: 61 `_Singles` copies trashed (`check --fix --trash-only`, 1.100.0); 10 copies marked
+      as other recordings with `TXXX.recording` (1.101.0: Coldplay Acoustic EP, Radiohead Drill EP and 4
+      singles, 2 Cypress Hill compilation tracks) and re-matched; the other 81 unrated, every one with the
+      same rating as its kept copy; pushed (211 track changes). Review: `~/.cache/musicman-review/unrates-2026-12-04.md`.
+- [ ] **Match the 13 copies cleared on 2026-12-04.** (p3) [chore] the 10 marked other recordings and 3 live
+      copies lost their studio match and are on no Spotify playlist until `sync --match` finds their own
+      track. Check them in `sync --review`: a dry run on 2026-12-04 matched Boards of Canada Aquarius
+      (single version) to "Aquarius (Version 3)" on the Balance 026 compilation at 96%, a wrong recording.
+      The Cypress Hill pair (5 s longer on Something for the Blunted) may be the album recordings after
+      all; clear their `recording` field if so.
 - [ ] **Grouping-only playlists include unrated duplicate copies.** (p3) [bug] Copies unrated by
       `check --fix` stay in the library, so local playlists filtered on grouping alone
       (`grouping:IndieRock.Artists`) list a compilation copy beside its album copy. Spotify sync is safe
