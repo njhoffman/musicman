@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.103.0] - 2026-12-04
+
 ### Changed
 
 - The status bar line cuts a title over 40 characters (`bar.titleLength`) before adding the artist, so a
@@ -1928,7 +1930,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.102.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.103.0...HEAD
+[1.103.0]: https://github.com/njhoffman/musicman/compare/v1.102.0...v1.103.0
 [1.102.0]: https://github.com/njhoffman/musicman/compare/v1.101.0...v1.102.0
 [1.101.0]: https://github.com/njhoffman/musicman/compare/v1.100.1...v1.101.0
 [1.100.1]: https://github.com/njhoffman/musicman/compare/v1.100.0...v1.100.1
