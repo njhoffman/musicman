@@ -6,10 +6,18 @@ open/done counts and pick items. Every item has a priority, `(p1)` high, `(p2)` 
 category: bug, feature, refactor, docs, test, chore, or perf. `(due YYYY-MM-DD)` adds a date and an OVERDUE
 flag. Feature specs live in `docs/`.
 
-Reviewed: 2026-11-26
+Reviewed: 2026-12-04
 
 ## 3. Library data
 
+- [ ] **Mood suggestions go stale.** (p3) [feature] `es_mood_suggested` is written only by `analyze
+      --suggest-moods`, so songs the background analyze adds later get none, and new hand-given moods teach
+      nothing until it runs again. Run it after each idle analyze run that analysed songs (seconds to plan; it
+      writes only the songs whose suggestion changes), or from the daemon once a day.
+- [ ] **Suggest the finer calm moods.** (p3) [feature] Placid, Dreamy and Chill never win a vote: Essentia's five
+      mood scores and danceability place them with Mellow (2026-12-04). Try more numbers in `featureFields`
+      (`cli/lib/analyze/moods.js`): BPM, key mode, `es_styles` (Ambient, Downtempo), or the embeddings' own
+      classifiers; measure with the leave-one-out check in the module doc before keeping any.
 - [x] **Run `check --fix` on the library.** (p2) [chore] 2026-11-01: trial on Bigbeat & Dubstep (97 files,
       `20261101-192452-check`), then the library (5934 files, `20261101-195235-check`); a dry run after finds
       nothing to repair. Left for a decision: 784 cases (613 `Comment` vs COMM, 393 of them where COMM holds
@@ -31,11 +39,16 @@ Reviewed: 2026-11-26
 - [ ] **`check --only=exclusive` says "not in the library" for songs it has.** (p3) [bug] a playlist track that is
       another release of a library song (same ISRC) is reported as not in the library: on 2026-11-03 Nas - If I
       Ruled the World, Incubus - Talk Shows on Mute, and Goldfrapp - Ooh La La all have rated files. Name the file
-      and its rating, since that decides which playlist the track belongs in.
+      and its rating, since that decides which playlist the track belongs in. `cli/lib/check/playlists.js` links
+      tracks to files by track id only (`pathsByTrack`); the ISRC lookup the player and notifications use since
+      1.96.5 (`trackIsrc`, `releaseTrack` in `cli/lib/sync/releases.js`) could link them (checked 2026-12-04).
 - [ ] **`sync` can read a playlist as it was just before a change.** (p3) [bug] on 2026-11-03 the first
       `sync --dry-run` after removing tracks through the Web API still showed the old playlists, and the next one
-      was right (twice), so a change can miss the refresh, whose unchanged-snapshot check skips the fetch. Find out
-      whether `sync --pull` right after a push can act on that, e.g. take a tag off for a stale `-Spotify`.
+      was right (twice). Cause found 2026-12-04: right after a write, Spotify answers a playlist's `snapshot_id`
+      from before it for a while, so the unchanged-snapshot check skips the fetch. The push (1.99.1) and the menu
+      now keep the cache from their own writes; `musicman undo` of a push and any other Web API write still rely on
+      the next refresh, so a sync right after one can act on the old playlist (e.g. a `--pull` taking a tag off
+      for a stale `-Spotify`). Have undo keep the cache too (`recordChange`, `noteSnapshot`).
 - [ ] **Rare values found by `check`.** (p3) [chore] mood:Bluesy (2), Dark, Folksy, Groovy (3 each), and
       picks:Jeremy (1) on 2026-11-01; keep, merge, or rename each.
 - [x] **`check` duplicates miss copies that share only an ISRC.** (p2) [bug] `Unrated/_Singles/Coldplay -
@@ -64,9 +77,10 @@ Reviewed: 2026-11-26
       spotify-id, multi, case, and drift, after one confirmation, recorded for `musicman undo`.
 - [x] **Clean up duplicate TXXX fields.** (p2) [chore] `check --fix` renames each name to its most used
       spelling (the configured tag id or a `check.names` entry first); running it is the item above.
-- [ ] **Unmapped and empty grouping playlists.** (p2) [chore] `grouping:Dubstep.Singles` (34 songs rated 4.5+)
-      has no `sync.playlists` entry, while `Ambient.Artists`, `ElectronicFunk.Artists`, and
-      `ContemporaryInstrumental` have entries but few or no songs in scope, so their playlists push empty.
+- [ ] **Empty grouping playlists.** (p2) [chore] `Ambient.Artists`, `ElectronicFunk.Artists`, and
+      `ElectronicFunk.Singles` have `sync.playlists` entries but no songs (2026-12-04), so their playlists push
+      empty; `ContemporaryInstrumental.Singles` has 1. Drop the entries or file songs under them. (The unmapped
+      `Dubstep.Singles` was renamed to `Bigbeat.Singles` on 2026-12-04, 47 songs, sharing the Bigbeat playlist.)
 - [x] **`check` command (report).** (p2) [feature] `musicman check` reports every planned check without
       changing anything (`docs/08-check.md`); repairs are the open `check --fix` item.
 - [x] **Clean up context and mood values.** (p2) [chore] fixed `mood:Ubpeat`, moved values between context, mood,
@@ -74,8 +88,13 @@ Reviewed: 2026-11-26
 
 ## 4. Command line and output
 
+- [ ] **Long runs show no progress without a terminal.** (p3) [feature] `logger.progress` draws only on a
+      TTY, so `analyze --suggest-moods` (4751 files, about 1.5 hours on 2026-12-04), `--restyle`, and `check
+      --fix` run from a script, `musicman ui`, or a background job print nothing between their first and last
+      lines. Without a TTY, log a plain progress line every 5% or every minute.
 - [ ] **CLI startup costs over a second before any work.** (p3) [perf] `musicman --version` took 1.1s of CPU and 1.6-2.4s
-      of wall time on the installed build (measured under heavy system load, so measure again idle first), so every one-shot use (`player toggle` from a key or bar click, `status`) lags by
+      of wall time on the installed build under heavy load; again 2026-12-04 at a load of 3: 1.0 to 1.8 s wall,
+      0.8 to 1.5 s CPU, so it is not the load. Every one-shot use (`player toggle` from a key or bar click, `status`) lags by
       that much. Profile with `node --cpu-prof` and lazy-load the heavy requires in `cli/lib/cli.js`.
 - [x] **`check --fix` for duplicates.** (p2) [feature] rules (other recordings cleared, Rated over
       Unrated, file over numbered copies, album > EP > single > compilation), merged multi values and newer
