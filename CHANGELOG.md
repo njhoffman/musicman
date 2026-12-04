@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.100.1] - 2026-12-04
+
 ### Changed
 
 - The genre submenu of `musicman menu` lists the groupings in alphabetical order instead of most used first
@@ -1906,7 +1908,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.100.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.100.1...HEAD
+[1.100.1]: https://github.com/njhoffman/musicman/compare/v1.100.0...v1.100.1
 [1.100.0]: https://github.com/njhoffman/musicman/compare/v1.99.1...v1.100.0
 [1.99.1]: https://github.com/njhoffman/musicman/compare/v1.99.0...v1.99.1
 [1.99.0]: https://github.com/njhoffman/musicman/compare/v1.98.1...v1.99.0
