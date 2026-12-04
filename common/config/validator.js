@@ -194,6 +194,7 @@ const configSchema = {
     properties: {
       enabled: { type: 'boolean', required: false },
       maxLength: { type: 'number', min: 1, required: false },
+      titleLength: { type: 'number', min: 1, required: false },
       colors: { type: 'object', required: false }
     }
   },

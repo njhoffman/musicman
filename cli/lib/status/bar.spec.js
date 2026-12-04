@@ -122,6 +122,15 @@ describe('Bar line', () => {
       expect(line).to.equal(`${icon('spotify')} %{F${colors.text}}Fade Into You%{F-}`);
     });
 
+    it('should cut a title over bar.titleLength (40) and keep the artist after it', () => {
+      const title = 'A Very Long Song Title That Goes On and On Forever';
+      const line = renderBar({ ...view, title }, {});
+      expect(line).to.contain(`%{F${colors.text}}${title.slice(0, 39)}… - Mazzy Star%{F-}`);
+      expect(renderBar({ ...view, title }, { bar: { titleLength: 10 } })).to.contain(
+        'A Very Lo… - Mazzy Star'
+      );
+    });
+
     it('should take colors and length from config.bar over the defaults', () => {
       const line = renderBar(view, { bar: { maxLength: 5, colors: { spotify: '#123456' } } });
       expect(line).to.contain('%{F#123456}');

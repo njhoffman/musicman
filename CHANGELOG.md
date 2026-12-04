@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The status bar line cuts a title over 40 characters (`bar.titleLength`) before adding the artist, so a
+  long title no longer pushes the artist out
+
 ## [1.102.0] - 2026-12-04
 
 ### Changed

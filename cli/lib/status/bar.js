@@ -13,6 +13,7 @@ const glyphs = {
 // what config.bar leaves out
 const barDefaults = {
   enabled: true,
+  titleLength: 40,
   maxLength: 60,
   colors: {
     spotify: '#1db954',
@@ -92,9 +93,11 @@ const renderBar = (view, config) => {
   if (!view) {
     return '';
   }
-  const { colors, maxLength } = barSettings(config);
+  const { colors, maxLength, titleLength } = barSettings(config);
   const paused = view.state === 'paused';
-  const name = _.compact([view.title, view.artist]).join(' - ');
+  // the title is cut first, so a long one leaves room for the artist
+  const title = view.title ? barText(view.title, titleLength) : '';
+  const name = _.compact([title, view.artist]).join(' - ');
   const time = formatRemaining(view.remaining);
   return _.compact([
     paint(colors[view.source], glyphs[view.source]),

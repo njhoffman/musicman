@@ -321,6 +321,8 @@ daemon:
 # The now playing line the daemon publishes for status bars ($XDG_RUNTIME_DIR/musicman/now-playing)
 bar:
   enabled: true
+  # Longest title, cut before the artist is added
+  titleLength: 40
   # Longest title and artist text
   maxLength: 60
   # Polybar colors of each part
