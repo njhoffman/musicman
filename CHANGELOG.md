@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `analyze --suggest-moods` (`-U`): suggests a mood for each analysed song, learnt from the moods given by
+  hand (the 15 songs nearest by Essentia's moods and danceability vote, 70% must agree), and writes it to
+  `es_mood_suggested`; the `mood` tag is never written. Settings under `analyze.moods`
+- The menu's tags submenu lists the song's suggested moods after the pinned tags, marked `(suggested)`
+
 ## [1.98.1] - 2026-12-04
 
 ### Fixed

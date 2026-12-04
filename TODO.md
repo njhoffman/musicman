@@ -224,7 +224,7 @@ Reviewed: 2026-11-26
 - [x] **Re-pick styles from their scores.** (p3) [feature] changing `analyze.styles` (min, relative, max)
       only affects songs analysed afterwards. `es_style_scores` keeps the 5 best, so `analyze --restyle` (or
       part of `check --fix`) could rewrite `es_styles` from it in seconds instead of rerunning Essentia.
-- [ ] **Suggest `mood` values from the Essentia moods.** (p3) [feature] once `analyze` has run, offer `mood` values
+- [x] **Suggest `mood` values from the Essentia moods.** (p3) [feature] once `analyze` has run, offer `mood` values
       for songs whose `es_mood_*` probabilities are high (e.g. relaxed above 0.8 and no mood yet), to accept in
       the page or a picker, never written on their own.
 - [ ] **`--yes` does not answer the pull's and push's questions.** (p3) [feature] `sync --pull --yes` still asks

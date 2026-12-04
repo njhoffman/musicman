@@ -29,6 +29,13 @@ const {
   takeLock,
   watchIdle
 } = require('../analyze/idle.js');
+const {
+  changedSuggestions,
+  moodSettings,
+  moodSongs,
+  suggestMoods,
+  suggestedName
+} = require('../analyze/moods.js');
 const { openLibrary, updateDatabase } = require('../db/index.js');
 const { readTagBuffer } = require('../metadata/tagBuffer.js');
 const { updateTags } = require('../metadata/write.js');
@@ -122,14 +129,26 @@ const analyzeCommand = async ({
 }) => {
   const switches = _.get(options, 'switches', {});
   const idle = Boolean(switches.idle);
-  if (idle && (switches.refresh || switches.limit || switches.dryRun || switches.restyle)) {
+  if (
+    idle &&
+    (switches.refresh ||
+      switches.limit ||
+      switches.dryRun ||
+      switches.restyle ||
+      switches.suggestMoods)
+  ) {
     throw new Error(
       'analyze --idle takes no other switches: it analyses the songs left, in the background'
     );
   }
-  if (switches.restyle && (switches.refresh || switches.limit)) {
+  if (switches.restyle && (switches.refresh || switches.limit || switches.suggestMoods)) {
     throw new Error(
       'analyze --restyle takes only --dry-run and --yes: it picks the styles of every analysed song again'
+    );
+  }
+  if (switches.suggestMoods && (switches.refresh || switches.limit)) {
+    throw new Error(
+      'analyze --suggest-moods takes only --dry-run and --yes: it suggests moods for every analysed song'
     );
   }
   if (idle) {
@@ -157,6 +176,9 @@ const analyzeCommand = async ({
   try {
     if (switches.restyle) {
       return await restyleSongs({ switches, config, confirm, openDb });
+    }
+    if (switches.suggestMoods) {
+      return await suggestMoodsCommand({ switches, config, confirm, openDb });
     }
     return await analyzeSongs({
       switches,
@@ -188,82 +210,142 @@ const styleChanges = changes => {
 };
 
 /**
+ * Writes one es_ field to songs ([{ path, values }], values a list written as a comma list, empty
+ * clearing it), each file as it comes, the database updated every 25 files and at the end. Recorded for
+ * musicman undo with the run. Resolves to { written, failed }.
+ */
+const writeField = async ({ db, config, name, changes, label }) => {
+  const baseDirectory = path.resolve(config.mpd.baseDirectory);
+  const written = [];
+  const failed = [];
+  let pending = [];
+  const flush = async () => {
+    const files = pending;
+    pending = [];
+    if (files.length > 0) {
+      await updateDatabase(db, { config, files });
+    }
+  };
+  const startedAt = new Date();
+  for (const [index, { path: relative, values }] of changes.entries()) {
+    const file = path.join(baseDirectory, relative);
+    const write = fs.existsSync(file)
+      ? updateTags({ userDefinedText: [{ description: name, value: values.join(',') }] }, file)
+      : new Error('file is gone');
+    if (write instanceof Error) {
+      failed.push({ file: relative, error: write.message });
+    } else {
+      written.push(relative);
+      pending.push(file);
+      if (pending.length >= updateEvery) {
+        await flush();
+      }
+    }
+    logger.progress(progressBar({ done: index + 1, total: changes.length, startedAt, label }));
+  }
+  await flush();
+  logger.progressDone();
+  failed.forEach(({ file, error }) => logger.warn(`FAILED  ${file}: ${error}`));
+  return { written, failed };
+};
+
+/**
+ * analyze --restyle and --suggest-moods: shows how many songs change and what (summary), and after a
+ * confirmation (--yes: without; --dry-run: only says so) writes the field to them (writeField).
+ */
+const rewriteSongs = async ({
+  switches,
+  config,
+  confirm,
+  db,
+  mode,
+  name,
+  changes,
+  summary,
+  label,
+  done
+}) => {
+  logger.info(
+    `${changes.length} songs get ${mode === 'restyle' ? 'other styles' : 'other mood suggestions'}${summary.length ? `: ${_.take(summary, 12).join(', ')}${summary.length > 12 ? ', ...' : ''}` : ''}`
+  );
+  const result = { [mode]: true, songs: changes.length, written: 0, changes: summary };
+  if (changes.length === 0 || switches.dryRun) {
+    return { analyze: { ...result, dryRun: Boolean(switches.dryRun) } };
+  }
+  if (!switches.yes && !(await confirm(`Write ${name} to ${changes.length} songs?`))) {
+    logger.info('Nothing written');
+    return { analyze: result };
+  }
+  const { written, failed } = await writeField({ db, config, name, changes, label });
+  logger.info(`${done} ${written.length} songs${failed.length ? `, ${failed.length} failed` : ''}`);
+  return { analyze: { ...result, written: written.length, failed } };
+};
+
+/**
  * analyze --restyle: picks the styles of every song with es_style_scores again with the analyze.styles
  * settings (restyledSongs) and writes es_styles to the songs whose styles change, after a confirmation
  * (--yes: without; --dry-run: only says what would change). No analysis: seconds for the whole library.
- * Recorded for musicman undo like an analysis; the database is updated every 25 files and at the end.
+ * Recorded for musicman undo like an analysis.
  */
 const restyleSongs = async ({ switches, config, confirm, openDb }) => {
-  const baseDirectory = path.resolve(config.mpd.baseDirectory);
   const db = openDb();
   try {
     const changes = restyledSongs(db, styleSettings(config));
-    const summary = styleChanges(changes);
+    return await rewriteSongs({
+      switches,
+      config,
+      confirm,
+      db,
+      mode: 'restyle',
+      name: stylesName,
+      changes: _.map(changes, ({ path: songPath, styles }) => ({ path: songPath, values: styles })),
+      summary: styleChanges(changes),
+      label: 'Restyling',
+      done: 'Restyled'
+    });
+  } finally {
+    db.close();
+  }
+};
+
+// how often each mood suggestion is added and taken away: '+Mellow 2884, +Upbeat 1706, ...'
+const suggestionChanges = changes =>
+  styleChanges(_.map(changes, ({ suggested, before }) => ({ styles: suggested, before })));
+
+/**
+ * analyze --suggest-moods: suggests a mood for every analysed song from the moods given by hand
+ * (analyze/moods.js, analyze.moods settings) and writes es_mood_suggested to the songs whose suggestion
+ * changes, after a confirmation (--yes: without; --dry-run: only says what would change). The mood
+ * field is never written. Recorded for musicman undo; run it again after giving more moods.
+ */
+const suggestMoodsCommand = async ({ switches, config, confirm, openDb }) => {
+  const db = openDb();
+  try {
+    const settings = moodSettings(config);
+    const suggestions = suggestMoods(moodSongs(db, config, settings), settings);
+    const changes = changedSuggestions(suggestions);
+    const suggested = _.filter(suggestions, ({ suggested: values }) => values.length > 0);
     logger.info(
-      `${changes.length} songs get other styles${summary.length ? `: ${_.take(summary, 12).join(', ')}${summary.length > 12 ? ', ...' : ''}` : ''}`
+      `${suggested.length} of ${suggestions.length} analysed songs get a mood suggestion (${_.map(
+        _.orderBy(_.toPairs(_.countBy(suggested, ({ suggested: [mood] }) => mood)), [1], ['desc']),
+        ([mood, count]) => `${mood} ${count}`
+      ).join(', ')})`
     );
-    if (changes.length === 0 || switches.dryRun) {
-      return {
-        analyze: {
-          restyle: true,
-          songs: changes.length,
-          written: 0,
-          dryRun: Boolean(switches.dryRun),
-          changes: summary
-        }
-      };
-    }
-    if (!switches.yes && !(await confirm(`Write the new styles of ${changes.length} songs?`))) {
-      logger.info('Restyle cancelled');
-      return { analyze: { restyle: true, songs: changes.length, written: 0 } };
-    }
-    const written = [];
-    const failed = [];
-    let pending = [];
-    const flush = async () => {
-      const files = pending;
-      pending = [];
-      if (files.length > 0) {
-        await updateDatabase(db, { config, files });
-      }
-    };
-    const startedAt = new Date();
-    for (const [index, { path: relative, styles }] of changes.entries()) {
-      const file = path.join(baseDirectory, relative);
-      const write = fs.existsSync(file)
-        ? updateTags(
-            { userDefinedText: [{ description: stylesName, value: styles.join(',') }] },
-            file
-          )
-        : new Error('file is gone');
-      if (write instanceof Error) {
-        failed.push({ file: relative, error: write.message });
-      } else {
-        written.push(relative);
-        pending.push(file);
-        if (pending.length >= updateEvery) {
-          await flush();
-        }
-      }
-      logger.progress(
-        progressBar({ done: index + 1, total: changes.length, startedAt, label: 'Restyling' })
-      );
-    }
-    await flush();
-    logger.progressDone();
-    failed.forEach(({ file, error }) => logger.warn(`FAILED  ${file}: ${error}`));
-    logger.info(
-      `Restyled ${written.length} songs${failed.length ? `, ${failed.length} failed` : ''}`
-    );
-    return {
-      analyze: {
-        restyle: true,
-        songs: changes.length,
-        written: written.length,
-        failed,
-        changes: summary
-      }
-    };
+    return await rewriteSongs({
+      switches,
+      config,
+      confirm,
+      db,
+      mode: 'suggestMoods',
+      name: suggestedName,
+      changes: _.map(changes, ({ path: songPath, suggested: values }) => ({
+        path: songPath,
+        values
+      })),
+      summary: suggestionChanges(changes),
+      label: 'Suggesting moods',
+      done: 'Wrote mood suggestions to'
+    });
   } finally {
     db.close();
   }
@@ -438,13 +520,15 @@ module.exports = {
   description:
     'Analyse the library files with Essentia: tempo and key where missing, danceability, mood probabilities, and Discogs styles',
   usage:
-    'musicman analyze [--refresh] [--limit N] [--dry-run] [--yes] | --restyle [--dry-run] [--yes] | --idle',
-  switches: ['refresh', 'limit', 'dry-run', 'yes', 'idle', 'restyle'],
+    'musicman analyze [--refresh] [--limit N] [--dry-run] [--yes] | --restyle | --suggest-moods [--dry-run] [--yes] | --idle',
+  switches: ['refresh', 'limit', 'dry-run', 'yes', 'idle', 'restyle', 'suggest-moods'],
   switchHelp: {
     idle: 'The background run (musicman-analyze timer): only when idle on AC power, stopping when busy',
     refresh: 'Analyse every song again, not only the ones not analysed yet',
     restyle:
       'Pick the styles again from the stored scores (analyze.styles: min, relative, max, ignore), without analysing',
+    'suggest-moods':
+      'Suggest a mood for each analysed song from the moods given by hand, to es_mood_suggested (mood is never written)',
     'dry-run': 'Show how many songs would be analysed and the time estimate, without analysing',
     yes: 'Start without asking first'
   },

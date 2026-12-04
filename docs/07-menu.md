@@ -94,7 +94,9 @@ mood by default) used on at least `menu.tagMinSongs` songs (5), most used first 
 song's own values and `menu.extraTags` (values no song has yet) added. `menu.buttons` are pinned first,
 pressed with Alt and their key (`Alt+a`, shown as `M-a`), since plain letters filter. A highlighted tag
 (✓) is one the song has; pressing a tag adds or removes it, and the menu stays open with the song read
-again, so several tags can be changed in a row.
+again, so several tags can be changed in a row. The moods suggested for a library song
+(`es_mood_suggested`, from `analyze --suggest-moods`) come right after the pinned tags, captioned
+`Mellow  (suggested)`; picking one adds it to the song's `analyze.moods.field` (mood), like any tag.
 
 ```yaml
 menu:

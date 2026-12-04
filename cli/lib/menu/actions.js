@@ -177,18 +177,27 @@ const libraryTagValues = (db, fields) => {
 };
 
 /**
- * The tags listed in the tags submenu, as { field, value, pinned }: the pinned ones (menu.buttons)
- * first, then per field (in menu.tagFields order) the values on at least minSongs songs, most used
- * first, then the song's own values and menu.extraTags not listed yet. Each tag is listed once.
+ * The tags listed in the tags submenu, as { field, value, pinned, suggested }: the pinned ones
+ * (menu.buttons) first, then the moods suggested for the song (es_mood_suggested, as tags of the mood
+ * field), then per field (in menu.tagFields order) the values on at least minSongs songs, most used
+ * first, then the song's own values and menu.extraTags not listed yet. Each tag is listed once; a
+ * pinned tag that is suggested is marked so where it is.
  */
-const tagList = ({ pinned, fields, values, extras, songTags, minSongs }) => {
+const tagList = ({ pinned, fields, values, extras, songTags, minSongs, suggested = [] }) => {
   const listed = [];
+  const isSuggested = tag => _.some(suggested, other => sameTag(other, tag));
   const add = (tag, extra = {}) => {
     if (!_.some(listed, other => sameTag(other, tag))) {
-      listed.push({ field: tag.field, value: tag.value, ...extra });
+      listed.push({
+        field: tag.field,
+        value: tag.value,
+        ...extra,
+        ...(isSuggested(tag) ? { suggested: true } : {})
+      });
     }
   };
   _.each(pinned, button => add(button, { pinned: button }));
+  _.each(suggested, tag => add(tag));
   _.each(fields, ({ name }) => {
     _.each(_.filter(values, { field: name }), tag => tag.count >= minSongs && add(tag));
     _.each(_.sortBy(_.filter([...songTags, ...extras], { field: name }), 'value'), tag => add(tag));
@@ -526,6 +535,7 @@ const songActions = ({
       return {
         icon: icons[tag.field] || icons.tag,
         label: tag.value,
+        ...(tag.suggested ? { caption: `${tag.value}  (suggested)` } : {}),
         field: tag.field,
         active,
         disabled: !track || (!local && !(remote && playlistId)),
@@ -549,6 +559,17 @@ const songActions = ({
           })
         );
 
+    // the moods suggested for a library song (analyze --suggest-moods), as tags of the mood field when
+    // the tags submenu lists that field
+    const moodField = _.get(config, 'analyze.moods.field') || 'mood';
+    const suggested =
+      local && fieldNames.includes(moodField)
+        ? _.map(valuesOf(current.meta, 'es_mood_suggested'), value => ({
+            field: moodField,
+            value
+          }))
+        : [];
+
     const tagsEntry = {
       icon: icons.tags,
       label: 'tags',
@@ -567,7 +588,8 @@ const songActions = ({
           values,
           extras,
           songTags,
-          minSongs
+          minSongs,
+          suggested
         });
         return _.map(listed, tag =>
           tagEntry(

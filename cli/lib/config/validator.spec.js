@@ -127,6 +127,19 @@ describe('analysis styles', () => {
     expect(errors).to.have.length(3);
     expect(errors.join('\n')).to.include('analyze.styles.min').and.include('analyze.styles.max');
     expect(loadConfig({}).check.coverMinSize).to.equal(500);
+    // with mood fields analysed, the mood suggestions are a multi value library tag
+    const withMoods = loadConfig({ userConfig: { analyze: { fields: ['mood_happy'] } } });
+    expect(withMoods.tags).to.deep.include({
+      id: 'TXXX.es_mood_suggested',
+      name: 'es_mood_suggested',
+      multi: true
+    });
+    expect(
+      loadConfig({ userConfig: { analyze: { fields: ['tempo'] } } }).tags.map(tag => tag.name)
+    ).to.not.include('es_mood_suggested');
+    expect(
+      checkConfig({ userConfig: { analyze: { moods: { minVotes: 2 } } } }).errors.join('\n')
+    ).to.include('analyze.moods.minVotes');
     expect(
       checkConfig({ userConfig: { check: { coverMinSize: 0 } } }).errors.join('\n')
     ).to.include('check.coverMinSize');

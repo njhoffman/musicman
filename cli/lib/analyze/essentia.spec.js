@@ -456,6 +456,77 @@ describe('Essentia analysis', () => {
       ).to.include({ songs: 0 });
     });
 
+    describe('--suggest-moods', () => {
+      it('should write a suggestion learnt from the moods given, never the mood itself', async () => {
+        await analyze({ options: { switches: { yes: true } }, config, run: fakeRun() });
+        const moodConfig = {
+          ...config,
+          tags: [
+            { name: 'mood', id: 'TXXX.Mood', multi: true },
+            { name: 'es_mood_suggested', id: 'TXXX.es_mood_suggested', multi: true }
+          ],
+          library: {
+            ...config.library,
+            tags: [
+              ...config.library.tags,
+              { name: 'es_mood_suggested', id: 'TXXX.es_mood_suggested' }
+            ]
+          },
+          analyze: { workers: 2, moods: { neighbours: 1, minSongs: 1, minVotes: 0.5 } }
+        };
+        // the test files have moods given by hand (Gloomy among them), which the suggestions learn from
+        const custom = name =>
+          Object.fromEntries(
+            []
+              .concat(NodeId3.read(path.join(config.mpd.baseDirectory, name)).raw.TXXX || [])
+              .map(t => [t.description, t.value])
+          );
+        const files = fs
+          .readdirSync(config.mpd.baseDirectory)
+          .filter(name => name.endsWith('.mp3'));
+        const moodsBefore = files.map(name => custom(name).Mood);
+        const dry = await analyze({
+          options: { switches: { suggestMoods: true, dryRun: true } },
+          config: moodConfig
+        });
+        expect(dry.analyze).to.include({ written: 0, dryRun: true });
+        expect(dry.analyze.songs).to.be.above(0);
+        files.forEach(name => expect(custom(name)).to.not.have.property('es_mood_suggested'));
+        const done = await analyze({
+          options: { switches: { suggestMoods: true, yes: true } },
+          config: moodConfig
+        });
+        expect(done.analyze.written).to.equal(dry.analyze.songs);
+        expect(done.analyze.changes).to.deep.equal(dry.analyze.changes);
+        const suggested = files.map(name => custom(name).es_mood_suggested).filter(Boolean);
+        expect(suggested).to.have.length(done.analyze.written);
+        // the moods given by hand stay as they were
+        expect(files.map(name => custom(name).Mood)).to.deep.equal(moodsBefore);
+        // nothing left to change
+        expect(
+          (
+            await analyze({
+              options: { switches: { suggestMoods: true, yes: true } },
+              config: moodConfig
+            })
+          ).analyze
+        ).to.include({ songs: 0 });
+      });
+
+      it('should take only --dry-run and --yes', async () => {
+        for (const switches of [{ limit: '5' }, { refresh: true }, { restyle: true }]) {
+          let error = null;
+          await analyze({
+            options: { switches: { suggestMoods: true, ...switches } },
+            config
+          }).catch(err => {
+            error = err;
+          });
+          expect(error, JSON.stringify(switches)).to.be.an('error');
+        }
+      });
+    });
+
     describe('--restyle', () => {
       const custom = name =>
         Object.fromEntries(

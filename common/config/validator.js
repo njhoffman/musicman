@@ -159,6 +159,16 @@ const configSchema = {
           max: { type: 'number', min: 1, required: false },
           ignore: { type: 'array', required: false }
         }
+      },
+      moods: {
+        type: 'object',
+        required: false,
+        properties: {
+          field: { type: 'string', required: false },
+          neighbours: { type: 'number', min: 1, required: false },
+          minVotes: { type: 'number', min: 0, max: 1, required: false },
+          minSongs: { type: 'number', min: 1, required: false }
+        }
       }
     }
   },

@@ -81,6 +81,12 @@ module.exports = {
     alias: '-j',
     func: () => ({ main: true })
   },
+  'suggest-moods': {
+    description:
+      'With analyze, suggest a mood for each analysed song from the moods given by hand, to es_mood_suggested',
+    alias: '-U',
+    func: () => ({ suggestMoods: true })
+  },
   restyle: {
     description:
       'With analyze, pick the styles again from the stored scores with the analyze.styles settings, without analysing',
