@@ -96,6 +96,16 @@ const otherRecording = songPath => {
  * and candidates lists the copies to pick from. audio(item) gives a copy's audioHash (null when
  * unknown).
  */
+// the field naming the version of a copy that is another recording than its album copy (acoustic, early
+// version): set by hand where neither the release folder nor the file name says so
+const recordingFrame = 'TXXX.recording';
+
+// why a copy ({ path, recording }) is another recording: its recording field, else its path (otherRecording)
+const otherRecordingOf = item =>
+  item.recording
+    ? `${item.recording} recording matched to the original track`
+    : otherRecording(item.path);
+
 // the Spotify track a copy is linked to: its Spotify id tag, else its match (a review candidate too)
 const linkedTrack = item => item.trackId || item.matchedTrack || null;
 
@@ -124,12 +134,12 @@ const planGroup = (files, { audio = item => item.audio || null } = {}) => {
   const unrate = [];
   const lose = (item, reason, toTrash) =>
     loseCopy({ trash, unrate, reasons }, item, reason, toTrash);
-  const [others, originals] = _.partition(files, item => otherRecording(item.path));
+  const [others, originals] = _.partition(files, otherRecordingOf);
   // another recording linked to no track (its match rejected before) is no duplicate, nothing to clear
-  const clear =
-    others.length > 0 && originals.length > 0 ? _.map(_.filter(others, linkedTrack), 'path') : [];
-  _.each(clear, file => {
-    reasons[file] = otherRecording(file);
+  const cleared = others.length > 0 && originals.length > 0 ? _.filter(others, linkedTrack) : [];
+  const clear = _.map(cleared, 'path');
+  _.each(cleared, item => {
+    reasons[item.path] = otherRecordingOf(item);
   });
   let members = others.length > 0 && originals.length > 0 ? originals : files;
   const plan = (keep, candidates = []) => ({
@@ -319,6 +329,7 @@ const duplicateGroups = (db, findings) => {
           trackId: _.get(trackOf.get(row.id, spotifyIdFrame), 'value') || null,
           matchedTrack: _.get(matchOf.get(row.id), 'track_id') || null,
           title: _.get(trackOf.get(row.id, 'TIT2'), 'value') || null,
+          recording: _.get(trackOf.get(row.id, recordingFrame), 'value') || null,
           spotifyTitle: spotifyTitleOf(row.id)
         }))
       };
@@ -624,8 +635,10 @@ module.exports = {
   isNumbered,
   mergedTags,
   otherRecording,
+  otherRecordingOf,
   planDuplicates,
   planGroup,
+  recordingFrame,
   releaseType,
   removedCopies,
   titleCloseness,

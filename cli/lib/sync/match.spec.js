@@ -15,7 +15,8 @@ const {
   recheckMatches,
   rejectReview,
   rejectedTracks,
-  reviewItems
+  reviewItems,
+  songFields
 } = require('./match.js');
 
 describe('Spotify Id Matching', () => {
@@ -972,5 +973,26 @@ describe('Spotify Id Matching', () => {
       expect(summary).to.include({ match: 0, missing: 1 });
       expect(JSON.parse(status('testFile01.mp3').rejected)).to.deep.equal(['wrong-id']);
     });
+  });
+
+  it('should match a song by its title with the version its recording field names', () => {
+    const memory = openDatabase(':memory:');
+    const add = (id, frames) => {
+      memory
+        .prepare('INSERT INTO songs (id, path, mtime, size, duration) VALUES (?, ?, 0, 0, 228)')
+        .run(id, `Rated/A/ep/2000 - Acoustic/0${id} - Sparks.mp3`);
+      _.each(frames, (value, frame) =>
+        memory
+          .prepare('INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, ?, ?)')
+          .run(id, frame, value)
+      );
+    };
+    add(1, { TPE1: 'Coldplay', TIT2: 'Sparks', 'TXXX.recording': 'acoustic' });
+    add(2, { TPE1: 'Coldplay', TIT2: 'Sparks' });
+    expect(songFields(memory, { id: 1, path: 'x', duration: 228 }).title).to.equal(
+      'Sparks (acoustic)'
+    );
+    expect(songFields(memory, { id: 2, path: 'x', duration: 228 }).title).to.equal('Sparks');
+    memory.close();
   });
 });

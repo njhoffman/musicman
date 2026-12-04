@@ -203,6 +203,20 @@ describe('Duplicates repair', () => {
       expect(plan).to.deep.include({ exclude: [], trash: [] });
     });
 
+    it('should match a copy marked as another recording again instead of unrating it', () => {
+      // an EP of acoustic versions: its folder and file name say nothing, its recording field does
+      const acoustic = 'Rated/R/I/Artists/A/ep/2000 - Acoustic/01 - Song.mp3';
+      const plan = planGroup([
+        { ...song(acoustic), rating: 4.5, recording: 'acoustic' },
+        { ...song(album), rating: 4.5 },
+        { ...song(comp), rating: 4.5 }
+      ]);
+      expect(plan).to.include({ keep: album });
+      expect(plan.clear).to.deep.equal([acoustic]);
+      expect(plan.reasons[acoustic]).to.equal('acoustic recording matched to the original track');
+      expect(plan.unrate).to.deep.equal([comp]);
+    });
+
     it('should leave copies that tie to a pick, and drop the ones not picked', () => {
       const other = 'Rated/E/Ambient/Singles/A - Song.mp3';
       const plan = planGroup([song(singles), song(other)]);

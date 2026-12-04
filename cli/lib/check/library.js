@@ -10,6 +10,7 @@ const {
   duplicateGroups,
   inSinglesFolder,
   otherRecording,
+  recordingFrame,
   planDuplicates
 } = require('./duplicates.js');
 
@@ -377,6 +378,18 @@ const duplicates = ({ db, songs }) => {
   // any case and without hyphens, so copies matched to other releases' tracks still meet. Other
   // recordings (live, remix, a named version) are left out: beets writes the studio ISRC on live
   // files, and versions can share one on Spotify, so an ISRC alone does not make them copies
+  // copies whose recording field names another version (acoustic, early version)
+  const marked = new Set(
+    _.map(
+      db
+        .prepare(
+          `SELECT t.song_id FROM song_tags t JOIN check_scope s ON s.id = t.song_id
+           WHERE t.frame_id = ? AND t.value != ''`
+        )
+        .all(recordingFrame),
+      row => Number(row.song_id)
+    )
+  );
   const isrcRows = _.filter(
     _.map(
       db
@@ -387,7 +400,8 @@ const duplicates = ({ db, songs }) => {
         .all(),
       row => ({ id: row.song_id, value: _.toUpper(row.value).replace(/[^A-Z0-9]/g, '') })
     ),
-    ({ id, value }) => value && byId[id] && !otherRecording(byId[id].path)
+    ({ id, value }) =>
+      value && byId[id] && !otherRecording(byId[id].path) && !marked.has(Number(id))
   );
   // songs sorted by length, split wherever the next one is more than tolerance seconds longer
   const lengthClusters = (ids, tolerance) => {

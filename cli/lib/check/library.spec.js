@@ -308,6 +308,12 @@ describe('Library checks', () => {
       ]);
     });
 
+    it('should leave a copy whose recording field names another version out of ISRC groups', () => {
+      addSong('Rated/R/I/Artists/A/album/2000 - Album/01 - Song.mp3', { TSRC: 'I2' });
+      addSong('Rated/R/I/Singles/A - Song.mp3', { TSRC: 'I2', 'TXXX.recording': 'acoustic' });
+      expect(check(library.duplicates)).to.deep.equal([]);
+    });
+
     it('should split off an ISRC copy more than 15 seconds from the others', () => {
       // an album and single copy 11 seconds apart, and an extended mix 52 seconds longer
       addSong('Singles/album.mp3', { TSRC: 'I1' }, { duration: 200 });

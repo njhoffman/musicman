@@ -109,6 +109,11 @@ rating moved to the kept copy, so `sync.scope` keeps it off Spotify. Rules in or
    stays in the library and is matched again: its studio Spotify id and fields are removed and that
    track is rejected for it, so `sync --match` finds its own track and push adds it to the playlists.
    One linked to no track (its match rejected before, no live track found yet) is left out of the group.
+   Where neither the release folder nor the file name tells (an EP of acoustic versions, an early EP, a
+   single edit), set the copy's `TXXX.recording` frame to the version: declare it as a tag
+   (`{ id: TXXX.recording, name: recording }` in `tags`, `recording` in `library.tags`), then
+   `musicman edit <file> recording="acoustic"`. The copy is then another recording here, it leaves the
+   ISRC groups, and `sync --match` looks it up as `Title (acoustic)`, so it only matches that version.
 2. A Rated copy is kept over `Unrated/` imports: a `_Singles` import goes to the trash, an album import
    is unrated.
 3. Of numbered copies (`Song.1.mp3` next to `Song.mp3`) with the same audio (compared without the ID3

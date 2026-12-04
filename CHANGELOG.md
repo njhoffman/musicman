@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- The `recording` field (`TXXX.recording`) marks a copy as another recording than its album copy (an
+  acoustic or early version): `check --fix` matches it again instead of unrating it as a duplicate, ISRC
+  groups leave it out, and `sync --match` looks it up with its version (`Sparks (acoustic)`)
+
 ## [1.100.1] - 2026-12-04
 
 ### Changed

@@ -65,9 +65,17 @@ const albumType = (db, songId) =>
 // a release in a live folder of the library layout (Artists/A/live/1992 - Unplugged/...)
 const liveFolder = /(^|\/)live\//;
 
+// the title to match by: with the version a recording field names (acoustic, early version), so a
+// copy marked as another recording only matches tracks of that version
+const matchTitle = (db, songId) => {
+  const title = frameValue(db, songId, 'TIT2');
+  const recording = frameValue(db, songId, 'TXXX.recording');
+  return title && recording ? `${title} (${recording})` : title;
+};
+
 const songFields = (db, row) => ({
   artist: frameValue(db, row.id, 'TPE1'),
-  title: frameValue(db, row.id, 'TIT2'),
+  title: matchTitle(db, row.id),
   album: frameValue(db, row.id, 'TALB'),
   albumType: albumType(db, row.id),
   live: liveFolder.test(`${row.path || ''}`),
