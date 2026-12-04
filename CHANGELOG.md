@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.96.6] - 2026-12-03
+
 ### Changed
 
 - A song matches a Spotify local file, and a Spotify track found by neither id nor ISRC, with lengths
@@ -1830,7 +1832,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.96.5...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.96.6...HEAD
+[1.96.6]: https://github.com/njhoffman/musicman/compare/v1.96.5...v1.96.6
 [1.96.5]: https://github.com/njhoffman/musicman/compare/v1.96.4...v1.96.5
 [1.96.4]: https://github.com/njhoffman/musicman/compare/v1.96.3...v1.96.4
 [1.96.3]: https://github.com/njhoffman/musicman/compare/v1.96.2...v1.96.3
