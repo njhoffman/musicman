@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.97.1] - 2026-12-04
+
 ### Fixed
 
 - Song notifications and `musicman menu` show the folder's cover (or Spotify's) for a song whose embedded
@@ -1857,7 +1859,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.97.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.97.1...HEAD
+[1.97.1]: https://github.com/njhoffman/musicman/compare/v1.97.0...v1.97.1
 [1.97.0]: https://github.com/njhoffman/musicman/compare/v1.96.6...v1.97.0
 [1.96.6]: https://github.com/njhoffman/musicman/compare/v1.96.5...v1.96.6
 [1.96.5]: https://github.com/njhoffman/musicman/compare/v1.96.4...v1.96.5
