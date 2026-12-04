@@ -50,6 +50,11 @@ whose snapshot id did not change are not fetched again), then builds a plan per 
 
 - After every sync that is not a dry run, the agreed state is stored; tracks the two sides still disagree
   on keep their previous state, so a change stays a change until it is resolved.
+- A push keeps the cache in step with what it sends (the tracks added and removed, and each playlist's
+  new `snapshot_id` from Spotify's answer) instead of fetching the playlists again: right after a write,
+  Spotify answers with the playlist as it was for a while, so a fetch stored the old tracks and the
+  pushed ones were not counted as in sync. A change made on Spotify during the push shows once that
+  playlist changes again.
 - Several files can be linked to one track (an album copy and a compilation copy). A track belongs in a
   target when any copy does, and is pruned only when no copy does. Adds are sent once per track.
 - A track in a target that is another release of a library song (the same ISRC as the song's

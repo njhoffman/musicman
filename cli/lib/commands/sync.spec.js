@@ -1,3 +1,4 @@
+const { DatabaseSync } = require('node:sqlite');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -344,6 +345,65 @@ describe('Sync Command', () => {
       expect(saved.targets.map(({ id, tracks }) => [id, tracks.length])).to.deep.equal([
         ['liked', 0]
       ]);
+    });
+
+    it('should record what it pushed even when Spotify still answers with the playlists before it', async () => {
+      config.sync.playlists = [
+        {
+          filter: 'rating:5',
+          playlist: 'https://open.spotify.com/playlist/FivesPlaylist000000000'
+        }
+      ];
+      // Spotify answers reads with the playlist and Liked Songs as they were before the writes
+      const baseFetch = fetchImpl;
+      fetchImpl = async (url, request) => {
+        const answer = body => {
+          requests.push([request.method, url]);
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => null },
+            text: async () => JSON.stringify(body)
+          };
+        };
+        if (url.startsWith('https://api.spotify.com/v1/playlists/FivesPlaylist000000000?')) {
+          return answer({ name: 'Fives', snapshot_id: 's1' });
+        }
+        if (url.startsWith('https://api.spotify.com/v1/playlists/FivesPlaylist000000000/items')) {
+          return request.method === 'POST'
+            ? answer({ snapshot_id: 's2' })
+            : answer({ items: [], next: null, total: 0 });
+        }
+        return baseFetch(url, request);
+      };
+      await push({}, async () => true);
+      expect(writes()).to.deep.include([
+        'POST',
+        'https://api.spotify.com/v1/playlists/FivesPlaylist000000000/items'
+      ]);
+      const db = new DatabaseSync(config.db.path, { readOnly: true });
+      try {
+        const rows = sql => db.prepare(sql).all();
+        // the cache holds what was pushed, with the snapshot Spotify gave the write
+        expect(
+          rows('SELECT playlist_id, track_id FROM spotify_playlist_tracks ORDER BY playlist_id')
+        ).to.deep.equal([
+          { playlist_id: 'FivesPlaylist000000000', track_id: 'track-a' },
+          { playlist_id: 'liked', track_id: 'track-a' }
+        ]);
+        expect(
+          rows("SELECT snapshot_id FROM spotify_playlists WHERE id = 'FivesPlaylist000000000'")
+        ).to.deep.equal([{ snapshot_id: 's2' }]);
+        // and the synced state has it, so a change to the song is a local change (prune), not +Spotify
+        expect(
+          rows('SELECT playlist_id, track_id FROM spotify_synced ORDER BY playlist_id')
+        ).to.deep.equal([
+          { playlist_id: 'FivesPlaylist000000000', track_id: 'track-a' },
+          { playlist_id: 'liked', track_id: 'track-a' }
+        ]);
+      } finally {
+        db.close();
+      }
     });
 
     it('should write a download manifest of Liked Songs tracks that are not in the library', async () => {

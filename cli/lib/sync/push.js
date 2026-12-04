@@ -35,12 +35,14 @@ const uri = trackId => ({ uri: `spotify:track:${trackId}` });
  * Applies a sync plan (syncPlan): adds songs to Liked Songs and playlists, and with prune removes
  * tracks whose local song no longer belongs. Each request that succeeds is recorded for musicman undo.
  * Returns the number of tracks added and removed per target. onProgress({ done, total, target }) is
- * called after each request with the tracks done so far across all targets and the target's name.
+ * called after each request with the tracks done so far across all targets and the target's name;
+ * onBatch({ target, action, ids, response }) after each request that succeeds, with Spotify's answer
+ * (a playlist's carries its new snapshot_id).
  */
 const pushPlan = async (
   client,
   plan,
-  { prune = false, onTarget = _.noop, onProgress = _.noop } = {}
+  { prune = false, onTarget = _.noop, onProgress = _.noop, onBatch = _.noop } = {}
 ) => {
   const changes = _.map(plan, target => ({
     target,
@@ -58,8 +60,9 @@ const pushPlan = async (
     // one request per batch, each recorded as it succeeds
     const sendBatches = async (action, batches, request) => {
       for (const ids of batches) {
-        await request(ids);
+        const response = await request(ids);
         recordSpotify({ target, action, trackIds: ids });
+        onBatch({ target, action, ids, response });
         done += ids.length;
         onProgress({ done, total, target: target.name });
       }

@@ -19,7 +19,8 @@ const {
 } = require('../sync/match.js');
 const { autoAcceptItems, confirmAutoAccept } = require('../sync/accept.js');
 const { ignorePlaylistId, likedId, playlistTargets, songTargets } = require('../sync/targets.js');
-const { refreshCache } = require('../sync/cache.js');
+const { noteSnapshot, refreshCache } = require('../sync/cache.js');
+const { recordChange } = require('../sync/song.js');
 const { recordSynced, syncPlan } = require('../sync/plan.js');
 const {
   applyExport,
@@ -157,7 +158,32 @@ const listPushed = (config, plan, prune) =>
     );
   });
 
-// apply the plan after confirming, then refresh the cache of the targets that changed
+/**
+ * Keeps the cache in step with each batch a push sends (onBatch of pushPlan): the tracks added or
+ * removed, and a playlist's snapshot_id from Spotify's answer, so the synced state stored after the push
+ * holds what it did. Fetching the playlists again does not: right after a write Spotify answers with the
+ * snapshot_id from before it for a while, so they looked unchanged and kept their old tracks (2026-12-04).
+ * A change made elsewhere during the push is seen once the playlist changes again.
+ */
+const cachePushed =
+  db =>
+  ({ target, action, ids, response }) => {
+    const metaOf = _.fromPairs(_.map(target.add, ({ trackId, meta }) => [trackId, meta || {}]));
+    _.each(ids, trackId =>
+      recordChange(db, {
+        targetId: target.id,
+        trackId,
+        action,
+        meta: metaOf[trackId] || {},
+        synced: false
+      })
+    );
+    if (target.id !== likedId) {
+      noteSnapshot(db, target.id, _.get(response, 'snapshot_id'));
+    }
+  };
+
+// apply the plan after confirming, keeping the cache in step with what it sends
 const runPush = async ({ db, client, config, plan, prune, dryRun, confirm, verbose = false }) => {
   const total = key => _.sumBy(plan, target => (target[key] || []).length);
   const adds = total('add');
@@ -204,6 +230,7 @@ const runPush = async ({ db, client, config, plan, prune, dryRun, confirm, verbo
   const pushStarted = new Date();
   const results = await pushPlan(client, plan, {
     prune,
+    onBatch: cachePushed(db),
     onProgress: ({ done, total, target }) =>
       logger.progress(
         progressBar({
@@ -221,15 +248,6 @@ const runPush = async ({ db, client, config, plan, prune, dryRun, confirm, verbo
     listPushed(config, plan, prune);
   }
   logger.info(`Pushed to Spotify\n${indented(formatPushResults(results))}`);
-  const changed = _.map(
-    _.filter(results, ({ added, removed }) => added || removed),
-    'id'
-  );
-  await refreshCache(db, client, _.without(changed, 'liked'), {
-    config,
-    onProgress: refreshProgress('Refreshing the changed playlists')
-  });
-  logger.progressDone();
   return results;
 };
 

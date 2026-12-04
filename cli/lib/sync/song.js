@@ -146,4 +146,4 @@ const pushSong = async ({ db, client, config, file, before, after, readSongs }) 
   return results;
 };
 
-module.exports = { cachedIn, changeTrack, pushSong, targetName };
+module.exports = { cachedIn, changeTrack, pushSong, recordChange, targetName };
