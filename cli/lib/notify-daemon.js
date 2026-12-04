@@ -11,6 +11,7 @@ const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('./player/pla
 const { pollHandoff, shuffleHandoff } = require('./notify/shuffleHandoff.js');
 const { getCredentials, missingCredentials } = require('./spotify/credentials.js');
 const { lazyUserClient } = require('./spotify/userClient.js');
+const { fetchIsrc, learnIsrc } = require('./sync/releases.js');
 const { publishPaths } = require('./utils/paths.js');
 
 const pe = new PrettyError();
@@ -66,6 +67,9 @@ const run = () => {
   const likedPlaylistId = config.sync && config.sync.likedPlaylistId;
   const liked = sharedAnswers(likedOnSpotify(client));
   const likes = likedPlaylistId ? localLikes(client, likedPlaylistId) : null;
+  // the ISRC of a track the library does not know, fetched once, finds another release of a library song
+  const fetchTrackIsrc = fetchIsrc(client);
+  const learn = trackId => learnIsrc({ openDb, fetch: fetchTrackIsrc }, trackId);
   bar = startBar(config, { players, openDb, readSong, liked, likes });
   return watchSongs(config, {
     players,
@@ -73,6 +77,7 @@ const run = () => {
     readSong,
     liked,
     likes,
+    learn,
     onTrack: handoff(openDb),
     onEvent: () => bar && bar.refresh()
   });

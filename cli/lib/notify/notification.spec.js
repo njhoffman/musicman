@@ -254,6 +254,86 @@ describe('Notify Daemon', () => {
       expect(stray.inLibrary).to.equal(false);
     });
 
+    describe('another release the library does not know', () => {
+      const spotify = { source: 'spotify', name: 'Spotify' };
+      const other = { trackId: 'tb', title: 'B', artist: 'Y', duration: 100 };
+      // keeps the ISRC as learnIsrc does, when the library song has it
+      const learnAs =
+        (isrc, calls = []) =>
+        trackId => {
+          calls.push(trackId);
+          db.prepare('INSERT INTO spotify_track_isrcs (track_id, isrc) VALUES (?, ?)').run(
+            trackId,
+            isrc
+          );
+          return true;
+        };
+
+      beforeEach(() => {
+        db.prepare(
+          "INSERT INTO song_tags (song_id, frame_id, value) VALUES (1, 'TXXX.sp_isrc', 'US1')"
+        ).run();
+      });
+
+      it('should wait for the ISRC of a track found nowhere and show its library song', async () => {
+        const calls = [];
+        const found = await songNotice(
+          { player: spotify, track: other },
+          { ...deps(), learn: learnAs('US1', calls) }
+        );
+        expect(calls).to.deep.equal(['tb']);
+        expect(found).to.deep.include({ rating: '4.0', inLibrary: true });
+      });
+
+      it('should show it not in the library when the ISRC is slow, fails, or belongs to no song', async () => {
+        const slow = await songNotice(
+          { player: spotify, track: other },
+          { ...deps(), likedWait: 10, learn: () => new Promise(() => {}) }
+        );
+        expect(slow.inLibrary).to.equal(false);
+        const failed = await songNotice(
+          { player: spotify, track: other },
+          {
+            ...deps(),
+            learn: async () => {
+              throw new Error('offline');
+            }
+          }
+        );
+        expect(failed.inLibrary).to.equal(false);
+        const unknown = await songNotice(
+          { player: spotify, track: other },
+          { ...deps(), learn: learnAs('US9') }
+        );
+        expect(unknown.inLibrary).to.equal(false);
+      });
+
+      it('should not wait for the ISRC of a song found already, nor ask for MPD or local files', async () => {
+        const calls = [];
+        const learn = trackId => {
+          calls.push(trackId);
+          return new Promise(() => {});
+        };
+        const linked = await songNotice(
+          { player: spotify, track: { trackId: 'ta', title: 'A' } },
+          { ...deps(), likedWait: 60000, learn }
+        );
+        expect(linked.inLibrary).to.equal(true);
+        await songNotice(
+          {
+            player: { source: 'mpd', name: 'MPD' },
+            track: { file: '/music/a.mp3', title: 'A' }
+          },
+          { ...deps(), learn }
+        );
+        await songNotice(
+          { player: spotify, track: { trackId: null, local: true, title: 'A' } },
+          { ...deps(), learn }
+        );
+        expect(calls).to.deep.equal(['ta']);
+      });
+    });
+
     describe('the heart', () => {
       const mpdSong = {
         player: { source: 'mpd', name: 'MPD' },

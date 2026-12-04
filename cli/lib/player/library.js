@@ -3,7 +3,7 @@ const path = require('path');
 
 const { isLocalTrackOf } = require('../sync/localFiles.js');
 const { spotifyIdFrame } = require('../sync/match.js');
-const { releaseTrack } = require('../sync/releases.js');
+const { notRelease, releaseTrack } = require('../sync/releases.js');
 const { likedId } = require('../sync/targets.js');
 
 // the library file (absolute) tagged with a Spotify track id, the first by path, or null
@@ -20,7 +20,8 @@ const fileTaggedWith = (db, config, trackId) => {
 /**
  * The library file (absolute) linked to a Spotify track id by its TXXX.sp_track_id tag, the first one when
  * several copies share it; else, for another release of a library song (a compilation of the album
- * track, as sync/releases.js finds it from the playlist cache), that song's file; null when neither.
+ * track, as sync/releases.js finds it by the ISRC known for the track), that song's file; null when
+ * neither.
  */
 const libraryFileForTrack = (db, config, trackId) => {
   if (!trackId) {
@@ -35,10 +36,11 @@ const libraryFileForTrack = (db, config, trackId) => {
 };
 
 /**
- * The library file (absolute) of a Spotify local file playing ({ title, artist, album, duration }): a
- * local track has no Spotify id, and Spotify names it by the file's tags, so the song with the same
- * title, artist, and length (within 2 seconds, as the export matches them), preferring the same album,
- * then the first by path; null when none matches.
+ * The library file (absolute) of a track by its tags ({ title, artist, album, duration }): the song with
+ * the same title, artist, and length (within 2 seconds, as the export matches them), preferring the same
+ * album, then the first by path; null when none matches. Finds the song of a Spotify local file, which has
+ * no Spotify id and is named by the file's tags, and of a Spotify track known neither by its id nor by
+ * its ISRC.
  */
 const libraryFileForLocalTrack = (db, config, track) => {
   if (!track || !track.title) {
@@ -68,8 +70,10 @@ const libraryFileForLocalTrack = (db, config, track) => {
 };
 
 /**
- * The library file of the track a player plays: MPD's own file, the one linked to a Spotify track id,
- * or for a Spotify local file the one with its tags (libraryFileForLocalTrack); null when none.
+ * The library file of the track a player plays: MPD's own file; for a Spotify track the one linked to its
+ * id or its ISRC (libraryFileForTrack), else the one with its tags (libraryFileForLocalTrack) unless the
+ * track is never counted as another release (rejected in review, excluded, ignored); for a Spotify local
+ * file the one with its tags; null when none.
  */
 const libraryFileForPlaying = (db, config, player, track) => {
   if (!track) {
@@ -81,11 +85,13 @@ const libraryFileForPlaying = (db, config, player, track) => {
   if (!db) {
     return null;
   }
-  return track.trackId
-    ? libraryFileForTrack(db, config, track.trackId)
-    : track.local
-      ? libraryFileForLocalTrack(db, config, track)
-      : null;
+  if (track.trackId) {
+    return (
+      libraryFileForTrack(db, config, track.trackId) ||
+      (notRelease(db, config, track.trackId) ? null : libraryFileForLocalTrack(db, config, track))
+    );
+  }
+  return track.local ? libraryFileForLocalTrack(db, config, track) : null;
 };
 
 // the Spotify track id tagged on a library file (absolute path), or null

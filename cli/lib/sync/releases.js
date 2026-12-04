@@ -8,6 +8,8 @@ const { ignoredTracks } = require('./targets.js');
  * Other releases of a library song: Spotify lists one recording under several track ids (the album, the
  * deluxe edition, a compilation), all with the recording's ISRC. A track with the ISRC of a library song
  * stands for that song, so sync does not pull it and the player lookups find the song while it plays.
+ * The playlist cache has the ISRCs of tracks in synced playlists; the notification daemon fetches the
+ * ISRC of another track once, when it plays (learnIsrc).
  */
 
 // frame holding a song's Spotify ISRC: the spotify.fields entry for track.external_ids.isrc
@@ -34,28 +36,59 @@ const isrcTracks = (db, config) => {
 };
 
 /**
- * The library track id a Spotify track that no song is linked to stands for: the one isrcTracks gives
- * for the ISRC the playlist cache has for it; null when the cache does not know the track (only tracks in
- * synced playlists are cached), no song has its ISRC, or it is never counted as another release, as in
- * the sync plan: rejected in review, the track of a song taken out of the library, or in
- * sync.ignorePlaylist.
+ * The ISRC known for a Spotify track: the playlist cache's (tracks in synced playlists), else the one
+ * fetched for it before (spotify_track_isrcs); null when neither has one.
+ */
+const trackIsrc = (db, trackId) => {
+  const row = db
+    .prepare(
+      `SELECT isrc FROM spotify_playlist_tracks WHERE track_id = ? AND isrc IS NOT NULL AND isrc != ''
+       UNION ALL
+       SELECT isrc FROM spotify_track_isrcs WHERE track_id = ? AND isrc != ''
+       LIMIT 1`
+    )
+    .get(trackId, trackId);
+  return row ? row.isrc : null;
+};
+
+// whether a track's ISRC is known, or known to be missing: in the playlist cache, or fetched before
+const isrcKnown = (db, trackId) =>
+  Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM spotify_playlist_tracks WHERE track_id = ? AND isrc IS NOT NULL
+         UNION ALL SELECT 1 FROM spotify_track_isrcs WHERE track_id = ? LIMIT 1`
+      )
+      .get(trackId, trackId)
+  );
+
+// whether a track's ISRC is worth fetching: no song is linked to it, and its ISRC is not known
+const needsIsrc = (db, trackId) =>
+  !isrcKnown(db, trackId) &&
+  !db
+    .prepare('SELECT 1 FROM song_tags WHERE frame_id = ? AND value = ? LIMIT 1')
+    .get(spotifyIdFrame, trackId);
+
+/**
+ * Whether a track is never counted as another release of a library song, as in the sync plan: rejected
+ * in review, the track of a song taken out of the library, or in sync.ignorePlaylist.
+ */
+const notRelease = (db, config, trackId) =>
+  rejectedTracks(db, config).has(trackId) ||
+  excludedTracks(db).has(trackId) ||
+  ignoredTracks(db, config).has(trackId);
+
+/**
+ * The library track id a Spotify track that no song is linked to stands for: the one with its ISRC
+ * (trackIsrc), the lowest when several songs have it; null when the ISRC is unknown, no song has it, or
+ * the track is never counted as another release (notRelease).
  */
 const releaseTrack = (db, config, trackId) => {
   if (!trackId) {
     return null;
   }
-  const cached = db
-    .prepare(
-      `SELECT isrc FROM spotify_playlist_tracks
-       WHERE track_id = ? AND isrc IS NOT NULL AND isrc != '' LIMIT 1`
-    )
-    .get(trackId);
-  if (
-    !cached ||
-    rejectedTracks(db, config).has(trackId) ||
-    excludedTracks(db).has(trackId) ||
-    ignoredTracks(db, config).has(trackId)
-  ) {
+  const isrc = trackIsrc(db, trackId);
+  if (!isrc || notRelease(db, config, trackId)) {
     return null;
   }
   const row = db
@@ -64,8 +97,58 @@ const releaseTrack = (db, config, trackId) => {
        JOIN song_tags t ON t.song_id = i.song_id AND t.frame_id = ?
        WHERE i.frame_id = ? AND i.value = ?`
     )
-    .get(spotifyIdFrame, isrcFrame(config), cached.isrc);
+    .get(spotifyIdFrame, isrcFrame(config), isrc);
   return (row && row.track_id) || null;
 };
 
-module.exports = { isrcFrame, isrcTracks, releaseTrack };
+// the ISRC Spotify gives for a track, '' when it has none; rejects when the request fails
+const fetchIsrc = client => async trackId => {
+  const track = await client().get(`/tracks/${encodeURIComponent(trackId)}`);
+  return `${_.get(track, 'external_ids.isrc') || ''}`.trim();
+};
+
+/**
+ * Fetches the ISRC of a track no song is linked to and whose ISRC is not known (needsIsrc) with
+ * fetch(trackId) and keeps it in
+ * spotify_track_isrcs ('' for a track without one), so it is fetched once. Resolves to whether it kept
+ * one; a failed request keeps nothing, so the next play asks again. openDb() is the library database or
+ * null without one, opened only for the moment it is used.
+ */
+const learnIsrc = async ({ openDb, fetch }, trackId) => {
+  const withDb = fn => {
+    const db = openDb();
+    if (!db) {
+      return null;
+    }
+    try {
+      return fn(db);
+    } finally {
+      db.close();
+    }
+  };
+  if (!trackId || withDb(db => needsIsrc(db, trackId)) !== true) {
+    return false;
+  }
+  const isrc = await fetch(trackId);
+  if (typeof isrc !== 'string') {
+    return false;
+  }
+  withDb(db =>
+    db
+      .prepare('INSERT OR REPLACE INTO spotify_track_isrcs (track_id, isrc) VALUES (?, ?)')
+      .run(trackId, isrc)
+  );
+  return isrc !== '';
+};
+
+module.exports = {
+  fetchIsrc,
+  isrcFrame,
+  isrcKnown,
+  isrcTracks,
+  learnIsrc,
+  needsIsrc,
+  notRelease,
+  releaseTrack,
+  trackIsrc
+};

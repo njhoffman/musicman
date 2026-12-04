@@ -61,6 +61,30 @@ describe('Player library lookups', () => {
     expect(libraryFileForTrack(db, config, 'track2')).to.equal(null);
   });
 
+  it('should find the song of a Spotify track known by neither id nor ISRC by its tags', () => {
+    const tag = db.prepare('INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, ?, ?)');
+    db.prepare('UPDATE songs SET duration = 204.2 WHERE id = 2').run();
+    tag.run(2, 'TIT2', 'Ooh La La');
+    tag.run(2, 'TPE1', 'Goldfrapp');
+    const playing = {
+      trackId: 'supernature',
+      title: 'Ooh La La',
+      artist: 'Goldfrapp',
+      album: 'Supernature',
+      duration: 204.4
+    };
+    const spotify = { source: 'spotify' };
+    expect(libraryFileForPlaying(db, config, spotify, playing)).to.equal('/music/Rated/a.mp3');
+    expect(libraryFileForPlaying(db, config, spotify, { ...playing, duration: 260 })).to.equal(
+      null
+    );
+    db.prepare(
+      `INSERT INTO spotify_matches (song_id, status, track_id, source, rejected)
+       VALUES (2, 'match', 'track1', 'isrc', '["supernature"]')`
+    ).run();
+    expect(libraryFileForPlaying(db, config, spotify, playing)).to.equal(null);
+  });
+
   it('should find the Spotify track of a library file, only by its Spotify id frame', () => {
     expect(trackForLibraryFile(db, config, '/music/Rated/a.mp3')).to.equal('track1');
     expect(trackForLibraryFile(db, config, '/music/Rated/other.mp3')).to.equal(null);

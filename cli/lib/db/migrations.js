@@ -17,6 +17,8 @@
 //     from the undo history so pruning it never loses what another computer has not pulled yet
 // 14: analysis_failures, songs musicman analyze failed on (lib/analyze/failures.js): skipped after a few
 //     failures until the file changes or analyze --refresh
+// 15: spotify_track_isrcs, the ISRC Spotify gave for a track no synced playlist holds (lib/sync/releases.js),
+//     so another release of a library song is looked up once; an empty isrc is a track without one
 module.exports = [
   `
   CREATE TABLE songs (
@@ -206,6 +208,13 @@ module.exports = [
     count INTEGER NOT NULL,
     error TEXT,
     failed_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  `,
+  `
+  CREATE TABLE spotify_track_isrcs (
+    track_id TEXT PRIMARY KEY,
+    isrc TEXT NOT NULL,
+    fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   `
 ];

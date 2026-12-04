@@ -39,6 +39,7 @@ describe('Database', () => {
         'spotify_playlist_tracks',
         'spotify_playlists',
         'spotify_synced',
+        'spotify_track_isrcs',
         'tag_changes',
         'tags'
       ]);

@@ -167,8 +167,11 @@ Spotify is asked (one request shared with the bar) and the notification waits up
 else it goes by the Liked Songs cached at the last sync, the local likes (`sync.likedPlaylistId`) and the
 confirmed exports. The body is the artist and album, then the song's
 `daemon.fields` (context, mood, picks by default) as tags colored like the menu's, or `not in library`
-for a Spotify song without a library match (by its Spotify id, or for another release of a library song,
-such as a compilation copy, by the ISRC the playlist cache has for it). The image is the cover (`daemon.icon`, sent as the `image-path` hint), the
+for a Spotify song without a library match. A Spotify track matches by its Spotify id; for another release
+of a library song, such as a compilation copy, by its ISRC (the playlist cache's, else fetched from Spotify
+once, the first time the track plays, and kept in the database; the notification waits up to a second for
+it); else by its title, artist and length within 2 seconds. A track rejected in review, a removed
+duplicate's track, or one in `sync.ignorePlaylist` matches only by its id. The image is the cover (`daemon.icon`, sent as the `image-path` hint), the
 same one the menu shows. The app name is `musicman` and the player (`mpd` or `spotify`) is in the
 `x-musicman-player` hint, for notification server rules; how long a notification shows is up to the
 server's rules unless `daemon.duration` (ms) asks for a time.

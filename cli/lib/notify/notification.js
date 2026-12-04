@@ -141,7 +141,10 @@ const answerWithin = (ask, trackId, ms) =>
  * (notify/liked.js), from Spotify's answer when it comes within likedWait ms, else the cached Liked Songs.
  * Dependencies: openDb() the library database or null without one, readSong(file) its parsed tags,
  * liked(trackId) Spotify's answer (optional; the daemon shares it with the bar), likes the local likes
- * (optional), and for tests confirmedLiked(file).
+ * (optional), learn(trackId) (optional) fetching and keeping the ISRC of a Spotify track the library
+ * does not know (sync/releases.js learnIsrc), resolving to whether it kept one, and for tests
+ * confirmedLiked(file). A track found nowhere waits up to likedWait ms for its ISRC, so another release
+ * of a library song shows as that song the first time it plays.
  */
 const songNotice = async (
   { player, track },
@@ -152,24 +155,41 @@ const songNotice = async (
     cover = coverFor,
     liked = null,
     likes = null,
+    learn = null,
     confirmedLiked = undefined,
     likedWait = likedWaitMs
   }
 ) => {
   const context = { player, track };
-  let facts = likeFacts(null, config, context, { confirmedLiked });
-  const db = openDb();
-  if (db) {
+  const libraryFacts = () => {
+    const db = openDb();
+    if (!db) {
+      return null;
+    }
     try {
-      facts = likeFacts(db, config, context, { confirmedLiked });
+      return likeFacts(db, config, context, { confirmedLiked });
     } finally {
       db.close();
     }
+  };
+  let facts = libraryFacts() || likeFacts(null, config, context, { confirmedLiked });
+  const answering = liked && facts.trackId ? answerWithin(liked, facts.trackId, likedWait) : null;
+  const learning =
+    learn && player.source === 'spotify' && track.trackId && !track.local
+      ? Promise.resolve()
+          .then(() => learn(track.trackId))
+          .catch(err => {
+            logger.debug(`Could not fetch the ISRC of ${track.trackId}: ${err.message}`);
+            return false;
+          })
+      : null;
+  if (learning && !facts.file && (await answerWithin(() => learning, null, likedWait))) {
+    facts = libraryFacts() || facts;
   }
   const { file } = facts;
   const [meta, answer, art] = await Promise.all([
     file ? Promise.resolve(readSong(file)).then(read => read || null) : null,
-    liked && facts.trackId ? answerWithin(liked, facts.trackId, likedWait) : null,
+    answering,
     Promise.resolve()
       .then(() => cover(track, { file }))
       .catch(() => null)
@@ -368,7 +388,7 @@ const watchSpotify = (
 /**
  * Notifies about each new track MPD or the Spotify desktop app plays, starting with the ones playing now.
  * Dependencies: players { mpd, spotify } (player objects with state()), openDb, readSong, liked and likes
- * for the heart (songNotice), and the watchers, notify-send runner and cover lookup for tests. onEvent
+ * for the heart and learn for the ISRC of a track the library does not know (songNotice), and the watchers, notify-send runner and cover lookup for tests. onEvent
  * (optional) is told of each player event.
  */
 const watchSongs = async (
@@ -382,6 +402,7 @@ const watchSongs = async (
     cover,
     liked = null,
     likes = null,
+    learn = null,
     onTrack = null,
     onEvent = _.noop,
     mpdWatcher = watchMpd,
@@ -389,7 +410,8 @@ const watchSongs = async (
   }
 ) => {
   const notifier = createNotifier({
-    describe: context => songNotice(context, { config, openDb, readSong, cover, liked, likes }),
+    describe: context =>
+      songNotice(context, { config, openDb, readSong, cover, liked, likes, learn }),
     send,
     onTrack
   });

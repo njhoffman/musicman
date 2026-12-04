@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Song notifications, `musicman menu` and now playing find the library song of a Spotify track no
+  synced playlist holds: the notification daemon fetches the ISRC of a track the library does not know
+  from Spotify once, the first time it plays, and keeps it in the database (schema 15,
+  `spotify_track_isrcs`); a track found by neither id nor ISRC matches a song with its title, artist
+  and length (within 2 seconds)
+
 ## [1.96.4] - 2026-12-02
 
 ### Fixed

@@ -2,7 +2,15 @@ const { expect } = require('chai');
 
 const { openDatabase } = require('../db/database.js');
 const { spotifyIdFrame } = require('./match.js');
-const { isrcFrame, isrcTracks, releaseTrack } = require('./releases.js');
+const {
+  fetchIsrc,
+  isrcFrame,
+  isrcTracks,
+  learnIsrc,
+  needsIsrc,
+  releaseTrack,
+  trackIsrc
+} = require('./releases.js');
 
 describe('Other releases of library songs', () => {
   const config = { mpd: { baseDirectory: '/music' } };
@@ -80,5 +88,71 @@ describe('Other releases of library songs', () => {
         'compilation'
       )
     ).to.equal(null);
+  });
+
+  describe('ISRCs fetched for tracks no playlist holds', () => {
+    const openDb = () => ({ prepare: sql => db.prepare(sql), close: () => {} });
+    const stored = () =>
+      db.prepare('SELECT track_id, isrc FROM spotify_track_isrcs ORDER BY track_id').all();
+
+    it('should find the library track of a track by its fetched ISRC', () => {
+      db.prepare(
+        "INSERT INTO spotify_track_isrcs (track_id, isrc) VALUES ('remaster', 'USGA1'), ('none', '')"
+      ).run();
+      expect(trackIsrc(db, 'remaster')).to.equal('USGA1');
+      expect(trackIsrc(db, 'compilation')).to.equal('USGA1');
+      expect(trackIsrc(db, 'none')).to.equal(null);
+      expect(releaseTrack(db, config, 'remaster')).to.equal('album');
+      expect(releaseTrack(db, config, 'none')).to.equal(null);
+    });
+
+    it('should want the ISRC only of a track no song is linked to and not known yet', () => {
+      db.prepare("INSERT INTO spotify_track_isrcs (track_id, isrc) VALUES ('none', '')").run();
+      expect(needsIsrc(db, 'remaster')).to.equal(true);
+      expect(needsIsrc(db, 'album')).to.equal(false);
+      expect(needsIsrc(db, 'compilation')).to.equal(false);
+      expect(needsIsrc(db, 'none')).to.equal(false);
+    });
+
+    it('should fetch and keep an ISRC once, also a missing one', async () => {
+      const fetch = sinon.stub();
+      fetch.withArgs('remaster').resolves('USGA1');
+      fetch.withArgs('bare').resolves('');
+      expect(await learnIsrc({ openDb, fetch }, 'remaster')).to.equal(true);
+      expect(await learnIsrc({ openDb, fetch }, 'bare')).to.equal(false);
+      expect(await learnIsrc({ openDb, fetch }, 'remaster')).to.equal(false);
+      expect(await learnIsrc({ openDb, fetch }, 'bare')).to.equal(false);
+      expect(await learnIsrc({ openDb, fetch }, 'album')).to.equal(false);
+      expect(await learnIsrc({ openDb, fetch }, null)).to.equal(false);
+      expect(fetch.args).to.deep.equal([['remaster'], ['bare']]);
+      expect(stored()).to.deep.equal([
+        { track_id: 'bare', isrc: '' },
+        { track_id: 'remaster', isrc: 'USGA1' }
+      ]);
+    });
+
+    it('should keep nothing when the request fails, or without a database', async () => {
+      const failing = async () => {
+        throw new Error('offline');
+      };
+      let error = null;
+      await learnIsrc({ openDb, fetch: failing }, 'remaster').catch(err => {
+        error = err;
+      });
+      expect(error.message).to.equal('offline');
+      expect(stored()).to.deep.equal([]);
+      const fetch = sinon.stub().resolves('USGA1');
+      expect(await learnIsrc({ openDb: () => null, fetch }, 'remaster')).to.equal(false);
+      expect(fetch.called).to.equal(false);
+    });
+
+    it('should read the ISRC from the Spotify track, empty when it has none', async () => {
+      const get = sinon.stub();
+      get.withArgs('/tracks/a').resolves({ external_ids: { isrc: ' USGA1 ' } });
+      get.withArgs('/tracks/b').resolves({ external_ids: {} });
+      const client = () => ({ get });
+      expect(await fetchIsrc(client)('a')).to.equal('USGA1');
+      expect(await fetchIsrc(client)('b')).to.equal('');
+    });
   });
 });
