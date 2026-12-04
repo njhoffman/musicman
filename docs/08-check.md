@@ -64,6 +64,7 @@ musicman check --fix --dry-run                # what would change, writes nothin
 musicman check --pick                         # duplicate groups no rule decides, one at a time
 musicman check some/dir --fix --only=multi    # one check under one directory
 musicman check --fix                          # every repair, after one confirmation
+musicman check --fix --yes                    # every repair without asking, also from a script
 ```
 
 `--fix` runs the checks, prints the report, then plans the repairs of the ones below by reading each

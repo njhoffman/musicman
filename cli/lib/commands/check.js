@@ -339,6 +339,9 @@ const checkCommand = async ({
   pick = process.stdin.isTTY ? pickWithFzf : null
 }) => {
   const { switches = {} } = options;
+  // --yes answers the repair's question, also without a terminal (scripts, musicman ui); picks stay
+  // with fzf
+  const answer = switches.yes && switches.fix ? async () => true : confirm;
   // picking duplicates needs the duplicates check alone
   const selected = selectChecks(switches.pick ? 'duplicates' : switches.only);
   if (!fs.existsSync(config.db.path)) {
@@ -364,7 +367,14 @@ const checkCommand = async ({
       if (switches.format !== 'json') {
         _.each(renderReport(results), line => logger.consoleLog(line));
       }
-      fixed = await runFix({ db, config, target: checkTarget, results, switches, confirm });
+      fixed = await runFix({
+        db,
+        config,
+        target: checkTarget,
+        results,
+        switches,
+        confirm: answer
+      });
     }
   } finally {
     logger.progressDone();
@@ -400,11 +410,12 @@ module.exports = {
   name: 'check',
   description:
     'Report library problems: drift, unreadable files, field names, duplicates, ratings, encoding',
-  usage: `musicman check [target] [--only=${checkNames.join(',')}] [--format=json] [--fix [--dry-run]] [--pick]`,
-  switches: ['only', 'format', 'fix', 'dry-run', 'pick'],
+  usage: `musicman check [target] [--only=${checkNames.join(',')}] [--format=json] [--fix [--dry-run | --yes]] [--pick]`,
+  switches: ['only', 'format', 'fix', 'dry-run', 'yes', 'pick'],
   switchHelp: {
     format: 'Output format: default, or json',
-    'dry-run': 'With --fix or --pick, show the plan without changing anything'
+    'dry-run': 'With --fix or --pick, show the plan without changing anything',
+    yes: 'With --fix, repair without asking first, also without a terminal'
   },
   // a repair that can write is a run musicman undo can take back
   archive: ({ fix, pick, dryRun }) => Boolean((fix || pick) && !dryRun),

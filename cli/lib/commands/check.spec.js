@@ -109,6 +109,28 @@ describe('Check command', () => {
       expect(fixed.duplicates.removed).to.be.empty;
     });
 
+    it('should repair without asking with --yes, also without a terminal', async () => {
+      const { fixed } = await run({
+        config,
+        options: options({ yes: true }),
+        openDb: duplicatesDb,
+        list: () => [],
+        confirm: null
+      });
+      // the files are not there, so the repair fails on them, but it was made without a question
+      expect(fixed.duplicates.groups).to.have.length(1);
+      expect([...fixed.duplicates.removed, ...fixed.duplicates.failed]).to.not.be.empty;
+      const unasked = await run({
+        config,
+        options: options(),
+        openDb: duplicatesDb,
+        list: () => [],
+        confirm: null
+      });
+      expect(unasked.fixed.duplicates.removed).to.be.empty;
+      expect(unasked.fixed.duplicates.failed).to.be.empty;
+    });
+
     it('should go through the groups to pick with --pick, showing what tells the copies apart', async () => {
       const picks = [];
       const { fixed } = await run({

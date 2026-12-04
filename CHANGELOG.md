@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `check --fix --yes` repairs without asking, also without a terminal (scripts, cron), where it used to
+  write nothing; `--pick` still asks with fzf
+
 ## [1.98.0] - 2026-12-04
 
 ### Added
