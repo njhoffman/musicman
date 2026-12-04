@@ -1,6 +1,6 @@
 {
   "name": "musicman",
-  "version": "1.99.1",
+  "version": "1.100.0",
   "description": "Music Manager",
   "main": "index.js",
   "scripts": {
