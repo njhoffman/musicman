@@ -3,6 +3,7 @@ const _ = require('lodash');
 
 const { openDatabase } = require('../db/database.js');
 const library = require('./library.js');
+const { testImage } = require('../../test/images.js');
 
 describe('Library checks', () => {
   let db;
@@ -390,7 +391,7 @@ describe('Library checks', () => {
       const NodeId3 = require('node-id3');
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-artwork-'));
       try {
-        const placeholder = Buffer.from('the default image');
+        const placeholder = testImage('the default image');
         fs.writeFileSync(path.join(dir, 'default.jpg'), placeholder);
         fs.writeFileSync(
           path.join(dir, 'beets.yaml'),
@@ -414,12 +415,19 @@ describe('Library checks', () => {
         };
         song('Singles/X - placeholder.mp3', placeholder);
         addSong('Singles/X - placeholder.mp3', spotify);
-        song('Singles/X - own.mp3', Buffer.from('own artwork'));
+        song('Singles/X - own.mp3', testImage('own artwork'));
         addSong('Singles/X - own.mp3', spotify);
         song('A/B/01 - album.mp3', placeholder);
         addSong('A/B/01 - album.mp3', spotify);
         addSong('Singles/X - unmatched.mp3', { TIT2: 'x' });
         addSong('A/B/02 - unmatched.mp3', { TIT2: 'x' });
+        // a JPEG that lost its first byte, next to the album's cover.jpg, and one with nothing to replace it
+        const broken = testImage('lost', { type: 'jpeg' }).subarray(1);
+        fs.writeFileSync(path.join(dir, 'A', 'B', 'cover.jpg'), testImage('album'));
+        song('A/B/03 - broken.mp3', broken);
+        addSong('A/B/03 - broken.mp3', spotify);
+        song('Singles/X - broken.mp3', broken);
+        addSong('Singles/X - broken.mp3', { APIC: '1' });
         const own = {
           ...config,
           mpd: { baseDirectory: dir },
@@ -434,6 +442,18 @@ describe('Library checks', () => {
           {
             file: 'A/B/02 - unmatched.mp3',
             detail: 'no cover, and no Spotify album image (not matched on Spotify)'
+          },
+          {
+            file: 'A/B/03 - broken.mp3',
+            detail:
+              'broken embedded cover, replaced by cover.jpg or the Spotify album cover, the larger',
+            replace: { folder: path.join(dir, 'A', 'B', 'cover.jpg'), image: 'https://i/s' }
+          },
+          {
+            file: 'Singles/X - broken.mp3',
+            detail:
+              'broken embedded cover, and no cover image in its folder or Spotify album image',
+            replace: { folder: null, image: null }
           },
           {
             file: 'Singles/X - placeholder.mp3',

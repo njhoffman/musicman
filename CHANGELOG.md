@@ -6,6 +6,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Song notifications and `musicman menu` show the folder's cover (or Spotify's) for a song whose embedded
+  cover is broken, instead of no art; also when the broken image was cached before
+- `check artwork` finds broken embedded covers (62 library files held a JPEG that lost its first byte),
+  and `check --fix` replaces each with the folder's cover image or the Spotify album image, the larger;
+  `sync --match` counts a broken cover as replaceable by the Spotify one
+
+### Changed
+
+- Embedded covers are read from the ID3 tag alone, not the whole mp3 (`check artwork`, the menu,
+  notifications, `sync --match`)
+
 ## [1.97.0] - 2026-12-04
 
 ### Added

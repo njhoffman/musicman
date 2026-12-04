@@ -3,6 +3,7 @@ const path = require('path');
 
 const { nameKey } = require('../db/tags.js');
 const { beetsLayouts, isSingle } = require('../beets/layout.js');
+const { folderCover } = require('../menu/cover.js');
 const { coverState, defaultCover, embeddedCover } = require('../metadata/cover.js');
 const {
   duplicateGroups,
@@ -470,7 +471,10 @@ const actionableDuplicates = ({ db, config, findings }) => {
  * Songs whose embedded cover check --fix can improve: songs without one (no APIC frame), each with the
  * Spotify album image it embeds (sp_album_image) when the song was matched on Spotify, else for a
  * single (sync.beetsConfig's path rules) the default image (library.defaultCover, cover: 'default');
- * and singles matched on Spotify that still carry the default image, read from their files.
+ * singles matched on Spotify that still carry the default image; and songs whose embedded cover is
+ * broken (no image a program can show, coverState), each with what can replace it: the cover image in
+ * its folder (folder) and the Spotify album image (image), check --fix taking the larger. Embedded
+ * covers are read from the files' tags.
  */
 const artwork = ({ db, config }) => {
   const layouts = beetsLayouts(config);
@@ -504,12 +508,23 @@ const artwork = ({ db, config }) => {
             }
           : { file, detail: 'no cover, and no Spotify album image (not matched on Spotify)' };
       }
-      if (
-        single &&
-        image &&
-        withDefault &&
-        coverState(embeddedCover(path.join(baseDirectory, file)), config) === 'default'
-      ) {
+      const absolute = path.join(baseDirectory, file);
+      const state = coverState(embeddedCover(absolute), config);
+      if (state === 'broken') {
+        const folder = folderCover(absolute);
+        const replacements = _.compact([
+          folder ? path.basename(folder) : null,
+          image ? 'the Spotify album cover' : null
+        ]);
+        return {
+          file,
+          detail: replacements.length
+            ? `broken embedded cover, replaced by ${replacements.join(' or ')}${replacements.length > 1 ? ', the larger' : ''}`
+            : 'broken embedded cover, and no cover image in its folder or Spotify album image',
+          replace: { folder, image: image || null }
+        };
+      }
+      if (single && image && withDefault && state === 'default') {
         return { file, detail: `the default image, ${spotifyCover(album)}`, image };
       }
       return null;

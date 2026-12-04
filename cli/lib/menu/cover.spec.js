@@ -4,6 +4,7 @@ const path = require('path');
 const { expect } = require('chai');
 
 const { coverFor, folderCover, localCover, remoteCover } = require('./cover.js');
+const { testImage } = require('../../test/images.js');
 
 describe('Menu covers', () => {
   let directory;
@@ -25,13 +26,31 @@ describe('Menu covers', () => {
     let reads = 0;
     const readTags = () => {
       reads += 1;
-      return { image: { mime: 'image/png', imageBuffer: Buffer.from('png') } };
+      return { image: { mime: 'image/png', imageBuffer: testImage('png') } };
     };
     const first = localCover(song(), cache, { readTags });
     expect(path.extname(first)).to.equal('.png');
-    expect(fs.readFileSync(first, 'utf8')).to.equal('png');
+    expect(fs.readFileSync(first).equals(testImage('png'))).to.equal(true);
     expect(localCover(song(), cache, { readTags })).to.equal(first);
     expect(reads).to.equal(1);
+  });
+
+  it('should pass over a broken embedded picture, also one saved before, for the folder cover', () => {
+    fs.writeFileSync(path.join(directory, 'cover.jpg'), testImage('folder', { type: 'jpeg' }));
+    // a JPEG that lost its first byte, labeled a PNG
+    const broken = testImage('lost', { type: 'jpeg' }).subarray(1);
+    const readTags = () => ({ image: { mime: 'image/png', imageBuffer: broken } });
+    expect(localCover(song(), cache, { readTags })).to.equal(path.join(directory, 'cover.jpg'));
+    expect(fs.existsSync(cache) ? fs.readdirSync(cache) : []).to.deep.equal([]);
+    // saved by a version that did not check
+    const key = require('crypto')
+      .createHash('sha1')
+      .update(`${song()}:${fs.statSync(song()).mtimeMs}`)
+      .digest('hex');
+    fs.mkdirSync(cache, { recursive: true });
+    fs.writeFileSync(path.join(cache, `${key}.png`), broken);
+    expect(localCover(song(), cache, { readTags })).to.equal(path.join(directory, 'cover.jpg'));
+    expect(fs.readdirSync(cache)).to.deep.equal([]);
   });
 
   it('should fall back to a cover image in the song folder, matched case-insensitively', () => {

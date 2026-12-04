@@ -3,7 +3,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const NodeId3 = require('node-id3');
+
+const { imageInfo, readFileTags } = require('../metadata/cover.js');
 
 // covers shown by the menu default to $XDG_CACHE_HOME/musicman/covers
 const coverDirectory = (env = process.env) =>
@@ -35,11 +36,29 @@ const folderCover = file => {
   return best ? path.join(path.dirname(file), best) : null;
 };
 
+// whether a saved image starts like one (imageInfo reads its first 64 KiB: a JPEG's size may come late)
+const readableImage = file => {
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const head = Buffer.alloc(65536);
+      const read = fs.readSync(fd, head, 0, head.length, 0);
+      return Boolean(imageInfo(head.subarray(0, read)));
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+};
+
 /**
  * The cover of a local song as an image file: its embedded picture (APIC), saved once per file and
  * modification time to directory, else an image in its folder (cover.jpg, folder.jpg, ...), else null.
+ * A broken embedded picture (not an image, imageInfo) is passed over for the folder's, as is one saved
+ * before that was checked.
  */
-const localCover = (file, directory, { readTags = NodeId3.read } = {}) => {
+const localCover = (file, directory, { readTags = readFileTags } = {}) => {
   let stat;
   try {
     stat = fs.statSync(file);
@@ -51,10 +70,20 @@ const localCover = (file, directory, { readTags = NodeId3.read } = {}) => {
     fs.existsSync(path.join(directory, `${key}${ext}`))
   );
   if (cached) {
-    return path.join(directory, `${key}${cached}`);
+    const saved = path.join(directory, `${key}${cached}`);
+    if (readableImage(saved)) {
+      return saved;
+    }
+    fs.rmSync(saved, { force: true });
+    return folderCover(file);
   }
-  const image = _.get(readTags(file, { include: ['APIC'] }), 'image');
-  if (image && image.imageBuffer && image.imageBuffer.length) {
+  let image;
+  try {
+    image = _.get(readTags(file, { include: ['APIC'] }), 'image');
+  } catch {
+    image = null;
+  }
+  if (image && image.imageBuffer && imageInfo(image.imageBuffer)) {
     fs.mkdirSync(directory, { recursive: true });
     const saved = path.join(directory, `${key}${extensionOf(image.mime)}`);
     fs.writeFileSync(saved, image.imageBuffer);

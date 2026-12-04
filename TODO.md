@@ -152,7 +152,7 @@ Reviewed: 2026-11-26
       Trip-Hop" (69 files), "Unsorted Singles". Rename to one scheme, e.g. "Pop-Rock Singles", from the
       grouping (`grouping:PopRock.Singles`), with a `check` that reports singles off the scheme and a fix
       that writes it; keep `album:Unsorted Singles` working in the beets path rules or rename it too.
-- [ ] **Cover checks read whole mp3 files.** (p2) [perf] `embeddedCover` reads the file in full on each call.
+- [x] **Cover checks read whole mp3 files.** (p2) [perf] `embeddedCover` reads the file in full on each call.
       `embeddedCover` (`cli/lib/metadata/cover.js:60`) gives node-id3 the path, which `readFileSync`s the
       whole mp3 (the problem `readTagBuffer` solved for `readMetadata`, see the Completed "Read only the
       tag" item). The `artwork` check (`cli/lib/check/library.js:457`) calls it, synchronously, for every

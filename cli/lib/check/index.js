@@ -90,7 +90,8 @@ const checks = [
     name: 'artwork',
     source: 'db',
     unit: 'file',
-    description: 'songs without an embedded cover, singles still on the default image',
+    description:
+      'songs without an embedded cover or with a broken one, singles still on the default image',
     run: library.artwork
   },
   {

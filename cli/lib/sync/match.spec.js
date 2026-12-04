@@ -8,6 +8,7 @@ const { expect } = require('chai');
 const { openDatabase } = require('../db/database.js');
 const { syncTagDefinitions } = require('../db/tags.js');
 const { updateDatabase } = require('../db/update.js');
+const { testImage } = require('../../test/images.js');
 const {
   acceptReview,
   matchSongs,
@@ -365,7 +366,7 @@ describe('Spotify Id Matching', () => {
       const urls = [];
       const imageFetch = async url => {
         urls.push(url);
-        return { ok: true, status: 200, arrayBuffer: async () => Buffer.from('jpeg') };
+        return { ok: true, status: 200, arrayBuffer: async () => testImage('jpeg') };
       };
       const artist = { id: 'artist-1', genres: ['rock'], images: [{ url: 'https://i/big' }] };
       const run = dryRun =>
@@ -532,8 +533,8 @@ describe('Spotify Id Matching', () => {
 
       describe('covers', () => {
         const { spotifyCoverDescription } = require('../metadata/cover.js');
-        const placeholder = Buffer.from('the default image of singles');
-        const spotifyImage = Buffer.from('the Spotify album cover');
+        const placeholder = testImage('the default image of singles');
+        const spotifyImage = testImage('the Spotify album cover');
         const withImage = { ...album, images: [{ url: 'https://i.scdn.co/image/album-1' }] };
         const client = () => fakeClient({}, { 'beets-id': fullTrack, 'album-1': withImage });
         const fetched = [];
@@ -588,7 +589,7 @@ describe('Spotify Id Matching', () => {
         });
 
         it('should keep artwork a single came with, and the cover of a song in an album', async () => {
-          const own = Buffer.from('artwork the file came with');
+          const own = testImage('artwork the file came with');
           embed(own);
           await match(singles);
           expect(cover().imageBuffer.equals(own)).to.equal(true);

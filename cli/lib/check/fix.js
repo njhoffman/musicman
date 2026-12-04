@@ -6,11 +6,15 @@ const { leftoverSpotifyFrame, nameKey, nameTarget, standardFrames } = require('.
 const { multiDescriptions } = require('./files.js');
 const { readTagBuffer } = require('./frames.js');
 const { rewriteTags } = require('../metadata/write.js');
-const { defaultCoverFrame, downloadCover } = require('../metadata/cover.js');
+const { defaultCoverFrame, downloadCover, largerCover } = require('../metadata/cover.js');
 
 // checks check --fix repairs; the others need a decision per song and stay reports
-// an artwork finding check --fix embeds a cover for: a Spotify album image, or the default image
-const fixableCover = finding => Boolean(finding.image || finding.cover === 'default');
+// an artwork finding check --fix embeds a cover for: a Spotify album image, or the default image; for a
+// broken cover the folder's cover image or the Spotify album image, the larger
+const fixableCover = finding =>
+  finding.replace
+    ? Boolean(finding.replace.folder || finding.replace.image)
+    : Boolean(finding.image || finding.cover === 'default');
 
 const fixableChecks = ['drift', 'names', 'standard', 'spotify-id', 'multi', 'case', 'artwork'];
 
@@ -242,11 +246,12 @@ const planFixes = async ({
     ..._.map(_.get(_.find(results, { name: 'multi' }), 'findings', []), 'file'),
     ..._.map(_.filter(artworkFindings, fixableCover), 'file')
   ]).sort();
-  // the cover each song gets, by file: the Spotify album image URL, or 'default' (library.defaultCover)
+  // the cover each song gets, by file: the Spotify album image URL, 'default' (library.defaultCover), or
+  // for a broken cover { folder, image }, the larger of the two
   const covers = _.fromPairs(
-    _.map(_.filter(artworkFindings, fixableCover), ({ file, image, cover }) => [
+    _.map(_.filter(artworkFindings, fixableCover), ({ file, image, cover, replace }) => [
       file,
-      image || cover
+      replace || image || cover
     ])
   );
 
@@ -258,8 +263,14 @@ const planFixes = async ({
     if (covers[file]) {
       planned.changes.push({
         check: 'artwork',
-        text:
-          covers[file] === 'default' ? 'embed the default image' : 'embed the Spotify album cover'
+        text: _.isPlainObject(covers[file])
+          ? `replace the broken cover with ${_.compact([
+              covers[file].folder ? path.basename(covers[file].folder) : null,
+              covers[file].image ? 'the Spotify album cover' : null
+            ]).join(' or ')}${covers[file].folder && covers[file].image ? ', the larger' : ''}`
+          : covers[file] === 'default'
+            ? 'embed the default image'
+            : 'embed the Spotify album cover'
       });
     }
     if (planned.changes.length > 0) {
@@ -271,11 +282,13 @@ const planFixes = async ({
       await new Promise(resolve => setImmediate(resolve));
     }
   }
-  _.each(_.reject(artworkFindings, fixableCover), ({ file }) =>
+  _.each(_.reject(artworkFindings, fixableCover), ({ file, replace }) =>
     skipped.push({
       check: 'artwork',
       file,
-      text: 'no Spotify album image (not matched on Spotify)'
+      text: replace
+        ? 'broken cover, and no cover image in its folder or Spotify album image'
+        : 'no Spotify album image (not matched on Spotify)'
     })
   );
   return { context, files, skipped, covers };
@@ -284,7 +297,9 @@ const planFixes = async ({
 /**
  * Writes a plan (planFixes): each file's tag is rewritten once with fixRaw applied to its tag as it is
  * now, keeping frames node-id3 does not understand, plus the cover of the files in plan.covers: the
- * Spotify image (downloaded once per URL with fetchImpl), or the default image for 'default'.
+ * Spotify image (downloaded once per URL with fetchImpl), the default image for 'default', or for a
+ * broken cover ({ folder, image }) the larger of the folder's cover image and the Spotify image; a file
+ * neither gives a readable image for fails, keeping its tag as it is.
  * Resolves to { written, failed } with absolute paths written and [{ file, error }].
  */
 const applyFixes = async ({
@@ -309,7 +324,16 @@ const applyFixes = async ({
     const file = path.join(baseDirectory, plan.files[i].file);
     try {
       const url = _.get(plan, ['covers', plan.files[i].file]);
-      const apic = url === 'default' ? defaultCoverFrame(config) : url ? await cover(url) : null;
+      const apic = _.isPlainObject(url)
+        ? await largerCover({ folder: url.folder, url: url.image }, cover)
+        : url === 'default'
+          ? defaultCoverFrame(config)
+          : url
+            ? await cover(url)
+            : null;
+      if (_.isPlainObject(url) && !apic) {
+        throw new Error('no readable cover to replace the broken one');
+      }
       const result = write(file, raw => {
         const fixed = fixRaw(raw, plan.context).raw;
         return apic ? { ...fixed, APIC: apic } : fixed;

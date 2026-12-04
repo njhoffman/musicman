@@ -26,7 +26,7 @@ something. The command exits 1 when any did, so it can run from cron or a hook.
 | `encoding`   | database | text that looks garbled by a wrong encoding                                                    |
 | `duplicates` | database | the same song in more than one file (below)                                                    |
 | `rare`       | database | context, mood, and picks values at most `check.rareCount` (3) songs use, with a close spelling |
-| `artwork`    | database | songs without an embedded cover, with the Spotify album image when matched; singles still on the default image (`library.defaultCover`) |
+| `artwork`    | database | songs without an embedded cover, with the Spotify album image when matched; singles still on the default image (`library.defaultCover`); songs whose embedded cover is broken (not a JPEG or PNG any program can show, read from the file's tag) |
 | `exclusive`  | database | songs and Spotify tracks in more than one rating or grouping playlist (below)                  |
 
 Database checks query `song_tags`, which holds every populated frame of every file, so they are as current
@@ -79,7 +79,7 @@ understand, and the database is updated after. The run is archived like other ch
 | `spotify-id` | removes `TXXX.spotify_track_id` from files that have `sp_track_id`                                |
 | `multi`      | writes the field without empty or padded items, each item once                                    |
 | `case`       | writes each value in its most used casing                                                         |
-| `artwork`    | embeds the Spotify album cover (`sp_album_image`, downloaded once per album) as the front cover, also over the default image of a matched single; an unmatched single without a cover gets the default image |
+| `artwork`    | embeds the Spotify album cover (`sp_album_image`, downloaded once per album) as the front cover, also over the default image of a matched single; an unmatched single without a cover gets the default image; a broken cover is replaced by the folder's cover image (`cover.jpg`, `folder.jpg`, ...) or the Spotify album image, whichever has more pixels (the folder's when they tie or the download fails) |
 | `drift`      | updates the database for the target (`db --update`)                                               |
 
 What a repair cannot decide is listed as left for you and not changed: two spellings of a name with
@@ -88,7 +88,9 @@ is empty (grouping decides the Spotify playlists, so it is never set on its own)
 year for TYER, and a song in an album without a cover that was not matched on Spotify (beets fetchart only
 finds album covers, not singleton ones). Singles are told from songs in albums by the beets path rules
 (`sync.beetsConfig`): a rule without `$album` files singles. The default image is recognized by its
-content, so artwork a file came with is never replaced. Run `sync --match --recheck` before the artwork repair, so songs matched to a
+content, so artwork a file came with is never replaced, unless it is broken: 62 files (2026-12-04, from Jurassic 5,
+A Tribe Called Quest and Foster the People albums among others) held a JPEG cover that lost its first byte and
+was labeled a PNG, already so in the backup. Run `sync --match --recheck` before the artwork repair, so songs matched to a
 compilation get their original album's cover. `rating`, `encoding`, `rare`, and `exclusive` need a
 decision per song and stay reports; `--fix` names them when they found something.
 

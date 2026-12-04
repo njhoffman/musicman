@@ -25,6 +25,7 @@ const context = (overrides = {}) => ({
 const txxx = pairs => _.map(pairs, ([description, value]) => ({ description, value }));
 const texts = changes => _.map(changes, 'text');
 
+const { testImage } = require('../../test/images.js');
 describe('check --fix', () => {
   describe('fixRaw', () => {
     it('should remove the leftover Spotify id only when sp_track_id holds the id', () => {
@@ -504,6 +505,111 @@ describe('check --fix', () => {
       expect(tags['/music/a.mp3'].APIC).to.deep.include({ mime: 'image/jpeg', imageBuffer: image });
       expect(tags['/music/a.mp3'].APIC.type).to.deep.equal({ id: 3, name: 'front cover' });
       expect(tags['/music/c.mp3']).to.deep.equal({ TIT2: 'x' });
+    });
+
+    describe('broken covers', () => {
+      const fs = require('fs');
+      const os = require('os');
+      const path = require('path');
+      let dir;
+      beforeEach(() => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-fix-broken-'));
+      });
+      afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+      const spotifyFetch = buffer => async () => ({
+        ok: true,
+        headers: { get: () => 'image/jpeg' },
+        arrayBuffer: async () => buffer
+      });
+      const applyBroken = async (replace, fetchImpl) => {
+        const tags = {};
+        const result = await applyFixes({
+          config: { mpd: { baseDirectory: '/music' } },
+          plan: { context: context(), files: [{ file: 'a.mp3' }], covers: { 'a.mp3': replace } },
+          fetchImpl,
+          write: (file, change) => {
+            tags[file] = change({ TIT2: 'x' });
+            return true;
+          }
+        });
+        return { ...result, apic: _.get(tags, ['/music/a.mp3', 'APIC'], null) };
+      };
+
+      it('should plan replacing a broken cover, and skip one with nothing to replace it', async () => {
+        const db = openDatabase(':memory:');
+        const folder = path.join(dir, 'cover.jpg');
+        const plan = await planFixes({
+          db,
+          config: { mpd: { baseDirectory: '/music' } },
+          results: [
+            {
+              name: 'artwork',
+              findings: [
+                { file: 'a.mp3', detail: 'x', replace: { folder, image: 'https://i/a' } },
+                { file: 'b.mp3', detail: 'x', replace: { folder, image: null } },
+                { file: 'c.mp3', detail: 'x', replace: { folder: null, image: null } }
+              ]
+            }
+          ],
+          songs: [],
+          readRaw: () => ({})
+        });
+        db.close();
+        expect(plan.files).to.deep.equal([
+          {
+            file: 'a.mp3',
+            changes: [
+              {
+                check: 'artwork',
+                text: 'replace the broken cover with cover.jpg or the Spotify album cover, the larger'
+              }
+            ]
+          },
+          {
+            file: 'b.mp3',
+            changes: [{ check: 'artwork', text: 'replace the broken cover with cover.jpg' }]
+          }
+        ]);
+        expect(plan.covers['a.mp3']).to.deep.equal({ folder, image: 'https://i/a' });
+        expect(plan.skipped).to.deep.equal([
+          {
+            check: 'artwork',
+            file: 'c.mp3',
+            text: 'broken cover, and no cover image in its folder or Spotify album image'
+          }
+        ]);
+      });
+
+      it('should embed the Spotify image when it is larger than cover.jpg, else cover.jpg', async () => {
+        const folder = path.join(dir, 'cover.jpg');
+        const local = testImage('folder', { type: 'jpeg', width: 500, height: 500 });
+        fs.writeFileSync(folder, local);
+        const big = testImage('spotify', { type: 'jpeg', width: 640, height: 640 });
+        const larger = await applyBroken({ folder, image: 'https://i/a' }, spotifyFetch(big));
+        expect(larger.written).to.deep.equal(['/music/a.mp3']);
+        expect(larger.apic.imageBuffer.equals(big)).to.equal(true);
+        const small = testImage('spotify', { type: 'jpeg', width: 300, height: 300 });
+        const kept = await applyBroken({ folder, image: 'https://i/a' }, spotifyFetch(small));
+        expect(kept.apic.imageBuffer.equals(local)).to.equal(true);
+        expect(kept.apic.mime).to.equal('image/jpeg');
+        // offline: the folder's
+        const offline = await applyBroken({ folder, image: 'https://i/a' }, async () => {
+          throw new Error('offline');
+        });
+        expect(offline.apic.imageBuffer.equals(local)).to.equal(true);
+      });
+
+      it('should fail a file nothing readable replaces, leaving its tag', async () => {
+        const folder = path.join(dir, 'cover.jpg');
+        fs.writeFileSync(folder, 'not an image');
+        const none = await applyBroken({ folder, image: null }, spotifyFetch(null));
+        expect(none.written).to.deep.equal([]);
+        expect(none.failed).to.deep.equal([
+          { file: 'a.mp3', error: 'no readable cover to replace the broken one' }
+        ]);
+        expect(none.apic).to.equal(null);
+      });
     });
 
     it('should fail the files whose cover cannot be downloaded', async () => {
