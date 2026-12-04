@@ -36,7 +36,7 @@ paused after one. MPD through its
 protocol (`mpd.host`, `mpd.port`). Seek moves 30 seconds. `musicman player` picks players the same way.
 
 A Spotify local file (a song added with `sync --export`) has no Spotify id, so the menu finds its library
-song by title, artist, and length (within 2 seconds; the same album first when there are copies), as the
+song by title, artist, and length (within 5 seconds; the same album first when there are copies), as the
 export does. Found, it acts like an MPD song: tags and ratings are written to the file and nothing is
 pushed (the next `sync --export` stages it for any playlist a change puts it in). Not found, it shows as
 not in the library, with like and ignore disabled. `musicman status` and the song notifications find it
@@ -170,7 +170,7 @@ confirmed exports. The body is the artist and album, then the song's
 for a Spotify song without a library match. A Spotify track matches by its Spotify id; for another release
 of a library song, such as a compilation copy, by its ISRC (the playlist cache's, else fetched from Spotify
 once, the first time the track plays, and kept in the database; the notification waits up to a second for
-it); else by its title, artist and length within 2 seconds. A track rejected in review, a removed
+it); else by its title, artist and length within 5 seconds. A track rejected in review, a removed
 duplicate's track, or one in `sync.ignorePlaylist` matches only by its id. The image is the cover (`daemon.icon`, sent as the `image-path` hint), the
 same one the menu shows. The app name is `musicman` and the player (`mpd` or `spotify`) is in the
 `x-musicman-player` hint, for notification server rules; how long a notification shows is up to the

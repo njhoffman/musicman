@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- A song matches a Spotify local file, and a Spotify track found by neither id nor ISRC, with lengths
+  within 5 seconds instead of 2 (`sync --export`, the menu, notifications, now playing): about one file
+  in five differs from Spotify's length by more than 2 seconds
+
 ## [1.96.5] - 2026-12-03
 
 ### Fixed

@@ -28,10 +28,11 @@ describe('Local files export', () => {
   });
 
   describe('isLocalTrackOf', () => {
-    it('should match artist and title in any case and spacing, lengths within 2 seconds', () => {
+    it('should match artist and title in any case and spacing, lengths within 5 seconds', () => {
       expect(isLocalTrackOf(tags('3.MF Doom', 'Licorice'), local('3.mf  doom', 'licorice', 201))).to
         .be.true;
       expect(isLocalTrackOf(tags('Nas', 'Song', 216.7), local('Nas', 'Song', 216))).to.be.true;
+      expect(isLocalTrackOf(tags('Nas', 'Song', 216), local('Nas', 'Song', 221))).to.be.true;
       expect(isLocalTrackOf(tags('Nas', 'Song', 216), local('Nas', 'Song', 222))).to.be.false;
       expect(isLocalTrackOf(tags('Nas', 'Song'), local('Nas', 'Other'))).to.be.false;
     });

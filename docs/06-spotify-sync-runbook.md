@@ -244,7 +244,7 @@ musicman sync --export
 ```
 
 `sync --export` refreshes the playlists, finds which of these songs each playlist already holds as a local
-track (artist and title agree, lengths within 2 seconds), and keeps `sync.uploadDirectory`
+track (artist and title agree, lengths within 5 seconds), and keeps `sync.uploadDirectory`
 (`.musicman/upload` by default) in line:
 
 - `files/`: every such song once, as a hard link to the library file (a copy on another filesystem), named

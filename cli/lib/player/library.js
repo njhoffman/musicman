@@ -37,7 +37,7 @@ const libraryFileForTrack = (db, config, trackId) => {
 
 /**
  * The library file (absolute) of a track by its tags ({ title, artist, album, duration }): the song with
- * the same title, artist, and length (within 2 seconds, as the export matches them), preferring the same
+ * the same title, artist, and length (within 5 seconds, as the export matches them), preferring the same
  * album, then the first by path; null when none matches. Finds the song of a Spotify local file, which has
  * no Spotify id and is named by the file's tags, and of a Spotify track known neither by its id nor by
  * its ISRC.

@@ -13,15 +13,21 @@ const exportable = song => exportStatuses.includes(song.match);
 const plainText = text =>
   `${text || ''}`.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
 
+// seconds a song's length may differ from a track's and still be it: a file's length often differs from
+// Spotify's by a few seconds (silence trimmed, another encode)
+const lengthTolerance = 5;
+
 /**
  * Whether a local track in a playlist is a song ({ artist, title, duration } from its tags): Spotify
  * names a local track by the file's ID3 tags and gives its length in whole seconds, so artist and title
- * agree and the lengths are within 2 seconds.
+ * agree and the lengths are within lengthTolerance seconds.
  */
 const isLocalTrackOf = (tags, track) =>
   plainText(tags.artist) === plainText(track.artists) &&
   plainText(tags.title) === plainText(track.name) &&
-  (!tags.duration || !track.duration_ms || Math.abs(tags.duration - track.duration_ms / 1000) <= 2);
+  (!tags.duration ||
+    !track.duration_ms ||
+    Math.abs(tags.duration - track.duration_ms / 1000) <= lengthTolerance);
 
 /**
  * The songs of a playlist that only a local file can bring there (songs: [{ file, tags }]) against its
