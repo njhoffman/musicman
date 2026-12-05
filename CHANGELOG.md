@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `musicman youtube`: a MusicBrainz lookup answered with 503 (its rate limit) is tried again twice, 1.5
+  seconds apart, rather than leaving the album and year empty.
+
 ## [1.107.0] - 2026-12-05
 
 ### Added

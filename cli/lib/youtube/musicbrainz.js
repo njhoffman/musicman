@@ -59,19 +59,33 @@ const pickRelease = (recordings, { artist, title, duration, lengthSlack = 10 }) 
   return earliest ? { album: earliest.album, year: earliest.date.slice(0, 4) } : null;
 };
 
+const wait = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
+
 /**
  * Looks up { album, year } for an artist and title (duration in seconds, for preferring recordings of
- * that length); null when MusicBrainz has no original release of it. Throws on a failed request.
+ * that length); null when MusicBrainz has no original release of it. MusicBrainz answers 503 to a client
+ * asking more than about once a second: such a request is tried again retries times, retryMs apart.
+ * Throws on a failed request.
  */
-const lookupRelease = async ({ artist, title, duration }, { fetchImpl = fetch, version } = {}) => {
+const lookupRelease = async (
+  { artist, title, duration },
+  { fetchImpl = fetch, version, retries = 2, retryMs = 1500, sleep = wait } = {}
+) => {
   if (!artist || !title) {
     return null;
   }
   const query = `recording:${phrase(title)} AND artist:${phrase(artist)}`;
   const url = `${searchUrl}?fmt=json&limit=50&query=${encodeURIComponent(query)}`;
-  const response = await fetchImpl(url, {
-    headers: { 'User-Agent': userAgent(version), Accept: 'application/json' }
-  });
+  const request = () =>
+    fetchImpl(url, { headers: { 'User-Agent': userAgent(version), Accept: 'application/json' } });
+  let response = await request();
+  for (let attempt = 0; response.status === 503 && attempt < retries; attempt += 1) {
+    await sleep(retryMs);
+    response = await request();
+  }
   if (!response.ok) {
     throw new Error(`MusicBrainz search failed: HTTP ${response.status}`);
   }

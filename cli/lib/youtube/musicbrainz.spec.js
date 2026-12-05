@@ -63,13 +63,41 @@ describe('MusicBrainz release lookup', () => {
     expect(headers['User-Agent']).to.match(/^musicman\/1\.2\.3 /);
 
     expect(await lookupRelease({ artist: '', title: 'x' }, { fetchImpl })).to.equal(null);
-    const failing = sinon.stub().resolves({ ok: false, status: 503 });
+    const failing = sinon.stub().resolves({ ok: false, status: 500 });
     let error;
     try {
       await lookupRelease(song, { fetchImpl: failing });
     } catch (err) {
       error = err;
     }
+    expect(error.message).to.include('HTTP 500');
+    // a 500 is not tried again
+    expect(failing.callCount).to.equal(1);
+  });
+
+  it('should try again after a 503, the rate limit, and give up after the retries', async () => {
+    const busy = { ok: false, status: 503 };
+    const found = {
+      ok: true,
+      json: async () => ({ recordings: [recording(295000, [release('So Tonight', '1993')])] })
+    };
+    const sleep = sinon.stub().resolves();
+    const fetchImpl = sinon.stub();
+    fetchImpl.onCall(0).resolves(busy);
+    fetchImpl.onCall(1).resolves(found);
+    expect(await lookupRelease(song, { fetchImpl, sleep })).to.deep.equal({
+      album: 'So Tonight',
+      year: '1993'
+    });
+    expect(sleep.firstCall.args[0]).to.equal(1500);
+    const always = sinon.stub().resolves(busy);
+    let error;
+    try {
+      await lookupRelease(song, { fetchImpl: always, sleep });
+    } catch (err) {
+      error = err;
+    }
     expect(error.message).to.include('HTTP 503');
+    expect(always.callCount).to.equal(3);
   });
 });
