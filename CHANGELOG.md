@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.106.0] - 2026-12-04
+
 ### Added
 
 - The menu's song panel shows, after `new`, up to 2 moods no song has yet that the song's mood and
@@ -1973,7 +1975,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.105.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.106.0...HEAD
+[1.106.0]: https://github.com/njhoffman/musicman/compare/v1.105.0...v1.106.0
 [1.105.0]: https://github.com/njhoffman/musicman/compare/v1.104.0...v1.105.0
 [1.104.0]: https://github.com/njhoffman/musicman/compare/v1.103.2...v1.104.0
 [1.103.2]: https://github.com/njhoffman/musicman/compare/v1.103.1...v1.103.2
