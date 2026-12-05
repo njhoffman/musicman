@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- The menu's song panel shows, after `new`, up to 2 moods no song has yet that the song's mood and
+  theme labels suggest: labels scoring well above their mean over the library (`analyze.moodthemes`:
+  `count`, `minZ`, `minSongs`, and `ignore` for themes such as film or advertising). The tags submenu
+  lists them too, so pressing one gives the song that mood. They show once 100 songs have
+  `es_moodtheme_scores`.
+
 ## [1.105.0] - 2026-12-04
 
 ### Added

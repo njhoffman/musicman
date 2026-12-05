@@ -23,7 +23,7 @@ Reviewed: 2026-12-04
       models would need a new full analyze. The MTG-Jamendo mood/theme labels (`es_moodtheme_scores`,
       1.105.0) did no better on 190 songs: Placid 0.73, Dreamy 0.66, Chill 0.79 ROC-AUC against 0.76, 0.64,
       0.72 for the five mood scores.
-- [ ] **Show mood/theme labels the library does not use yet.** (p2) [feature] Once the background analyze
+- [x] **Show mood/theme labels the library does not use yet.** (p2) [feature] Once the background analyze
       has filled `es_moodtheme_scores` (about 6 hours with 2 idle workers), rank each song's labels by how
       far above the library's average for that label it scores, leave out the themes (advertising,
       background, children, christmas, commercial, corporate, documentary, film, game, holiday, movie,

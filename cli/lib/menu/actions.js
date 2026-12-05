@@ -3,6 +3,7 @@ const fs = require('fs');
 
 const { chipColors, clock, defaultChip, icons, stars, tones } = require('./menu.js');
 const { escapeMarkup } = require('./rofi.js');
+const { labelStats, moodthemeSettings, notableMoods } = require('../analyze/moodthemes.js');
 const { shownAlbum } = require('../status/album.js');
 const parseFilters = require('../parser/options/filters.js');
 const {
@@ -221,8 +222,9 @@ const chip = (field, value) => {
 
 // the song's rating, grouping and year, then its tags of fields as chips, then the moods suggested for
 // it (es_mood_suggested, from analyze --suggest-moods) that its mood field (moodField) does not have yet,
-// as chips of that field, as Pango markup lines
-const songDetails = (meta, fields, { moodField = 'mood' } = {}) => {
+// and after `new` the moods no song has yet that its mood and theme labels suggest (newMoods,
+// notableMoods), as chips of that field, as Pango markup lines
+const songDetails = (meta, fields, { moodField = 'mood', newMoods = [] } = {}) => {
   const rating = meta.rating
     ? `<span foreground="${tones.rating}">${escapeMarkup(stars(meta.rating))}</span>  ${escapeMarkup(
         meta.rating
@@ -238,15 +240,19 @@ const songDetails = (meta, fields, { moodField = 'mood' } = {}) => {
   const suggested = _.reject(valuesOf(meta, 'es_mood_suggested'), value =>
     hasValue(meta, { field: moodField, value })
   );
+  const caption = text => `<span alpha="65%">${text}</span>`;
+  const suggestions = [
+    ...(suggested.length
+      ? [caption('suggested'), ..._.map(suggested, value => chip(moodField, value))]
+      : []),
+    ...(newMoods.length
+      ? [caption('new'), ..._.map(newMoods, value => chip(moodField, value))]
+      : [])
+  ];
   return _.compact([
-    [rating, ..._.map(more, text => `<span alpha="65%">${text}</span>`)].join('     '),
+    [rating, ..._.map(more, text => caption(text))].join('     '),
     chips.length ? chips.join('  ') : null,
-    suggested.length
-      ? [
-          '<span alpha="65%">suggested</span>',
-          ..._.map(suggested, value => chip(moodField, value))
-        ].join('  ')
-      : null
+    suggestions.length ? suggestions.join('  ') : null
   ]);
 };
 
@@ -383,6 +389,32 @@ const songActions = ({
     }
   };
 
+  // the mood field (analyze.moods.field) and what new moods are judged by: the labels' library means
+  // (labelStats) and the moods the library uses, read once a menu session
+  const moodField = _.get(config, 'analyze.moods.field') || 'mood';
+  const moodFrame = _.get(_.find(_.get(config, 'library.tags'), { name: moodField }), 'id');
+  const moodthemes = moodthemeSettings(config);
+  let newMoodBasis = null;
+  const newMoodsOf = async meta => {
+    if (!moodFrame || !_.get(meta, 'es_moodtheme_scores')) {
+      return [];
+    }
+    if (!newMoodBasis) {
+      newMoodBasis = await withDb(db => ({
+        stats: labelStats(db, moodthemes),
+        // a row can hold a comma list of moods
+        used: _.flatMap(libraryTagValues(db, [{ name: moodField, id: moodFrame }]), ({ value }) =>
+          _.map(value.split(','), _.trim)
+        )
+      }));
+    }
+    return notableMoods(meta.es_moodtheme_scores, newMoodBasis.stats, moodthemes, [
+      ...newMoodBasis.used,
+      ...valuesOf(meta, moodField),
+      ...valuesOf(meta, 'es_mood_suggested')
+    ]);
+  };
+
   // the local file of the playing song (MPD's, the first linked to the Spotify track, or the one a
   // Spotify local file was made from) and its tags
   const song = async ({ player, track }) => {
@@ -402,13 +434,13 @@ const songActions = ({
       };
     }
     const [[, meta] = []] = await readSongs([file]);
+    const newMoods = await newMoodsOf(meta);
     return {
       file,
       meta: meta || {},
+      newMoods,
       album: shownAlbum(config, { source: player.source, file, meta, album: track.album }),
-      details: songDetails(meta || {}, fieldNames, {
-        moodField: _.get(config, 'analyze.moods.field') || 'mood'
-      }),
+      details: songDetails(meta || {}, fieldNames, { moodField, newMoods }),
       status: player.source === 'spotify' ? ['in library'] : []
     };
   };
@@ -574,11 +606,15 @@ const songActions = ({
       ...tagsLayout,
       choices: async () => {
         const values = await withDb(db => libraryTagValues(db, fields));
+        // the song's new moods can be given from here, like menu.extraTags
+        const newMoodTags = local
+          ? _.map(_.get(current, 'newMoods') || [], value => ({ field: moodField, value }))
+          : [];
         const listed = tagList({
           pinned: buttons.tags,
           fields,
           values,
-          extras,
+          extras: [...extras, ...newMoodTags],
           songTags,
           minSongs
         });

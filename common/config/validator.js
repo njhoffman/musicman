@@ -170,6 +170,16 @@ const configSchema = {
           minSongs: { type: 'number', min: 1, required: false },
           byGenre: { type: 'boolean', required: false }
         }
+      },
+      moodthemes: {
+        type: 'object',
+        required: false,
+        properties: {
+          count: { type: 'number', min: 0, required: false },
+          minZ: { type: 'number', required: false },
+          minSongs: { type: 'number', min: 1, required: false },
+          ignore: { type: 'array', required: false }
+        }
       }
     }
   },

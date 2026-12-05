@@ -23,7 +23,12 @@ The song's tags are shown as chips colored per field (context blue, mood purple,
 colored per kind of button (playback, modes, song, ratings, like). Under them, a dim `suggested` line
 shows the moods suggested for a library song (`es_mood_suggested`, from `analyze --suggest-moods`) as
 chips of `analyze.moods.field` (mood), leaving out moods the song already has; add one with the tags
-submenu (`e`).
+submenu (`e`). After them, `new` shows moods no song has yet, from the song's mood and theme labels
+(`es_moodtheme_scores`, see the runbook): at most `analyze.moodthemes.count` (2) labels scoring at least
+`minZ` (1.5) standard deviations above their mean over the library, leaving out themes
+(`analyze.moodthemes.ignore`: film, advertising, ...) and every value of the mood field in use. They
+show once `minSongs` (100) songs have scores, and are listed in the tags submenu too, capitalized
+(`Melancholic`), so pressing one gives the song that mood.
 
 ### Which player
 

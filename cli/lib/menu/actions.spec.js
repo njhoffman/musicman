@@ -600,6 +600,50 @@ describe('Menu song actions', () => {
       ).to.have.length(2);
     });
 
+    it('should show the new moods after the suggested ones, captioned new', () => {
+      const both = songDetails({ es_mood_suggested: 'Upbeat' }, ['mood'], {
+        moodField: 'mood',
+        newMoods: ['Melancholic', 'Epic']
+      });
+      expect(both).to.have.length(2);
+      expect(both[1]).to.match(/^<span alpha="65%">suggested<\/span> {2}<span/);
+      expect(both[1]).to.match(/Upbeat.*<span alpha="65%">new<\/span>.*Melancholic.*Epic/);
+      const only = songDetails({}, ['mood'], { moodField: 'mood', newMoods: ['Epic'] });
+      expect(only[1]).to.match(/^<span alpha="65%">new<\/span> {2}<span foreground="#dda0f0"/);
+    });
+
+    it("should suggest new moods from the song's mood and theme labels, and list them in the tags submenu", async () => {
+      // the mood field is context here; the library has 4 songs with scores, a.mp3 far above on
+      // melancholic and study (a value the library uses), film a theme
+      config.analyze = { moods: { field: 'context' }, moodthemes: { minSongs: 3, minZ: 1 } };
+      const insert = db.prepare(
+        "INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, 'TXXX.es_moodtheme_scores', ?)"
+      );
+      [0.01, 0.012, 0.011].forEach((low, i) => {
+        const { lastInsertRowid } = db
+          .prepare('INSERT INTO songs (path, mtime, size) VALUES (?, 1, 1)')
+          .run(`other${i}.mp3`);
+        insert.run(lastInsertRowid, `melancholic=${low}; study=${low}; film=${low}; love=0.1`);
+      });
+      const own = 'melancholic=0.09; study=0.09; film=0.09; love=0.1';
+      insert.run(1, own);
+      metas['/music/a.mp3'].es_moodtheme_scores = own;
+      try {
+        const menu = actions();
+        const song = await menu.song(mpd);
+        expect(song.newMoods).to.deep.equal(['Melancholic']);
+        expect(song.details.join('\n')).to.match(/new<\/span>.*Melancholic/);
+        const { choices } = await tagChoice(mpd, 'Melancholic');
+        const choice = choices.find(({ label }) => label === 'Melancholic');
+        expect(choice).to.include({ field: 'context', active: false });
+        await choice.run();
+        expect(writes[0]).to.deep.equal(['/music/a.mp3', { context: ['+Melancholic'] }]);
+      } finally {
+        delete config.analyze;
+        delete metas['/music/a.mp3'].es_moodtheme_scores;
+      }
+    });
+
     it('should keep each tag chip on one line, breaking only between chips', () => {
       const [, chips] = songDetails({ context: 'Study', picks: 'Fix Ending' }, [
         'context',

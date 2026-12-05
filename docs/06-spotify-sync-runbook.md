@@ -213,7 +213,9 @@ environment on the first run; the models, about 23 MB, go to `~/.cache/musicman/
   Hardcore songs were powerful, fast and heavy, for Intense epic, dark and action, for Upbeat fun, groovy
   and party, for Dreamy meditative and melancholic; they tell Hardcore or Mellow songs from the rest well
   (0.92 ROC-AUC), but not Placid, Dreamy and Chill from Mellow, no better than the five mood scores.
-  Every score is kept so the labels can be filtered and compared later without analysing again.
+  Every score is kept so the labels can be filtered and compared later without analysing again. The
+  menu's song panel shows the labels a song scores far above their library mean as `new` moods
+  (`analyze.moodthemes`, `07-menu.md`).
 - Songs analysed before styles or moodthemes were fields get them on their own (`analyze` says how many
   and which): only the embeddings and the classifiers, about 6 seconds a file against 13 to 20 for a
   full analysis, so about 6 hours for the whole library with 2 workers in the background.
