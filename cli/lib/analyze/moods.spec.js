@@ -3,6 +3,7 @@ const { expect } = require('chai');
 const { openDatabase } = require('../db/database.js');
 const {
   changedSuggestions,
+  genreOf,
   moodSettings,
   moodSongs,
   suggestMoods,
@@ -10,15 +11,21 @@ const {
 } = require('./moods.js');
 
 describe('Mood suggestions', () => {
-  const config = { tags: [{ name: 'mood', id: 'TXXX.Mood', multi: true }] };
+  const config = {
+    tags: [
+      { name: 'mood', id: 'TXXX.Mood', multi: true },
+      { name: 'grouping', id: 'TIT1' }
+    ]
+  };
   // a song's numbers: happy, sad, relaxed, aggressive, party, danceability
   const calm = [0.1, 0.6, 0.9, 0.05, 0.1, 0.9];
   const loud = [0.4, 0.1, 0.1, 0.85, 0.5, 1.8];
-  const song = (songPath, features, moods = [], suggested = []) => ({
+  const song = (songPath, features, moods = [], suggested = [], genre = '') => ({
     path: songPath,
     features,
     moods,
-    suggested
+    suggested,
+    genre
   });
   const settings = { field: 'mood', neighbours: 3, minVotes: 0.7, minSongs: 2 };
 
@@ -27,7 +34,8 @@ describe('Mood suggestions', () => {
       field: 'mood',
       neighbours: 15,
       minVotes: 0.7,
-      minSongs: 40
+      minSongs: 40,
+      byGenre: true
     });
     expect(moodSettings({ analyze: { moods: { minVotes: 0.5 } } }).minVotes).to.equal(0.5);
   });
@@ -87,6 +95,40 @@ describe('Mood suggestions', () => {
     expect(Object.values(byPath).flat()).to.not.include('Dreamy');
   });
 
+  it('should take the genre from the grouping', () => {
+    expect(genreOf('AlternativeMetal.Artists')).to.equal('AlternativeMetal');
+    expect(genreOf('Downbeat')).to.equal('Downbeat');
+    expect(genreOf('')).to.equal('');
+    expect(genreOf(undefined)).to.equal('');
+  });
+
+  it('should vote among the songs of the same genre when it has enough of them', () => {
+    // calm metal songs tagged Intense, calm folk songs tagged Mellow; a new calm metal song sits
+    // nearest the folk songs, but its genre has enough songs with a mood to vote alone
+    const near = offset => calm.map(v => v + offset);
+    const songs = [
+      song('f1', near(0), ['Mellow'], [], 'Folk'),
+      song('f2', near(0.001), ['Mellow'], [], 'Folk'),
+      song('f3', near(0.002), ['Mellow'], [], 'Folk'),
+      song('f4', near(0.003), ['Mellow'], [], 'Folk'),
+      song('m1', near(0.1), ['Intense'], [], 'Metal'),
+      song('m2', near(0.11), ['Intense'], [], 'Metal'),
+      song('m3', near(0.12), ['Intense'], [], 'Metal'),
+      song('m4', near(0.13), ['Intense'], [], 'Metal'),
+      song('new metal', near(0.0005), [], [], 'Metal'),
+      // a genre with too few songs with a mood, and no genre: all songs vote
+      song('new jazz', near(0.0005), [], [], 'Jazz'),
+      song('new none', near(0.0005), [], [], '')
+    ];
+    const byPath = run => Object.fromEntries(run.map(({ path: p, suggested }) => [p, suggested]));
+    const byGenre = byPath(suggestMoods(songs, settings));
+    expect(byGenre['new metal']).to.deep.equal(['Intense']);
+    expect(byGenre['new jazz']).to.deep.equal(['Mellow']);
+    expect(byGenre['new none']).to.deep.equal(['Mellow']);
+    const across = byPath(suggestMoods(songs, { ...settings, byGenre: false }));
+    expect(across['new metal']).to.deep.equal(['Mellow']);
+  });
+
   it('should list only the songs whose suggestion changes', () => {
     expect(
       changedSuggestions([
@@ -120,7 +162,7 @@ describe('Mood suggestions', () => {
       'TXXX.es_mood_party': '0.10',
       'TXXX.es_danceability': '0.90'
     };
-    add(1, 'b.mp3', { ...numbers, 'TXXX.Mood': ['Mellow', 'Chill'] });
+    add(1, 'b.mp3', { ...numbers, 'TXXX.Mood': ['Mellow', 'Chill'], TIT1: 'Downbeat.Singles' });
     add(2, 'a.mp3', { ...numbers, [`TXXX.${suggestedName}`]: 'Mellow' });
     // not analysed: left out
     add(3, 'c.mp3', { 'TXXX.Mood': 'Upbeat' });
@@ -130,13 +172,15 @@ describe('Mood suggestions', () => {
         path: 'a.mp3',
         features: [0.1, 0.6, 0.9, 0.05, 0.1, 0.3],
         moods: [],
-        suggested: ['Mellow']
+        suggested: ['Mellow'],
+        genre: ''
       },
       {
         path: 'b.mp3',
         features: [0.1, 0.6, 0.9, 0.05, 0.1, 0.3],
         moods: ['Chill', 'Mellow'],
-        suggested: []
+        suggested: [],
+        genre: 'Downbeat'
       }
     ]);
     db.close();

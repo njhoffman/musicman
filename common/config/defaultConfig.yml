@@ -240,11 +240,14 @@ analyze:
   # (field): the neighbours songs with a mood nearest by Essentia's moods and danceability vote, and the
   # mood at least minVotes of them have goes to es_mood_suggested (field is never written). Only moods
   # minSongs songs have are suggested. 0.7: 91% of suggestions right on the library (2026-12-04).
+  # byGenre: the voters are the songs of the same genre (the grouping's part before the dot) when it
+  # has at least neighbours songs with a mood (the song aside), else the whole library's.
   moods:
     field: mood
     neighbours: 15
     minVotes: 0.7
     minSongs: 40
+    byGenre: true
 
 # musicman status (and musicman alone while a song plays): the now playing screen
 status:

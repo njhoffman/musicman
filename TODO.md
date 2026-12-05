@@ -17,7 +17,10 @@ Reviewed: 2026-12-04
 - [ ] **Suggest the finer calm moods.** (p3) [feature] Placid, Dreamy and Chill never win a vote: Essentia's five
       mood scores and danceability place them with Mellow (2026-12-04). Try more numbers in `featureFields`
       (`cli/lib/analyze/moods.js`): BPM, key mode, `es_styles` (Ambient, Downtempo), or the embeddings' own
-      classifiers; measure with the leave-one-out check in the module doc before keeping any.
+      classifiers; measure with the leave-one-out check in the module doc before keeping any. BPM (scaled,
+      weight 0.15) changed nothing on 2026-12-04, and weighting votes by how rare a mood is spread the
+      suggestions but only 65% were right (90% now). Essentia's arousal/valence or acoustic/electronic
+      models would need a new full analyze.
 - [x] **Run `check --fix` on the library.** (p2) [chore] 2026-11-01: trial on Bigbeat & Dubstep (97 files,
       `20261101-192452-check`), then the library (5934 files, `20261101-195235-check`); a dry run after finds
       nothing to repair. Left for a decision: 784 cases (613 `Comment` vs COMM, 393 of them where COMM holds

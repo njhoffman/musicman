@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- `analyze --suggest-moods` lets only the songs of the same genre (the grouping's part before the dot)
+  vote when it has at least `analyze.moods.neighbours` songs with a mood, else the whole library's;
+  `analyze.moods.byGenre: false` keeps the old vote. Metal and rap songs were suggested Mellow from
+  calm folk and downbeat songs: 67 untagged AlternativeMetal songs, none now. Run it again to rewrite
+  the suggestions.
+
 ## [1.103.2] - 2026-12-04
 
 ### Fixed

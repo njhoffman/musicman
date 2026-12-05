@@ -167,7 +167,8 @@ const configSchema = {
           field: { type: 'string', required: false },
           neighbours: { type: 'number', min: 1, required: false },
           minVotes: { type: 'number', min: 0, max: 1, required: false },
-          minSongs: { type: 'number', min: 1, required: false }
+          minSongs: { type: 'number', min: 1, required: false },
+          byGenre: { type: 'boolean', required: false }
         }
       }
     }

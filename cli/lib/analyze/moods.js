@@ -7,6 +7,12 @@ const _ = require('lodash');
  * 2026-12-04 by suggesting each tagged song's mood from the others: at 70% of the votes, 72% of the
  * songs got a suggestion and 91% of those were one of the song's moods. The suggestions go to
  * es_mood_suggested only; the mood field stays the user's.
+ *
+ * The voters are the songs of the same genre (the grouping's part before the dot, AlternativeMetal of
+ * AlternativeMetal.Artists) when it has at least neighbours of them, else all: Essentia scores most
+ * rap as calm as folk, and two thirds of the hand-given moods were Mellow, so across genres metal
+ * and rap songs were suggested Mellow from downbeat and folk songs (2026-12-04: 67 untagged
+ * AlternativeMetal songs; by genre none, 41 Hardcore, with the same 90% right on the tagged songs).
  */
 
 const suggestedName = 'es_mood_suggested';
@@ -21,10 +27,22 @@ const featureFields = [
   ['es_danceability', 3]
 ];
 
-const defaultMoodSettings = { field: 'mood', neighbours: 15, minVotes: 0.7, minSongs: 40 };
+const defaultMoodSettings = {
+  field: 'mood',
+  neighbours: 15,
+  minVotes: 0.7,
+  minSongs: 40,
+  byGenre: true
+};
 const moodSettings = config => ({
   ...defaultMoodSettings,
-  ..._.pick(_.get(config, 'analyze.moods') || {}, ['field', 'neighbours', 'minVotes', 'minSongs'])
+  ..._.pick(_.get(config, 'analyze.moods') || {}, [
+    'field',
+    'neighbours',
+    'minVotes',
+    'minSongs',
+    'byGenre'
+  ])
 });
 
 // the frame id of a field name (config.tags), e.g. mood: TXXX.Mood
@@ -33,17 +51,21 @@ const frameOf = (config, name) => {
   return tag ? tag.id : `TXXX.${name}`;
 };
 
+// the genre of a grouping value: its part before the dot (Downbeat of Downbeat.Singles), '' for none
+const genreOf = grouping => _.trim(`${grouping || ''}`.split(',')[0].split('.')[0]);
+
 // a multi value field's values, as stored in one row a value or one comma list
 const valuesOf = text => _.uniq(_.compact(_.map(`${text || ''}`.split(','), _.trim)));
 
 /**
- * The songs to suggest moods for and to learn from: [{ path, features, moods, suggested }] for every
- * song with all of Essentia's numbers, by path; moods (the field's values) and suggested (es_mood_suggested)
- * as lists.
+ * The songs to suggest moods for and to learn from: [{ path, features, moods, suggested, genre }] for
+ * every song with all of Essentia's numbers, by path; moods (the field's values) and suggested
+ * (es_mood_suggested) as lists, genre from the grouping (genreOf).
  */
 const moodSongs = (db, config, { field }) => {
-  const frames = [..._.map(featureFields, ([name]) => `TXXX.${name}`), frameOf(config, field)];
   const moodFrame = frameOf(config, field);
+  const groupingFrame = frameOf(config, 'grouping');
+  const frames = [..._.map(featureFields, ([name]) => `TXXX.${name}`), moodFrame, groupingFrame];
   const rows = db
     .prepare(
       `SELECT s.path, t.frame_id, group_concat(t.value, ',') AS value
@@ -62,7 +84,8 @@ const moodSongs = (db, config, { field }) => {
       path: songPath,
       features: _.every(features, Number.isFinite) ? features : null,
       moods: _.sortBy(valuesOf(byFrame[moodFrame])),
-      suggested: valuesOf(byFrame[`TXXX.${suggestedName}`])
+      suggested: valuesOf(byFrame[`TXXX.${suggestedName}`]),
+      genre: genreOf(byFrame[groupingFrame])
     };
   });
   return _.sortBy(_.filter(songs, 'features'), 'path');
@@ -102,14 +125,22 @@ const nearestTeachers = (song, teachers, k) => {
  * The mood suggested for each song (moodSongs): [{ path, moods, suggested, before }], suggested the mood
  * most of its neighbours (settings.neighbours, the nearest songs with a mood, not the song itself) have
  * when at least minVotes of them have it, else none. Only moods at least minSongs songs have are
- * suggested, so a mood given a few times is never guessed from too few examples.
+ * suggested, so a mood given a few times is never guessed from too few examples. With byGenre the
+ * neighbours are the song's genre's when it has at least neighbours songs with a mood (the song itself
+ * aside), else the whole library's.
  */
-const suggestMoods = (songs, { neighbours, minVotes, minSongs }) => {
+const suggestMoods = (songs, { neighbours, minVotes, minSongs, byGenre = true }) => {
   const counts = _.countBy(_.flatMap(songs, 'moods'));
   const learnt = new Set(_.filter(_.keys(counts), mood => counts[mood] >= minSongs));
   const teachers = _.filter(songs, song => _.some(song.moods, mood => learnt.has(mood)));
+  const byGenreTeachers = _.groupBy(teachers, 'genre');
+  const teachersOf = song => {
+    const same = song.genre ? byGenreTeachers[song.genre] || [] : [];
+    const others = same.length - (_.includes(same, song) ? 1 : 0);
+    return byGenre && others >= neighbours ? same : teachers;
+  };
   return _.map(songs, song => {
-    const nearest = nearestTeachers(song, teachers, neighbours);
+    const nearest = nearestTeachers(song, teachersOf(song), neighbours);
     const votes = _.countBy(
       _.flatMap(nearest, ({ teacher }) => _.filter(teacher.moods, mood => learnt.has(mood)))
     );
@@ -133,6 +164,7 @@ module.exports = {
   changedSuggestions,
   defaultMoodSettings,
   featureFields,
+  genreOf,
   moodSettings,
   moodSongs,
   suggestMoods,

@@ -190,12 +190,18 @@ environment on the first run; the models, about 23 MB, go to `~/.cache/musicman/
   writes it to `es_mood_suggested`, never to `mood`. A song's nearest songs with a mood (by
   `es_mood_happy`, `sad`, `relaxed`, `aggressive`, `party` and `es_danceability`; `analyze.moods.neighbours`,
   15) vote, and a mood at least `minVotes` (0.7) of them have is suggested; only moods `minSongs` (40)
-  songs have are learnt. Checked on the library (2026-12-04) by suggesting each tagged song's mood from
+  songs have are learnt, so a mood is never suggested before that many songs have it by hand. The voters
+  are the songs of the same genre (the grouping's part before the dot: `AlternativeMetal` of
+  `AlternativeMetal.Artists`) when it has at least `neighbours` songs with a mood, else the whole
+  library's (`analyze.moods.byGenre: false` always takes the whole library's): Essentia scores most rap
+  as calm as folk, and with two thirds of the hand-given moods Mellow, 67 untagged AlternativeMetal
+  songs were suggested Mellow across genres; by genre none were (41 Hardcore, 8 Intense), with the
+  same 90% right on the tagged songs. Checked on the library (2026-12-04) by suggesting each tagged song's mood from
   the others: 72% got a suggestion and 91% of those were one of the song's moods. It tells calm, upbeat
   and aggressive apart (Mellow, Upbeat, Hardcore), not the finer calm moods: Placid, Dreamy and Chill
   sound like Mellow to Essentia. Run it again after giving more moods; `--dry-run` says what changes.
-  The menu's tags submenu lists the song's suggestions after the pinned tags, captioned `(suggested)`;
-  picking one gives the song that mood.
+  The menu's song panel shows the song's suggestions on a dim `suggested` line; the tags submenu gives
+  the song one.
 - Songs analysed before styles were a field get them on their own (`analyze` says how many): only the
   embeddings and the classifier, about 6 seconds a file against 13 to 20 for a full analysis, so about 6
   hours for the whole library with 2 workers in the background.
