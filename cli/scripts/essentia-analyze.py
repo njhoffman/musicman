@@ -7,14 +7,14 @@
 writes one JSON line per file to stdout, as each is done:
 
   {"file", "bpm", "key", "scale", "danceability", "moods": {"happy": 0.82, ...},
-   "styles": [["Blues Rock", 0.41], ...]}
+   "styles": [["Blues Rock", 0.41], ...], "moodthemes": [["energetic", 0.1032], ...]}
   or {"file", "error"}
 
 The first line out, {"ready": true}, says the models are loaded; a worker that dies after it died on the
 file it had (Essentia's decoder segfaults on some broken mp3s), one that dies before did not.
 
 A line is a path, for every part, or path<TAB>parts, a comma list of rhythm (bpm, key, danceability),
-moods, and styles, for only those; the result then has only their fields.
+moods, styles, and moodthemes, for only those; the result then has only their fields.
 
 bpm (RhythmExtractor2013, the faster degara method), key and scale (KeyExtractor, EDMA profile),
 danceability (Essentia's, 0 to about 3), and the moods from the discogs-effnet embeddings and Essentia's
@@ -22,8 +22,11 @@ mood classifiers: the probability of the mood, 0 to 1, from 90 seconds in the mi
 embeddings take most of the time, in proportion to the length). The styles are the best STYLE_COUNT of
 the 400 Discogs styles of Essentia's genre_discogs400 classifier, from the same embeddings: each a
 score of its own, 0 to 1 (a sigmoid, so a song can score high on several), by its style name alone,
-the best one where two genres share a style name (Pop---Ballad and Rock---Ballad). Loudness is left
-to beets' ReplayGain.
+the best one where two genres share a style name (Pop---Ballad and Rock---Ballad). The moodthemes are
+all 56 labels of Essentia's MTG-Jamendo mood and theme classifier (dark, melancholic, energetic, film,
+...), from the same embeddings, best first: sigmoids, low (a song's best is often about 0.1) and on
+scales of their own per label, so every score is kept for musicman to compare a label across songs.
+Loudness is left to beets' ReplayGain.
 The models are downloaded on first use into $XDG_CACHE_HOME/musicman/essentia-models. Progress and
 errors of the script itself go to stderr.
 
@@ -40,7 +43,10 @@ EMBEDDINGS = "feature-extractors/discogs-effnet/discogs-effnet-bs64-1.pb"
 MOODS = ["happy", "sad", "relaxed", "aggressive", "party"]
 STYLES = "classification-heads/genre_discogs400/genre_discogs400-discogs-effnet-1"
 STYLE_COUNT = 5
-PARTS = ("rhythm", "moods", "styles")
+MOODTHEMES = "classification-heads/mtg_jamendo_moodtheme/mtg_jamendo_moodtheme-discogs-effnet-1"
+PARTS = ("rhythm", "moods", "styles", "moodthemes")
+# the parts taken from the embeddings
+EMBEDDING_PARTS = ("moods", "styles", "moodthemes")
 # seconds of the track the moods are taken from, in its middle
 MOOD_EXCERPT = 90
 
@@ -87,7 +93,13 @@ def load_models():
         ),
         names,
     )
-    return embeddings, moods, styles
+    with open(model_file(f"{MOODTHEMES}.json"), encoding="utf-8") as handle:
+        labels = json.load(handle)["classes"]
+    moodthemes = (
+        es.TensorflowPredict2D(graphFilename=model_file(f"{MOODTHEMES}.pb"), output="model/Sigmoid"),
+        labels,
+    )
+    return embeddings, moods, styles, moodthemes
 
 
 def best_styles(scores, names):
@@ -99,7 +111,13 @@ def best_styles(scores, names):
     return [[name, round(score, 3)] for name, score in ranked]
 
 
-def analyse(path, embeddings, moods, styles, parts=PARTS):
+def all_scores(scores, labels):
+    """Every [label, score] pair, best first, the score rounded to 4 places (they are often under 0.01)."""
+    ranked = sorted(zip(labels, scores), key=lambda item: -float(item[1]))
+    return [[label, round(float(score), 4)] for label, score in ranked]
+
+
+def analyse(path, embeddings, moods, styles, moodthemes, parts=PARTS):
     import essentia.standard as es
 
     result = {"file": path}
@@ -114,7 +132,7 @@ def analyse(path, embeddings, moods, styles, parts=PARTS):
             scale=scale,
             danceability=round(float(danceability), 3),
         )
-    if "moods" in parts or "styles" in parts:
+    if any(part in parts for part in EMBEDDING_PARTS):
         audio16 = es.MonoLoader(filename=path, sampleRate=16000, resampleQuality=4)()
         excerpt = MOOD_EXCERPT * 16000
         if len(audio16) > excerpt:
@@ -129,6 +147,9 @@ def analyse(path, embeddings, moods, styles, parts=PARTS):
         if "styles" in parts:
             model, names = styles
             result["styles"] = best_styles(model(patches).mean(axis=0), names)
+        if "moodthemes" in parts:
+            model, labels = moodthemes
+            result["moodthemes"] = all_scores(model(patches).mean(axis=0), labels)
     return result
 
 
@@ -144,14 +165,14 @@ def main():
 
     essentia.log.infoActive = False
     essentia.log.warningActive = False
-    embeddings, moods, styles = load_models()
+    embeddings, moods, styles, moodthemes = load_models()
     print(json.dumps({"ready": True}), flush=True)
     for line in sys.stdin:
         path, parts = parse_line(line)
         if not path:
             continue
         try:
-            print(json.dumps(analyse(path, embeddings, moods, styles, parts)), flush=True)
+            print(json.dumps(analyse(path, embeddings, moods, styles, moodthemes, parts)), flush=True)
         except Exception as err:  # one bad file must not stop the run
             print(json.dumps({"file": path, "error": str(err)}), flush=True)
 

@@ -8,8 +8,8 @@ const {
   analysisWrites,
   restyledSongs,
   runAnalysis,
+  songsMissingParts,
   songsToAnalyze,
-  songsWithoutStyles,
   styleSettings,
   stylesName
 } = require('../analyze/essentia.js');
@@ -44,7 +44,7 @@ const { confirm: confirmPrompt } = require('../utils/confirm.js');
 const logger = require('../utils/logger.js');
 
 // worker processes, unless analyze.workers says otherwise; seconds a worker takes per file (measured
-// 2026-11-03: about 13 to 20; styles only, 2026-11-28: about 6), for the estimate
+// 2026-11-03: about 13 to 20; styles or moodthemes only, 2026-11-28: about 6), for the estimate
 const defaultWorkers = 4;
 const secondsPerFile = 16;
 const secondsPerStylesFile = 6;
@@ -87,19 +87,22 @@ const idleCheck = (
         return 0;
       }
       try {
-        return songsToAnalyze(db).length + stylesOnly(config, db).length;
+        return songsToAnalyze(db).length + partsOnly(config, db).length;
       } finally {
         db.close();
       }
     }
   });
 
-// the analysed songs that still need their styles, when analyze.fields has styles (not with refresh,
-// which analyses every song in full anyway)
-const stylesOnly = (config, db, { refresh = false, limit = null } = {}) =>
-  !refresh && (_.get(config, 'analyze.fields') || analysisFields).includes('styles')
-    ? songsWithoutStyles(db, { limit })
-    : [];
+// the analysed songs that still need their styles or moodthemes (songsMissingParts), of those in
+// analyze.fields (not with refresh, which analyses every song in full anyway)
+const partsOnly = (config, db, { refresh = false, limit = null } = {}) =>
+  refresh
+    ? []
+    : songsMissingParts(db, {
+        fields: _.get(config, 'analyze.fields') || analysisFields,
+        limit
+      });
 
 const hours = seconds =>
   seconds >= 3600 ? `${(seconds / 3600).toFixed(1)} hours` : `${Math.ceil(seconds / 60)} minutes`;
@@ -373,10 +376,10 @@ const analyzeSongs = async ({
   try {
     const refresh = Boolean(switches.refresh);
     const full = songsToAnalyze(db, { refresh, limit });
-    // --limit counts both: the songs to analyse in full first, then those for their styles
+    // --limit counts both: the songs to analyse in full first, then those for some parts
     const left = limit ? limit - full.length : null;
-    const styles = left === 0 ? [] : stylesOnly(config, db, { refresh, limit: left });
-    const songs = full.concat(styles);
+    const partial = left === 0 ? [] : partsOnly(config, db, { refresh, limit: left });
+    const songs = full.concat(_.map(partial, 'path'));
     // songs that failed failureLimit times are not tried again until their file changes or --refresh
     const skipped = refresh ? [] : skippedSongs(db);
     if (skipped.length > 0) {
@@ -386,10 +389,11 @@ const analyzeSongs = async ({
       );
     }
     const estimate = hours(
-      (full.length * secondsPerFile + styles.length * secondsPerStylesFile) / Math.max(1, workers)
+      (full.length * secondsPerFile + partial.length * secondsPerStylesFile) / Math.max(1, workers)
     );
+    const partNames = _.uniq(_.flatMap(partial, 'parts')).join(' and ');
     logger.info(
-      `${songs.length} songs to analyse with Essentia${styles.length ? ` (${styles.length} for their styles only)` : ''}, about ${estimate} with ${workers} workers`
+      `${songs.length} songs to analyse with Essentia${partial.length ? ` (${partial.length} for their ${partNames} only)` : ''}, about ${estimate} with ${workers} workers`
     );
     if (songs.length === 0 || switches.dryRun) {
       return {
@@ -432,7 +436,10 @@ const analyzeSongs = async ({
       active = () => workers
     } = run({
       files: _.map(full, songPath => path.join(baseDirectory, songPath)).concat(
-        _.map(styles, songPath => ({ file: path.join(baseDirectory, songPath), parts: ['styles'] }))
+        _.map(partial, ({ path: songPath, parts }) => ({
+          file: path.join(baseDirectory, songPath),
+          parts
+        }))
       ),
       workers,
       onLog: line => logger.logToFile('debug', `essentia: ${line}`),

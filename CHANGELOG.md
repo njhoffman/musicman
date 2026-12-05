@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `analyze` scores the 56 labels of Essentia's MTG-Jamendo mood and theme classifier (dark,
+  melancholic, energetic, groovy, ... and themes such as film or advertising) from the same embeddings
+  as the styles: every score in `es_moodtheme_scores`, the 5 best in `es_moodthemes` (multi value). On
+  by default (`moodthemes` in `analyze.fields`); songs analysed before get them alone in the background,
+  about 6 seconds a file.
+
 ## [1.104.0] - 2026-12-04
 
 ### Changed

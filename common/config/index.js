@@ -81,10 +81,14 @@ const registerFeatureTags = config => {
 
 // the analysis fields musicman analyze writes (cli/lib/analyze/essentia.js): tempo to TBPM (bpm) and key
 // to TKEY (key) when empty, the others to TXXX.es_<field>, and es_analyzed_at; all library tags. styles
-// writes two: es_styles (multi value) and es_style_scores. With any mood field, es_mood_suggested (multi
-// value) holds the mood analyze --suggest-moods suggests
-const analysisTagNames = { styles: ['styles', 'style_scores'] };
-const multiAnalysisTags = ['styles', 'mood_suggested'];
+// writes two: es_styles (multi value) and es_style_scores, and so does moodthemes: es_moodthemes (multi
+// value) and es_moodtheme_scores. With any mood field, es_mood_suggested (multi value) holds the mood
+// analyze --suggest-moods suggests
+const analysisTagNames = {
+  styles: ['styles', 'style_scores'],
+  moodthemes: ['moodthemes', 'moodtheme_scores']
+};
+const multiAnalysisTags = ['styles', 'moodthemes', 'mood_suggested'];
 const registerAnalysisTags = config => {
   const fields = _.get(config, 'analyze.fields') || [];
   if (fields.length === 0) {

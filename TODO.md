@@ -20,7 +20,16 @@ Reviewed: 2026-12-04
       classifiers; measure with the leave-one-out check in the module doc before keeping any. BPM (scaled,
       weight 0.15) changed nothing on 2026-12-04, and weighting votes by how rare a mood is spread the
       suggestions but only 65% were right (90% now). Essentia's arousal/valence or acoustic/electronic
-      models would need a new full analyze.
+      models would need a new full analyze. The MTG-Jamendo mood/theme labels (`es_moodtheme_scores`,
+      1.105.0) did no better on 190 songs: Placid 0.73, Dreamy 0.66, Chill 0.79 ROC-AUC against 0.76, 0.64,
+      0.72 for the five mood scores.
+- [ ] **Show mood/theme labels the library does not use yet.** (p2) [feature] Once the background analyze
+      has filled `es_moodtheme_scores` (about 6 hours with 2 idle workers), rank each song's labels by how
+      far above the library's average for that label it scores, leave out the themes (advertising,
+      background, children, christmas, commercial, corporate, documentary, film, game, holiday, movie,
+      soundtrack, sport, trailer, travel; a setting), and show the best two that are not one of the song's
+      or the library's moods on the menu panel's `suggested` line. Needs the per-label means and spreads
+      from the database (cheap: one pass over the scores).
 - [x] **Run `check --fix` on the library.** (p2) [chore] 2026-11-01: trial on Bigbeat & Dubstep (97 files,
       `20261101-192452-check`), then the library (5934 files, `20261101-195235-check`); a dry run after finds
       nothing to repair. Left for a decision: 784 cases (613 `Comment` vs COMM, 393 of them where COMM holds

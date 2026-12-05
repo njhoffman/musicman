@@ -220,6 +220,7 @@ analyze:
   - mood_aggressive
   - mood_party
   - styles
+  - moodthemes
   # styles: the Discogs styles (400, e.g. Blues Rock, Trip Hop) Essentia hears in a song, as es_styles,
   # a multi value field for smart playlists, with es_style_scores, the 5 best and their scores. A song
   # gets at most max styles, each scoring at least min and at least relative times its best score.
@@ -227,6 +228,11 @@ analyze:
   # these four were heard in songs they do not fit (Nas, Cypress Hill, 2Pac, a piano piece).
   # Songs analysed before styles were get them alone, in about a third of the time of a full analysis.
   # After changing these, analyze --restyle picks the styles of every song again from es_style_scores.
+  # moodthemes (in fields): the 56 labels of Essentia's MTG-Jamendo mood and theme classifier (dark,
+  # melancholic, energetic, ... and themes such as film or advertising), every score in
+  # es_moodtheme_scores and the 5 best, unfiltered, in es_moodthemes (multi value). The scores are low
+  # and on scales of their own per label (love is in the 5 best of most songs), so a label means most
+  # compared with how other songs score on it. Songs analysed before get them alone, like styles.
   styles:
     min: 0.12
     relative: 0.5

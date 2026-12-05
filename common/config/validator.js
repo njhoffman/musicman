@@ -534,7 +534,8 @@ function validateConfig(config) {
     'mood_relaxed',
     'mood_aggressive',
     'mood_party',
-    'styles'
+    'styles',
+    'moodthemes'
   ];
   _.each(_.get(config, 'analyze.fields', []), (field, i) => {
     if (!analyzeFields.includes(field)) {

@@ -87,7 +87,7 @@ describe('configured filters', () => {
 describe('analysis styles', () => {
   const { checkConfig, loadConfig } = require('musicman-common/config');
 
-  it('should register es_styles as a multi value field and es_style_scores beside it', () => {
+  it('should register es_styles and es_moodthemes as multi value fields and their scores beside them', () => {
     const config = loadConfig({ userConfig: {} });
     const byName = name => config.tags.find(tag => tag.name === name);
     expect(byName('es_styles')).to.deep.equal({
@@ -98,6 +98,15 @@ describe('analysis styles', () => {
     expect(byName('es_style_scores')).to.deep.equal({
       id: 'TXXX.es_style_scores',
       name: 'es_style_scores'
+    });
+    expect(byName('es_moodthemes')).to.deep.equal({
+      id: 'TXXX.es_moodthemes',
+      name: 'es_moodthemes',
+      multi: true
+    });
+    expect(byName('es_moodtheme_scores')).to.deep.equal({
+      id: 'TXXX.es_moodtheme_scores',
+      name: 'es_moodtheme_scores'
     });
     expect(config.library.tags.map(tag => tag.name)).to.include.members([
       'es_styles',

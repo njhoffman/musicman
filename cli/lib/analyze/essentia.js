@@ -8,8 +8,8 @@ const { skippedSql } = require('./failures.js');
 
 /**
  * Audio analysis of the library's own files with Essentia (cli/scripts/essentia-analyze.py, run through
- * uv): tempo and key for the songs ReccoBeats left without them, danceability, mood probabilities, and
- * Discogs styles. Essentia's numbers are on scales of their own, so they go to es_<field> tags, never to
+ * uv): tempo and key for the songs ReccoBeats left without them, danceability, mood probabilities,
+ * Discogs styles, and MTG-Jamendo moods and themes. Essentia's numbers are on scales of their own, so they go to es_<field> tags, never to
  * rb_* ones.
  */
 const analyzeScript = path.join(__dirname, '..', '..', 'scripts', 'essentia-analyze.py');
@@ -24,7 +24,8 @@ const analysisFields = [
   'mood_relaxed',
   'mood_aggressive',
   'mood_party',
-  'styles'
+  'styles',
+  'moodthemes'
 ];
 
 const analysisPrefix = 'es_';
@@ -33,6 +34,17 @@ const analysisName = field => `${analysisPrefix}${field}`;
 // the styles field writes the chosen styles (multi value) and the scores they were chosen from
 const stylesName = analysisName('styles');
 const styleScoresName = analysisName('style_scores');
+// the moodthemes field writes the 5 best labels (multi value) and every label's score
+const moodthemesName = analysisName('moodthemes');
+const moodthemeScoresName = analysisName('moodtheme_scores');
+const moodthemeCount = 5;
+
+// the fields taken from the embeddings alone, which a song analysed before them gets alone (about a
+// third of the time of a full analysis): the analysis part, and the field whose absence says it is due
+const partialParts = [
+  { part: 'styles', scores: styleScoresName },
+  { part: 'moodthemes', scores: moodthemeScoresName }
+];
 
 // half the last place es_style_scores keeps (2 decimals), with room for float error
 const roundingMargin = 0.005 + 1e-9;
@@ -75,11 +87,13 @@ const pickStyles = (
     max
   );
 };
-// the scores as written to es_style_scores: Name=0.43; Other=0.36 (';', since styles are a comma list)
-const styleScoresText = scores =>
-  _.map(scores, ([name, score]) => `${name}=${score.toFixed(2)}`).join('; ');
+// the scores as written to es_style_scores: Name=0.43; Other=0.36 (';', since styles are a comma list);
+// es_moodtheme_scores keeps 4 places, its scores being often under 0.01
+const styleScoresText = (scores, places = 2) =>
+  _.map(scores, ([name, score]) => `${name}=${score.toFixed(places)}`).join('; ');
 
-// es_style_scores back to [name, score] pairs, best first; items that do not parse are left out
+// es_style_scores (or es_moodtheme_scores) back to [name, score] pairs, best first; items that do not
+// parse are left out
 const parseStyleScores = text =>
   _.orderBy(
     _.compact(
@@ -103,8 +117,10 @@ const keyName = (key, scale) =>
  * The tag writes for one analysis: { custom: [{ name, value }], standard: { TBPM, TKEY } }. Tempo and
  * key go only into empty frames (current: the file's TBPM and TKEY), the rest into es_<field> with
  * es_analyzed_at stamped at now. Styles write es_styles (pickStyles with styles settings, empty when
- * none is sure enough) and es_style_scores. A field the result lacks (a styles only analysis has no
- * tempo or moods) is left as it is.
+ * none is sure enough) and es_style_scores; moodthemes es_moodthemes (the 5 best labels, unfiltered:
+ * their scores are on scales of their own per label, so which labels suit a song is left to whatever
+ * reads es_moodtheme_scores) and es_moodtheme_scores (all 56). A field the result lacks (a styles only
+ * analysis has no tempo or moods) is left as it is.
  */
 const analysisWrites = (
   result,
@@ -117,6 +133,15 @@ const analysisWrites = (
       if (_.isArray(result.styles)) {
         custom.push({ name: stylesName, value: pickStyles(result.styles, styles).join(',') });
         custom.push({ name: styleScoresName, value: styleScoresText(result.styles) });
+      }
+    } else if (field === 'moodthemes') {
+      if (_.isArray(result.moodthemes)) {
+        const ranked = parseStyleScores(styleScoresText(result.moodthemes, 4));
+        custom.push({
+          name: moodthemesName,
+          value: _.map(_.take(ranked, moodthemeCount), 0).join(',')
+        });
+        custom.push({ name: moodthemeScoresName, value: styleScoresText(ranked, 4) });
       }
     } else if (field === 'tempo') {
       if (!current.TBPM && _.isNumber(result.bpm) && result.bpm > 0) {
@@ -278,21 +303,40 @@ const songsToAnalyze = (db, { refresh = false, limit = null } = {}) => {
 };
 
 /**
- * Songs analysed before styles were (es_analyzed_at without es_style_scores), for a styles only
- * analysis, which skips tempo, key, and danceability and takes about a third of the time. Paths as
- * songsToAnalyze gives them, without the songs whose file failed too often.
+ * Songs analysed before some of the embeddings' fields were (es_analyzed_at without es_style_scores
+ * or es_moodtheme_scores), for an analysis of only those, which skips tempo, key, and danceability and
+ * takes about a third of the time: [{ path, parts }], parts the missing ones of fields (analyze.fields),
+ * by path, without the songs whose file failed too often.
  */
-const songsWithoutStyles = (db, { limit = null } = {}) => {
+const songsMissingParts = (db, { fields = analysisFields, limit = null } = {}) => {
+  const wanted = _.filter(partialParts, ({ part }) => _.includes(fields, part));
+  if (wanted.length === 0) {
+    return [];
+  }
   const rows = db
     .prepare(
-      `SELECT s.path FROM songs s
+      `SELECT s.path, ${wanted
+        .map(
+          (_part, i) =>
+            `EXISTS (SELECT 1 FROM song_tags t WHERE t.song_id = s.id AND t.frame_id = ?) AS has${i}`
+        )
+        .join(', ')}
+       FROM songs s
        WHERE EXISTS (SELECT 1 FROM song_tags t WHERE t.song_id = s.id AND t.frame_id = ?)
-         AND NOT EXISTS (SELECT 1 FROM song_tags t WHERE t.song_id = s.id AND t.frame_id = ?)
          AND NOT ${skippedSql}
        ORDER BY s.path`
     )
-    .all(`TXXX.${analyzedName}`, `TXXX.${styleScoresName}`);
-  return _.map(limit ? _.take(rows, limit) : rows, 'path');
+    .all(..._.map(wanted, ({ scores }) => `TXXX.${scores}`), `TXXX.${analyzedName}`);
+  const missing = _.compact(
+    _.map(rows, row => {
+      const parts = _.map(
+        _.filter(wanted, (_part, i) => !row[`has${i}`]),
+        'part'
+      );
+      return parts.length > 0 ? { path: row.path, parts } : null;
+    })
+  );
+  return limit ? _.take(missing, limit) : missing;
 };
 
 /**
@@ -332,13 +376,15 @@ module.exports = {
   analyzeScript,
   analyzedName,
   defaultStyleSettings,
+  moodthemeScoresName,
+  moodthemesName,
   keyName,
   parseStyleScores,
   pickStyles,
   restyledSongs,
   runAnalysis,
   songsToAnalyze,
-  songsWithoutStyles,
+  songsMissingParts,
   styleSettings,
   stylesName
 };

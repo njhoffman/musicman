@@ -14,8 +14,8 @@ const {
   pickStyles,
   restyledSongs,
   runAnalysis,
+  songsMissingParts,
   songsToAnalyze,
-  songsWithoutStyles,
   styleSettings
 } = require('./essentia.js');
 
@@ -36,6 +36,16 @@ const styles = [
   ['Brit Pop', 0.229],
   ['Pop Rock', 0.2],
   ['Soft Rock', 0.062]
+];
+
+// the script's moodthemes: every label, best first (6 here, 56 from the classifier)
+const moodthemes = [
+  ['love', 0.10372],
+  ['energetic', 0.0951],
+  ['melodic', 0.081],
+  ['dark', 0.0532],
+  ['film', 0.04],
+  ['christmas', 0.00041]
 ];
 
 describe('Essentia analysis', () => {
@@ -201,17 +211,55 @@ describe('Essentia analysis', () => {
     expect(_.map(without.custom, 'name')).to.not.include('es_styles');
   });
 
-  it('should pick the analysed songs without styles for a styles only analysis', () => {
+  it('should write the 5 best moodthemes, unfiltered, and every score to 4 places', () => {
+    const full = analysisWrites(result('a.mp3', { moodthemes }));
+    expect(full.custom).to.deep.include({
+      name: 'es_moodthemes',
+      value: 'love,energetic,melodic,dark,film'
+    });
+    expect(full.custom).to.deep.include({
+      name: 'es_moodtheme_scores',
+      value:
+        'love=0.1037; energetic=0.0951; melodic=0.0810; dark=0.0532; film=0.0400; christmas=0.0004'
+    });
+    expect(
+      parseStyleScores(_.find(full.custom, { name: 'es_moodtheme_scores' }).value)
+    ).to.have.length(6);
+    // a moodthemes only analysis, and fields without moodthemes: neither field
+    const only = analysisWrites({ file: 'a.mp3', moodthemes });
+    expect(_.map(only.custom, 'name')).to.deep.equal([
+      'es_moodthemes',
+      'es_moodtheme_scores',
+      'es_analyzed_at'
+    ]);
+    const without = analysisWrites(result('a.mp3', { moodthemes }), { fields: ['styles'] });
+    expect(_.map(without.custom, 'name')).to.not.include('es_moodthemes');
+  });
+
+  it('should pick the analysed songs missing styles or moodthemes, with the parts they miss', () => {
     const db = openDatabase(':memory:');
-    ['a.mp3', 'b.mp3', 'c.mp3', 'd.mp3'].forEach((p, i) =>
+    ['a.mp3', 'b.mp3', 'c.mp3', 'd.mp3', 'e.mp3'].forEach((p, i) =>
       db.prepare('INSERT INTO songs (id, path, mtime, size) VALUES (?, ?, 0, 0)').run(i + 1, p)
     );
     const tag = db.prepare('INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, ?, ?)');
-    // a: not analysed; b and d: analysed before styles; c: analysed with them
-    [2, 3, 4].forEach(id => tag.run(id, 'TXXX.es_analyzed_at', '2026-11-01'));
-    tag.run(3, 'TXXX.es_style_scores', 'Ambient=0.43');
-    expect(songsWithoutStyles(db)).to.deep.equal(['b.mp3', 'd.mp3']);
-    expect(songsWithoutStyles(db, { limit: 1 })).to.deep.equal(['b.mp3']);
+    // a: not analysed; b: analysed before both; c: with styles; d: with moodthemes; e: with both
+    [2, 3, 4, 5].forEach(id => tag.run(id, 'TXXX.es_analyzed_at', '2026-11-01'));
+    [3, 5].forEach(id => tag.run(id, 'TXXX.es_style_scores', 'Ambient=0.43'));
+    [4, 5].forEach(id => tag.run(id, 'TXXX.es_moodtheme_scores', 'dark=0.0532'));
+    expect(songsMissingParts(db)).to.deep.equal([
+      { path: 'b.mp3', parts: ['styles', 'moodthemes'] },
+      { path: 'c.mp3', parts: ['moodthemes'] },
+      { path: 'd.mp3', parts: ['styles'] }
+    ]);
+    expect(songsMissingParts(db, { limit: 1 })).to.deep.equal([
+      { path: 'b.mp3', parts: ['styles', 'moodthemes'] }
+    ]);
+    // only the parts in analyze.fields
+    expect(songsMissingParts(db, { fields: ['styles', 'mood_happy'] })).to.deep.equal([
+      { path: 'b.mp3', parts: ['styles'] },
+      { path: 'd.mp3', parts: ['styles'] }
+    ]);
+    expect(songsMissingParts(db, { fields: ['mood_happy'] })).to.deep.equal([]);
     expect(songsToAnalyze(db)).to.deep.equal(['a.mp3']);
     db.close();
   });
@@ -335,6 +383,8 @@ describe('Essentia analysis', () => {
             { name: 'es_mood_happy', id: 'TXXX.es_mood_happy' },
             { name: 'es_styles', id: 'TXXX.es_styles', multi: true },
             { name: 'es_style_scores', id: 'TXXX.es_style_scores' },
+            { name: 'es_moodthemes', id: 'TXXX.es_moodthemes', multi: true },
+            { name: 'es_moodtheme_scores', id: 'TXXX.es_moodtheme_scores' },
             { name: 'es_analyzed_at', id: 'TXXX.es_analyzed_at' }
           ]
         },
@@ -363,9 +413,13 @@ describe('Essentia analysis', () => {
           if (file.endsWith(fail)) {
             onResult({ file, error: 'cannot decode' });
           } else if (only) {
-            onResult({ file, styles });
+            onResult({
+              file,
+              ...(entry.parts.includes('styles') ? { styles } : {}),
+              ...(entry.parts.includes('moodthemes') ? { moodthemes } : {})
+            });
           } else {
-            onResult(result(file, withStyles ? { styles } : {}));
+            onResult(result(file, withStyles ? { styles, moodthemes } : {}));
           }
         });
         return { done: Promise.resolve() };
@@ -403,7 +457,7 @@ describe('Essentia analysis', () => {
       });
     });
 
-    it('should give songs analysed before styles their styles alone, and count them in --limit', async () => {
+    it('should give songs analysed before styles and moodthemes those alone, and count them in --limit', async () => {
       // analysed before styles were a field: no es_style_scores
       await analyze({
         options: { switches: { yes: true } },
@@ -424,7 +478,7 @@ describe('Essentia analysis', () => {
       });
       expect(one.analyze).to.include({ songs: 1, written: 1 });
       expect(sent).to.deep.equal([
-        { file: path.join(config.mpd.baseDirectory, 'a.mp3'), parts: ['styles'] }
+        { file: path.join(config.mpd.baseDirectory, 'a.mp3'), parts: ['styles', 'moodthemes'] }
       ]);
       const custom = name =>
         Object.fromEntries(
@@ -434,6 +488,7 @@ describe('Essentia analysis', () => {
         );
       expect(custom('a.mp3')).to.include({
         es_styles: 'Alternative Rock,Indie Rock,Brit Pop',
+        es_moodthemes: 'love,energetic,melodic,dark,film',
         es_mood_happy: '0.80'
       });
       // the rest, then nothing; without styles in analyze.fields they are not asked for
@@ -442,7 +497,9 @@ describe('Essentia analysis', () => {
         (await analyze({ options: { switches: { dryRun: true } }, config, run: fakeRun() })).analyze
       ).to.include({ songs: 0 });
       const db = openDatabase(config.db.path);
-      db.prepare("DELETE FROM song_tags WHERE frame_id = 'TXXX.es_style_scores'").run();
+      db.prepare(
+        "DELETE FROM song_tags WHERE frame_id IN ('TXXX.es_style_scores', 'TXXX.es_moodtheme_scores')"
+      ).run();
       db.close();
       const moodsOnly = { ...config, analyze: { workers: 2, fields: ['mood_happy'] } };
       expect(

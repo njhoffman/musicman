@@ -202,9 +202,21 @@ environment on the first run; the models, about 23 MB, go to `~/.cache/musicman/
   sound like Mellow to Essentia. Run it again after giving more moods; `--dry-run` says what changes.
   The menu's song panel shows the song's suggestions on a dim `suggested` line; the tags submenu gives
   the song one.
-- Songs analysed before styles were a field get them on their own (`analyze` says how many): only the
-  embeddings and the classifier, about 6 seconds a file against 13 to 20 for a full analysis, so about 6
-  hours for the whole library with 2 workers in the background.
+- Moods and themes (`moodthemes` in `analyze.fields`): Essentia's MTG-Jamendo mood and theme classifier
+  scores 56 labels from the same 90 seconds: moods (dark, melancholic, energetic, groovy, romantic, epic,
+  meditative, ...) and themes (film, advertising, corporate, christmas, sport, ...). Every score goes to
+  `es_moodtheme_scores` (`love=0.1037; energetic=0.0951; ...`, best first, 4 places) and the 5 best,
+  unfiltered, to `es_moodthemes`, a multi value field. The scores are low (a song's best is often about
+  0.1) and on scales of their own per label: `love`, `energetic` and `melodic` are in the 5 best of most
+  songs whatever they sound like, so a label says most compared with how the other songs score on it.
+  Checked on 190 songs with moods given by hand (2026-12-04): the labels most above their average for
+  Hardcore songs were powerful, fast and heavy, for Intense epic, dark and action, for Upbeat fun, groovy
+  and party, for Dreamy meditative and melancholic; they tell Hardcore or Mellow songs from the rest well
+  (0.92 ROC-AUC), but not Placid, Dreamy and Chill from Mellow, no better than the five mood scores.
+  Every score is kept so the labels can be filtered and compared later without analysing again.
+- Songs analysed before styles or moodthemes were fields get them on their own (`analyze` says how many
+  and which): only the embeddings and the classifiers, about 6 seconds a file against 13 to 20 for a
+  full analysis, so about 6 hours for the whole library with 2 workers in the background.
 
 ## Spotify to local
 
