@@ -318,6 +318,13 @@ Reviewed: 2026-12-04
 
 ## 8. Downloads and import (`docs/04-spotify-pull.md`, `docs/06-spotify-sync-runbook.md`)
 
+- [x] **Import songs Spotify does not have from YouTube.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 03:38)
+      `musicman youtube` (`docs/11-youtube.md`): picked in fzx's youtube module, tagged from YouTube, the
+      video title and MusicBrainz, imported with beets into `Unrated/_Singles` and queued in MPD.
+- [ ] **Check the first real `musicman youtube` imports.** (p2) [test] (added 2026-12-05) the download, tags, square cover and
+      MusicBrainz lookup were checked into a scratch folder, the rest with fakes: on the first real videos,
+      check beets' path, the database row, the MPD queue position, and sorting from the menu with the hint.
+
 - [ ] **Verify `sync --pull`, `pnpm download`, and `sync --import` end to end.** (p2) [test] (added 2026-10-21) 2026-11-02: 1281 pulled,
       904 downloaded (367 missing, rerun `pnpm download`), a 20 file slice imported and checked (tags, database,
       manifest, undo history), then the rest: 894 imported into `Unrated/_Singles`, every one with the manifest's

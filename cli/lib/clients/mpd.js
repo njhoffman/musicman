@@ -69,4 +69,61 @@ const queueSongs = async (mpdConfig, songPaths, { replace = false } = {}) => {
   }
 };
 
-module.exports = { connectMpd, getAvailableSong, getCurrentSong, queueSongs };
+const wait = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
+
+/**
+ * Has MPD rescan a folder of its music directory (a relative path) and waits until the update is done,
+ * so songs just put there can be queued. Rejects after timeoutMs.
+ */
+const updateFolder = async (
+  mpdConfig,
+  folder,
+  { connect = connectMpd, timeoutMs = 120000, pollMs = 250, sleep = wait } = {}
+) => {
+  const mpdClient = await connect(mpdConfig);
+  try {
+    await mpdClient.sendCommandListAsync([cmd('update', [folder])]);
+    const deadline = Date.now() + timeoutMs;
+    while (_.has(await mpdClient.sendCommandAsync('status'), 'updating_db')) {
+      if (Date.now() > deadline) {
+        throw new Error(`MPD did not finish updating ${folder} in ${timeoutMs / 1000}s`);
+      }
+      await sleep(pollMs);
+    }
+  } finally {
+    mpdClient.socket.destroy();
+  }
+};
+
+/**
+ * Inserts songs (paths relative to the MPD music directory) right after the current song, in order
+ * (positions +0, +1, ...); without a current song they are appended. Resolves to how many were queued.
+ */
+const queueNext = async (mpdConfig, songPaths, { connect = connectMpd } = {}) => {
+  if (songPaths.length === 0) {
+    return 0;
+  }
+  const mpdClient = await connect(mpdConfig);
+  try {
+    const status = await mpdClient.sendCommandAsync('status');
+    const current = _.has(status, 'song');
+    await mpdClient.sendCommandListAsync(
+      songPaths.map((songPath, i) => cmd('add', current ? [songPath, `+${i}`] : [songPath]))
+    );
+    return songPaths.length;
+  } finally {
+    mpdClient.socket.destroy();
+  }
+};
+
+module.exports = {
+  connectMpd,
+  getAvailableSong,
+  getCurrentSong,
+  queueNext,
+  queueSongs,
+  updateFolder
+};

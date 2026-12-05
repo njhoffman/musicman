@@ -45,16 +45,16 @@ The title is cut at `bar.titleLength` (40) and the title and artist together at 
 Spotify when both play, else a paused one, else a stopped MPD), or the one named first
 (`musicman player mpd next`). Without an action it prints the player's state in one line.
 
-| Action                                          | Does                                                          |
-| ----------------------------------------------- | ------------------------------------------------------------- |
-| `toggle`, `play`, `pause`, `stop`               | playback                                                      |
-| `next`, `prev`                                  | skip                                                          |
-| `seek -30`, `seek +30`, `seek 90`, `seek 1:30`  | relative, or to a position                                    |
-| `vol -5`, `vol +5`, `vol 40`                    | relative, or a percent                                        |
-| `shuffle on\|off\|toggle`, `repeat off\|playlist\|track\|next` | the player's modes (MPD: random, repeat, single) |
-| `queue [count]`                                 | the next tracks (10): MPD's queue, Spotify's (Web API)        |
-| `play <terms>`, `add <terms>`                   | play (replacing the queue) or queue the songs `search` finds  |
-| `back`                                          | return to what played before the last `play <terms>`          |
+| Action                                                         | Does                                                         |
+| -------------------------------------------------------------- | ------------------------------------------------------------ |
+| `toggle`, `play`, `pause`, `stop`                              | playback                                                     |
+| `next`, `prev`                                                 | skip                                                         |
+| `seek -30`, `seek +30`, `seek 90`, `seek 1:30`                 | relative, or to a position                                   |
+| `vol -5`, `vol +5`, `vol 40`                                   | relative, or a percent                                       |
+| `shuffle on\|off\|toggle`, `repeat off\|playlist\|track\|next` | the player's modes (MPD: random, repeat, single)             |
+| `queue [count]`                                                | the next tracks (10): MPD's queue, Spotify's (Web API)       |
+| `play <terms>`, `add <terms>`                                  | play (replacing the queue) or queue the songs `search` finds |
+| `back`                                                         | return to what played before the last `play <terms>`         |
 
 `play` and `add` take `search` terms (`field:value`, `field value`, free text) and go to the active
 player, MPD when none is; on Spotify they use the songs' Spotify ids through the Web API (Premium and a
@@ -164,6 +164,7 @@ Configuration: defaults in `common/config/defaultConfig.yml`, your overrides in 
 | rofi menu                  | [docs/07-menu.md](docs/07-menu.md)                                 |
 | Library checks             | [docs/08-check.md](docs/08-check.md)                               |
 | Contract for other tools   | [docs/09-contract.md](docs/09-contract.md)                         |
+| Songs from YouTube         | [docs/11-youtube.md](docs/11-youtube.md)                           |
 | Changes by version         | [CHANGELOG.md](CHANGELOG.md)                                       |
 | Known issues and plans     | [TODO.md](TODO.md)                                                 |
 

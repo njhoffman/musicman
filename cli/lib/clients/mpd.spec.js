@@ -183,4 +183,55 @@ describe('MPD Client', () => {
       expect(String(cmd('add', ['dir/song.mp3']))).to.equal('add "dir/song.mp3"');
     });
   });
+  describe('updateFolder and queueNext', () => {
+    const { queueNext, updateFolder } = require('./mpd.js');
+    // a client whose status replies are given in turn, recording the command lists
+    const fakeClient = statuses => {
+      const client = {
+        lists: [],
+        socket: { destroy: sinon.stub() },
+        sendCommandListAsync: sinon.spy(async commands => client.lists.push(commands.map(String))),
+        sendCommandAsync: sinon.stub()
+      };
+      statuses.forEach((status, i) => client.sendCommandAsync.onCall(i).resolves(status));
+      return client;
+    };
+
+    it('should update a folder and wait until MPD is done', async () => {
+      const client = fakeClient([{ updating_db: '3' }, { updating_db: '3' }, { state: 'play' }]);
+      const sleep = sinon.stub().resolves();
+      await updateFolder({}, 'Unrated/_Singles', { connect: async () => client, sleep });
+      expect(client.lists).to.deep.equal([['update "Unrated/_Singles"']]);
+      expect(sleep.callCount).to.equal(2);
+      expect(client.socket.destroy.called).to.equal(true);
+    });
+
+    it('should give up waiting for the update after the timeout', async () => {
+      const client = fakeClient([{ updating_db: '3' }, { updating_db: '3' }]);
+      let error;
+      try {
+        await updateFolder({}, 'x', {
+          connect: async () => client,
+          timeoutMs: -1,
+          sleep: async () => {}
+        });
+      } catch (err) {
+        error = err;
+      }
+      expect(error.message).to.include('did not finish updating x');
+      expect(client.socket.destroy.called).to.equal(true);
+    });
+
+    it('should insert the songs after the current one, in order, else append them', async () => {
+      const playing = fakeClient([{ state: 'play', song: '4' }]);
+      expect(await queueNext({}, ['a.mp3', 'b.mp3'], { connect: async () => playing })).to.equal(2);
+      expect(playing.lists).to.deep.equal([['add "a.mp3" "+0"', 'add "b.mp3" "+1"']]);
+      const stopped = fakeClient([{ state: 'stop' }]);
+      await queueNext({}, ['a.mp3'], { connect: async () => stopped });
+      expect(stopped.lists).to.deep.equal([['add "a.mp3"']]);
+      const connect = sinon.spy();
+      expect(await queueNext({}, [], { connect })).to.equal(0);
+      expect(connect.called).to.equal(false);
+    });
+  });
 });

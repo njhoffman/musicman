@@ -1,0 +1,82 @@
+const _ = require('lodash');
+
+/**
+ * The album and year of a song from MusicBrainz, for a YouTube download: the recordings of that artist
+ * and title, their original releases (official albums, singles and EPs without a secondary type such as
+ * compilation or live), the earliest one. Recordings within lengthSlack seconds of the video are
+ * preferred, but not required: a music video's edit is often longer or shorter than the album track.
+ */
+
+const searchUrl = 'https://musicbrainz.org/ws/2/recording';
+
+// MusicBrainz asks clients to name themselves; no contact address
+const userAgent = version => `musicman/${version || '0'} ( https://github.com/njhoffman/musicman )`;
+
+// a name for comparing: lower case, letters and digits only, without a parenthesized part
+const comparable = text =>
+  _.toLower(`${text || ''}`.replace(/\s*[([][^)\]]*[)\]]/g, '')).replace(/[^\p{L}\p{N}]+/gu, '');
+
+// Lucene phrase: quotes and backslashes escaped
+const phrase = text => `"${`${text}`.replace(/[\\"]/g, '\\$&')}"`;
+
+const originalRelease = release => {
+  const group = release['release-group'] || {};
+  return (
+    release.status === 'Official' &&
+    ['Album', 'Single', 'EP'].includes(group['primary-type']) &&
+    _.isEmpty(group['secondary-types']) &&
+    Boolean(release.date)
+  );
+};
+
+/**
+ * { album, year } of the earliest original release among recordings (a MusicBrainz recording search
+ * response's recordings) whose title and artist are the song's; null when there is none.
+ */
+const pickRelease = (recordings, { artist, title, duration, lengthSlack = 10 }) => {
+  const matching = _.filter(
+    recordings,
+    recording =>
+      comparable(recording.title) === comparable(title) &&
+      _.some(
+        recording['artist-credit'],
+        credit => comparable(credit.name || _.get(credit, 'artist.name')) === comparable(artist)
+      )
+  );
+  const releases = recordingList =>
+    _.flatMap(recordingList, recording =>
+      _.map(_.filter(recording.releases, originalRelease), release => ({
+        album: release.title,
+        date: release.date
+      }))
+    );
+  const close = _.filter(
+    matching,
+    ({ length }) => duration && length && Math.abs(length / 1000 - duration) <= lengthSlack
+  );
+  const candidates = releases(close).length > 0 ? releases(close) : releases(matching);
+  const earliest = _.first(_.sortBy(candidates, 'date'));
+  return earliest ? { album: earliest.album, year: earliest.date.slice(0, 4) } : null;
+};
+
+/**
+ * Looks up { album, year } for an artist and title (duration in seconds, for preferring recordings of
+ * that length); null when MusicBrainz has no original release of it. Throws on a failed request.
+ */
+const lookupRelease = async ({ artist, title, duration }, { fetchImpl = fetch, version } = {}) => {
+  if (!artist || !title) {
+    return null;
+  }
+  const query = `recording:${phrase(title)} AND artist:${phrase(artist)}`;
+  const url = `${searchUrl}?fmt=json&limit=50&query=${encodeURIComponent(query)}`;
+  const response = await fetchImpl(url, {
+    headers: { 'User-Agent': userAgent(version), Accept: 'application/json' }
+  });
+  if (!response.ok) {
+    throw new Error(`MusicBrainz search failed: HTTP ${response.status}`);
+  }
+  const body = await response.json();
+  return pickRelease(body.recordings || [], { artist, title, duration });
+};
+
+module.exports = { comparable, lookupRelease, pickRelease };

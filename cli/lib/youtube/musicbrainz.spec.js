@@ -1,0 +1,75 @@
+const { expect } = require('chai');
+const sinon = require('sinon');
+
+const { comparable, lookupRelease, pickRelease } = require('./musicbrainz.js');
+
+describe('MusicBrainz release lookup', () => {
+  const release = (title, date, type = 'Album', secondary = [], status = 'Official') => ({
+    title,
+    date,
+    status,
+    'release-group': { 'primary-type': type, 'secondary-types': secondary }
+  });
+  const recording = (length, releases, title = 'Fade Into You', artist = 'Mazzy Star') => ({
+    title,
+    length,
+    'artist-credit': [{ name: artist }],
+    releases
+  });
+  const song = { artist: 'Mazzy Star', title: 'Fade Into You', duration: 295 };
+
+  it('should compare names without case, punctuation or a parenthesized part', () => {
+    expect(comparable('Fade Into You (Remastered)')).to.equal(comparable('fade into you'));
+    expect(comparable('Sigur Rós')).to.equal('sigurrós');
+  });
+
+  it('should pick the earliest original release of the song', () => {
+    const recordings = [
+      recording(null, [release('Late Night Moods', '2005-06-20', 'Album', ['Compilation'])]),
+      recording(257000, [release('Waitin For A Sign', '2024-06-25', 'Album', ['Live'])]),
+      recording(295000, [
+        release('So Tonight That I Might See', '1993'),
+        release('Fade Into You', '1994-01-01', 'Single')
+      ]),
+      recording(295000, [release('Bootleg', '1990', 'Album', [], 'Bootleg')]),
+      recording(295000, [release('Other', '1980')], 'Another Song'),
+      recording(295000, [release('Cover', '1979')], 'Fade Into You', 'Someone Else')
+    ];
+    expect(pickRelease(recordings, song)).to.deep.equal({
+      album: 'So Tonight That I Might See',
+      year: '1993'
+    });
+    expect(pickRelease([recordings[0], recordings[1]], song)).to.equal(null);
+  });
+
+  it('should prefer recordings of the video length, but take others without one', () => {
+    const recordings = [
+      recording(200000, [release('Early Edit', '1990')]),
+      recording(294000, [release('Album', '1993')])
+    ];
+    expect(pickRelease(recordings, song).album).to.equal('Album');
+    expect(pickRelease(recordings, { ...song, duration: 100 }).album).to.equal('Early Edit');
+  });
+
+  it('should search MusicBrainz by artist and title, naming the client', async () => {
+    const fetchImpl = sinon.stub().resolves({
+      ok: true,
+      json: async () => ({ recordings: [recording(295000, [release('So Tonight', '1993')])] })
+    });
+    const found = await lookupRelease(song, { fetchImpl, version: '1.2.3' });
+    expect(found).to.deep.equal({ album: 'So Tonight', year: '1993' });
+    const [url, { headers }] = fetchImpl.firstCall.args;
+    expect(decodeURIComponent(url)).to.include('recording:"Fade Into You" AND artist:"Mazzy Star"');
+    expect(headers['User-Agent']).to.match(/^musicman\/1\.2\.3 /);
+
+    expect(await lookupRelease({ artist: '', title: 'x' }, { fetchImpl })).to.equal(null);
+    const failing = sinon.stub().resolves({ ok: false, status: 503 });
+    let error;
+    try {
+      await lookupRelease(song, { fetchImpl: failing });
+    } catch (err) {
+      error = err;
+    }
+    expect(error.message).to.include('HTTP 503');
+  });
+});

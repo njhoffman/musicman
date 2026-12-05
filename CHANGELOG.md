@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman youtube` imports songs from YouTube as unsorted singles: the videos picked in fzx's youtube
+  module (searching for the terms given), or the urls given. Each gets its artist and title from YouTube's
+  song fields or the video title, its album and year from MusicBrainz when YouTube has none, the grouping
+  hint of the artist's other songs, an mp3 of the best audio with the thumbnail as a square cover, and its
+  video id (a video is imported once). beets imports them into `Unrated/_Singles`, and they are queued after
+  the current MPD song, for a genre and a rating in the menu. `--dry-run` shows the tags only.
+  [docs/11-youtube.md](docs/11-youtube.md)
+
 ## [1.106.0] - 2026-12-04
 
 ### Added
