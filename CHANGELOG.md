@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.107.2] - 2026-12-08
+
 ### Changed
 
 - docs/07-menu.md "rofi contract": the rofi arguments and exit codes the menu relies on, the Alt keys rofi
@@ -2000,7 +2002,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.107.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.107.2...HEAD
+[1.107.2]: https://github.com/njhoffman/musicman/compare/v1.107.1...v1.107.2
 [1.107.1]: https://github.com/njhoffman/musicman/compare/v1.107.0...v1.107.1
 [1.107.0]: https://github.com/njhoffman/musicman/compare/v1.106.0...v1.107.0
 [1.106.0]: https://github.com/njhoffman/musicman/compare/v1.105.0...v1.106.0
