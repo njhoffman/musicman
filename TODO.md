@@ -376,6 +376,17 @@ Reviewed: 2026-12-04
 
 ## 9. Playback, menu, and shuffle (`docs/07-menu.md`, README "Spotify shuffle")
 
+- [ ] **Tags submenu: a pinned key rofi already binds.** (p1) [bug] (added 2026-12-08) A pinned button is bound as
+      `Alt+<key>`, and rofi already binds `Alt+b` and `Alt+f` (and the Alt keys listed in docs/07-menu.md "rofi
+      contract"), so it exits 65 before drawing and the submenu fails with "rofi exited with code 65" (checked
+      2026-12-08 on rofi nh.53: `-kb-custom-1 Alt+f` exits 65, `Alt+s` works). `buttonKeys` hands out `f` to the
+      fourth pinned button without a key and `b` to the tenth, and `menu.buttons[].key` is not validated. Drop `b`
+      and `f` from `buttonKeys`; have the validator reject a key whose `Alt+` form rofi binds by default; spec it in
+      `actions.spec.js` and `validator.spec.js`. (`~/.musicmanrc.yml` pins a, s and d today, which are free again
+      from nh.53.)
+- [ ] **Menu: at most 19 keys.** (p3) [chore] (added 2026-12-08) rofi has `kb-custom-1` to `kb-custom-19`; a 20th
+      `-kb-custom-20` is ignored without an error, so its key does nothing. `runRofi` should throw past 19, as
+      backdrop's `keyArgsFor` does (`MAX_KEYS`), and a spec should count the main menu's keys with every button.
 - [ ] **Menu on the rofi fork, gated by version.** (p2) [feature] (added 2026-12-08) The fork (njhoffman/rofi, branch
       `next`, installed here and on charon; `rofi -version` ends in `+nh.N`) can change an open menu. Read `+nh.N` once
       per menu, as backdrop does (`FORK_SINCE`, `readRofiFork` in `src/commands/MenuCommand.js`), keep today's menu on

@@ -197,3 +197,36 @@ folder; a broken embedded picture, not a JPEG or PNG, counts as none), else Spot
 the album of its Spotify match (`sp_album`) rather than its album tag, which groups singles by genre; so do
 the notifications and `musicman status`. Errors are shown as
 notifications, since there is no terminal when it is opened from a keybinding.
+
+### rofi contract
+
+What the menu needs from rofi, kept in step with `cli/lib/menu/rofi.js` (`runRofi`, `panelView`). It runs on
+upstream rofi and on the fork (njhoffman/rofi, `rofi -version` ending in `+nh.N`, installed on both hosts);
+it uses no fork feature yet (the plans are in TODO.md, section 9).
+
+Each menu is one `rofi -dmenu -i -no-custom -format i` with:
+
+| Arguments | Why |
+| --- | --- |
+| `-sep '\|'`, `-eh N` | a button holds line breaks (icon, key, caption), so `\|` separates them; N lines each |
+| `-markup-rows` | main menu only: buttons are Pango markup; plain menus stay text, since rofi filters the raw text |
+| `-theme FILE`, `-theme-str` | the panel theme, then per menu: `listview` columns, lines and scrollbar; `inputbar` children (plain menus); `element-text`/`element` (left-aligned details); `textbox-status` content; `* { accent }`; `icon-cover { filename }` |
+| `-p`, `-mesg` | title and song details |
+| `-a`, `-u` | active (highlighted) buttons; urgent marks disabled ones in plain menus, which the theme fades |
+| `-selected-row N` | the highlight when a menu is drawn again |
+| `-kb-custom-N KEY` | one per key, N from 1; `-kb-element-next ''` first when a key is Tab |
+
+It reads the exit status: 0 with the picked index on stdout, 1 for Escape, `9 + N` for `kb-custom-N`;
+anything else is an error (shown as a notification). rofi has `kb-custom-1` to `kb-custom-19` only: a 20th
+key is ignored without an error, so a menu binds 19 keys at most.
+
+Keys must be free in rofi. A key that another rofi binding already has stops rofi before it opens a window,
+exit 65 ("Binding ... is already bound"). Plain letters are free. Pinned tag buttons are bound as `Alt+<key>`,
+and rofi's defaults take these Alt keys: `Alt+b` and `Alt+f` (word left and right), `Alt+S` (screenshot),
+`Alt+period`, `Alt+grave`, `Control+Alt+h`, `Control+Alt+d`, and `Alt+1` to `Alt+0` and `Alt+exclam` to
+`Alt+parenleft` (the defaults of `kb-custom-1` to `kb-custom-19`, which stay set for every N the menu does
+not bind). `rofi -list-keybindings` prints the current set, a user's `config.rasi` included.
+
+Fork versions to avoid: nh.51 and nh.52 bound `kb-select-all`, `kb-select-none` and `kb-select-invert` to
+`Alt+a`, `Alt+d` and `Alt+i` by default, so pinned keys `a`, `d` or `i` (the first and third of
+`buttonKeys`) kept the tags submenu from opening. nh.53 (2026-12-08) leaves them unbound.

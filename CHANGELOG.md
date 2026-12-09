@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- docs/07-menu.md "rofi contract": the rofi arguments and exit codes the menu relies on, the Alt keys rofi
+  already binds (a pinned tag key on one of them keeps the tags submenu from opening), and the rofi fork
+  versions to avoid (nh.51 and nh.52 took `Alt+a`, `Alt+d` and `Alt+i`).
+
 ## [1.107.1] - 2026-12-05
 
 ### Fixed
