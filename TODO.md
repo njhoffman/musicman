@@ -369,6 +369,22 @@ Reviewed: 2026-12-04
 
 ## 9. Playback, menu, and shuffle (`docs/07-menu.md`, README "Spotify shuffle")
 
+- [ ] **Menu on the rofi fork, gated by version.** (p2) [feature] (added 2026-12-08) The fork (njhoffman/rofi, branch
+      `next`, installed here and on charon; `rofi -version` ends in `+nh.N`) can change an open menu. Read `+nh.N` once
+      per menu, as backdrop does (`FORK_SINCE`, `readRofiFork` in `src/commands/MenuCommand.js`), keep today's menu on
+      upstream rofi, and add a table to `docs/07-menu.md` of each fork feature used with the `nh.N` that added it (the
+      contract; `~/.config/rofi/FORK.md` is the model). The fork's man pages and `~/git/rofi/CHANGELOG.md` are the
+      source.
+- [ ] **Menu: follow the song in place.** (p2) [feature] (added 2026-12-08) "Following the song" closes and reopens the
+      menu on each new track, since rofi could not update an open one. On the fork, `-persist` and `-control-socket`
+      (nh.10; `prompt`, `message`, `rows`, `theme` from nh.11) redraw it: a track change sends the new rows and panel
+      over the socket, `rows` keeps the highlight by `info` (nh.32). Needs the version gate above.
+- [ ] **Menu: tags submenu with multi-select.** (p3) [feature] (added 2026-12-08) `e` toggles one tag per press and reads
+      the song again. With the fork's `-multi-select`, the song's tags come checked (`\0selected\x1ftrue`, nh.51),
+      Shift+Return toggles, `kb-select-none` / `kb-select-invert` clear or flip the shown ones, and Enter applies them
+      all at once (one `pushSong`). The select keys have no default from nh.53 (pass them; Alt+a/d/i defaults in
+      nh.51-52 clashed with the pinned buttons' `Alt+<key>`, so require nh.53).
+
 - [x] **A stuck Spotify app hides MPD.** (p2) [bug] (done 2026-12-04 04:33) the desktop app reported Playing with its position
       stuck at 0 (2026-12-04) while MPD played, and the bar, menu and `status` showed the Spotify track, since
       a playing Spotify comes first. Treat Playing without the position moving as paused when picking.
