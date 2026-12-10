@@ -416,63 +416,6 @@ describe('Menu', () => {
     expect(menus[1].columns).to.equal(6);
   });
 
-  // a view with check boxes
-  const multiView = picks => {
-    const fake = fakeView(picks);
-    fake.view.multiSelect = true;
-    return fake;
-  };
-  const tagMenu = applied => ({
-    song: async () => ({}),
-    entries: async () => [
-      {
-        label: 'tags',
-        key: 'e',
-        stay: true,
-        apply: async flipped => applied.push(flipped.map(({ label }) => label)),
-        choices: async () => [
-          { label: 'Study', active: true, run: async () => expect.fail('run') },
-          { label: 'Hot', key: 'Alt+s', run: async () => expect.fail('run') },
-          { label: 'Off', disabled: true }
-        ]
-      }
-    ]
-  });
-
-  it('should apply the checked and unchecked tags at once, a key flipping its tag too', async () => {
-    const applied = [];
-    // unchecks Study, checks Hot and a disabled one; unchecks everything; changes nothing; Hot's key
-    // (which stays), Alt+n (drawn unchecked), then Enter
-    const { menus, view } = multiView([
-      { key: 'e' },
-      { checked: [1, 2] },
-      { key: 'e' },
-      { checked: [] },
-      { key: 'e' },
-      { checked: [0] },
-      { key: 'e' },
-      { key: 'Alt+s', checked: [0] },
-      { key: 'Alt+n', checked: [0] },
-      { checked: [] },
-      { key: 'q' }
-    ]);
-    await menuWith({
-      players: [fakePlayer('mpd', 'playing')],
-      view,
-      songActions: tagMenu(applied)
-    }).open();
-    expect(applied).to.deep.equal([['Study', 'Hot'], ['Study'], ['Hot'], ['Study']]);
-    expect(menus[1]).to.include({ multi: true });
-    expect(menus[1].keys).to.deep.equal(['Alt+n']);
-    expect(menus[1].entries.map(({ active }) => Boolean(active))).to.deep.equal([
-      true,
-      false,
-      false
-    ]);
-    expect(menus[9].entries.some(({ active }) => active)).to.equal(false);
-    expect(menus).to.have.length(11);
-  });
-
   // a view that can change an open menu: picks are handed out one per next(), each opening kept
   const liveView = (picks, { update = async () => true } = {}) => {
     const log = [];
@@ -493,6 +436,90 @@ describe('Menu', () => {
     };
     return { log, view, steps: () => log.map(([step]) => step) };
   };
+
+  describe('choosing several tags', () => {
+    const mark = index => ({ key: 'Shift+Return', index });
+    // a tags menu that is opened, takes picks, and is left; what it ran, and the tags menus drawn
+    const choosing = async picks => {
+      const on = new Set(['Study']);
+      const ran = [];
+      const songActions = {
+        song: async () => ({}),
+        entries: async () => [
+          {
+            label: 'tags',
+            key: 'e',
+            stay: true,
+            apply: async flipped => {
+              ran.push(['apply', flipped.map(({ label }) => label)]);
+              flipped.forEach(({ label }) => on[on.has(label) ? 'delete' : 'add'](label));
+            },
+            // the ones that are on come first, which changes the order as they are toggled
+            choices: async () =>
+              [
+                ...['Study', 'Hot'].map(label => ({
+                  label,
+                  field: 'context',
+                  value: label,
+                  key: label === 'Hot' ? 'Alt+s' : undefined,
+                  active: on.has(label),
+                  run: async () => {
+                    ran.push(['run', label]);
+                    on[on.has(label) ? 'delete' : 'add'](label);
+                  }
+                })),
+                { label: 'Off', disabled: true }
+              ].sort((a, b) => Boolean(b.active) - Boolean(a.active))
+          }
+        ]
+      };
+      const { log, view } = liveView([{ key: 'e' }, ...picks, null, null]);
+      await menuWith({ players: [fakePlayer('mpd', 'playing')], view, songActions }).open();
+      const drawn = log.filter(([, menu]) => menu && menu.plain).map(([, menu]) => menu);
+      return { ran, drawn };
+    };
+    const shown = menu =>
+      menu.entries.map(({ label, active, marked }) => [label, Boolean(active), marked]);
+
+    it('should flip one tag per Enter, without boxes', async () => {
+      const { ran, drawn } = await choosing([1, 0, 2]);
+      expect(ran).to.deep.equal([
+        ['run', 'Hot'],
+        ['run', 'Study']
+      ]);
+      expect(drawn.some(({ marking }) => marking)).to.equal(false);
+      // the tags keep their places as they change
+      expect(shown(drawn[2])).to.deep.equal([
+        ['Study', false, false],
+        ['Hot', true, false],
+        ['Off', false, false]
+      ]);
+    });
+
+    it('should mark tags with Shift+Enter or their key, and apply them all with Enter', async () => {
+      const { ran, drawn } = await choosing([mark(0), { key: 'Alt+s' }, mark(2), 2, 1]);
+      expect(drawn[1]).to.include({ marking: true });
+      expect(drawn[1].title).to.match(/1 selected: Enter applies/);
+      expect(shown(drawn[2])).to.deep.equal([
+        ['Study', true, true],
+        ['Hot', false, true],
+        ['Off', false, false]
+      ]);
+      // applied, the menu goes back to one tag per Enter
+      expect(ran).to.deep.equal([
+        ['apply', ['Study', 'Hot']],
+        ['run', 'Hot']
+      ]);
+      expect(drawn[4]).to.include({ marking: false });
+    });
+
+    it('should drop the marks on Escape, or when the last one is taken off, without applying', async () => {
+      const escaped = await choosing([mark(0), null, 1]);
+      expect(escaped.ran).to.deep.equal([['run', 'Hot']]);
+      const unmarked = await choosing([mark(0), mark(0), { key: 'Alt+s' }]);
+      expect(unmarked.ran).to.deep.equal([['run', 'Hot']]);
+    });
+  });
 
   it('should stay open through picks where rofi can, closing only for a second menu', async () => {
     const ran = [];

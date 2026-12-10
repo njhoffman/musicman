@@ -30,15 +30,8 @@ const rasiMarkup = text => {
 // rofi has kb-custom-1 to kb-custom-19, and ignores one past them without an error
 const maxKeys = 19;
 
-// the rofi fork's build (nh.N) that has everything a feature needs, see docs/07-menu.md "rofi contract"
-const forkSince = { live: 43, multiSelect: 53 };
-
-// the row that stays checked in a multi-select menu (see multiRows)
-const applyLabel = 'Enter applies';
-
-// keys of a multi-select menu: uncheck every row (redrawn by the menu), flip the shown ones (rofi's)
-const clearKey = 'Alt+n';
-const invertKey = 'Alt+i';
+// the rofi fork's build (nh.N) that can keep a menu open, see docs/07-menu.md "rofi contract"
+const liveSince = 43;
 
 // the build number of the rofi fork from `rofi -version` (it ends in +nh.N), 0 for upstream rofi
 const rofiFork = output => Number(_.get(/\+nh\.(\d+)/.exec(output), 1, 0));
@@ -51,14 +44,18 @@ const readRofiFork = ({ exec = execFile } = {}) =>
     )
   );
 
-// rofi's arguments binding keys to kb-custom-1..; Tab moves between entries by default, so it is
-// unbound first
+// the key that marks a choice in a menu that stays open, rofi's kb-accept-alt by default
+const markKey = 'Shift+Return';
+
+// rofi's arguments binding keys to kb-custom-1..; keys rofi uses itself (Tab, to move between entries,
+// and markKey) are unbound first
 const keyArgs = keys => {
   if (keys.length > maxKeys) {
     throw new Error(`The menu binds ${keys.length} keys, rofi has room for ${maxKeys}`);
   }
   return [
     ...(keys.includes('Tab') ? ['-kb-element-next', ''] : []),
+    ...(keys.includes(markKey) ? ['-kb-accept-alt', ''] : []),
     ..._.flatMap(keys, (key, index) => [`-kb-custom-${index + 1}`, key])
   ];
 };
@@ -74,14 +71,9 @@ const spawnError = err => (err.code === 'ENOENT' ? new Error('rofi is not instal
  * Runs rofi -dmenu on input and resolves to the picked index, { key } for one of keys, or null when
  * dismissed. -format i returns the index, so labels are never parsed back; -no-custom rejects typed
  * text. keys are bound to kb-custom-1.., which make rofi exit with 10... Aborting signal closes rofi
- * and resolves to { redraw: true }. With multi (a -multi-select menu) it resolves to { checked } with
- * the indexes of the checked rows, and the key when one closed it.
+ * and resolves to { redraw: true }.
  */
-const runRofi = async (
-  args,
-  input,
-  { spawnProcess = spawn, keys = [], signal = null, multi = false } = {}
-) => {
+const runRofi = async (args, input, { spawnProcess = spawn, keys = [], signal = null } = {}) => {
   const child = spawnRofi(args, { spawnProcess, keys });
   return new Promise((resolve, reject) => {
     let output = '';
@@ -105,16 +97,13 @@ const runRofi = async (
       if (signal) {
         signal.removeEventListener('abort', abort);
       }
-      const checked = multi ? _.map(output.match(/^\d+$/gm), Number) : null;
       if (aborted) {
         resolve({ redraw: true });
       } else if (code === 1) {
         // rofi exits 1 when dismissed with Escape
         resolve(null);
       } else if (code >= 10 && code < 10 + keys.length) {
-        resolve({ key: keys[code - 10], ...(multi ? { checked } : {}) });
-      } else if (code === 0 && multi) {
-        resolve({ checked });
+        resolve({ key: keys[code - 10] });
       } else if (code === 0 && /^\d+$/.test(output.trim())) {
         resolve(Number(output.trim()));
       } else {
@@ -144,7 +133,7 @@ const sendCommands = (socketPath, text, { tries = 20, pause = 50 } = {}) =>
 
 /**
  * Opens a rofi (the fork) that stays open after each pick: { next(), update(commands), close() }.
- * next() resolves to the following pick (an index or { key }), or null once the menu is dismissed;
+ * next() resolves to the following pick (an index, or { key, index }, the index the highlighted row's), or null once the menu is dismissed;
  * picks made meanwhile wait their turn. update sends control socket commands, close ends rofi and
  * resolves when it is gone (another rofi cannot open before that).
  */
@@ -196,7 +185,10 @@ const openRofi = (
       const [event, index] = line.split('\t');
       const custom = /^kb-custom-(\d+)$/.exec(event);
       if (custom && keys[custom[1] - 1]) {
-        picks.push({ key: keys[custom[1] - 1] });
+        picks.push({
+          key: keys[custom[1] - 1],
+          ...(/^\d+$/.test(index) ? { index: Number(index) } : {})
+        });
       } else if (event === 'accept' && /^\d+$/.test(index)) {
         picks.push(Number(index));
       }
@@ -256,46 +248,54 @@ const buttonMarkup = entry => {
 
 // A button of a plain menu, text only since rofi filters on the raw text, markup included: the icon
 // and a check for highlighted ones, the caption, the key after it. Faded through the urgent state.
-// In a multi-select menu rofi's check box shows the highlighted ones instead.
-const buttonText = (entry, { multi = false } = {}) => {
-  const checked = entry.active && !multi;
+const buttonText = entry => {
+  const checked = entry.active;
   const icon = entry.icon ? `${entry.icon}${checked ? ' ✓' : ''}` : checked ? '✓' : '';
   const key = entry.key ? `   ${keyLabel(entry.key)}` : '';
   return _.compact([icon, `${captionOf(entry)}${key}`]).join('\n');
 };
 
-// the rows of a multi-select menu, the active entries checked. rofi returns the highlighted row when
-// none is checked, which would add a tag when the last one is unchecked, so a row that cannot be
-// unchecked comes last.
-const multiRows = entries => [
-  ..._.map(entries, entry => {
-    const text = buttonText(entry, { multi: true });
-    return entry.active ? `${text}\0selected\x1ftrue` : text;
-  }),
-  `${applyLabel}\0selected\x1ftrue\x1fnonselectable\x1ftrue`
-];
+// Nerd Font check boxes (Font Awesome code points)
+const boxes = { empty: '\uf096', checked: '\uf14a' };
 
-// The picks of a multi-select menu without its last row (multiRows). When that one is missing something
-// else unchecked it, and nothing tells the checked rows from the highlighted one: no pick.
-const multiPick = (picked, count) => {
-  if (!picked || !picked.checked) {
-    return picked;
+// the colors of a choice marked to be added or taken away
+const markColors = { add: '#98c379', remove: '#e06c75' };
+
+/**
+ * A button of a plain menu that stays open. The entries that are on have a check and (through the
+ * active state) the accent color. While several are being marked (marking) every entry gets a box too,
+ * and a marked one shows what Enter will do to it: a green + to add it, a red - and a line through to
+ * take it away.
+ */
+const choiceMarkup = (entry, { marking = false } = {}) => {
+  const caption = escapeMarkup(captionOf(entry));
+  const key = entry.key
+    ? `   <span alpha="55%" font_size="small">${escapeMarkup(keyLabel(entry.key))}</span>`
+    : '';
+  const icons = _.compact([
+    marking && !entry.disabled && (entry.marked ? boxes.checked : boxes.empty),
+    entry.icon && escapeMarkup(entry.icon),
+    entry.active && '✓'
+  ]).join(' ');
+  if (!entry.marked) {
+    return _.compact([icons, `${caption}${key}`]).join('\n');
   }
-  return picked.checked.includes(count)
-    ? { ...picked, checked: _.without(picked.checked, count) }
-    : { redraw: true };
+  const [color, text] = entry.active
+    ? [markColors.remove, `− <s>${caption}</s>`]
+    : [markColors.add, `+ ${caption}`];
+  return `<span foreground="${color}"><b>${icons}\n${text}</b></span>${key}`;
 };
 
 // the rows of a menu that stays open: one line each (the control socket takes lines), with the
 // highlight's state and an id the highlight follows through a redraw
-const liveRows = entries =>
-  _.map(
-    entries,
-    entry =>
-      `${buttonMarkup(entry).replace(/\n/g, '&#10;')}\0info\x1f${entry.key || entry.label}${
-        entry.active ? '\x1factive\x1ftrue' : ''
-      }`
-  );
+const liveRows = menu =>
+  _.map(menu.entries, entry => {
+    const text = menu.plain ? choiceMarkup(entry, menu) : buttonMarkup(entry);
+    const state = entry.active && !entry.marked ? '\x1factive\x1ftrue' : '';
+    return `${text.replace(/\n/g, '&#10;')}\0info\x1f${entry.id || entry.key || entry.label}${state}${
+      menu.plain && entry.disabled ? '\x1furgent\x1ftrue' : ''
+    }`;
+  });
 
 // theme strings of the panel: the status beside the details, and the cover
 const statusTheme = menu =>
@@ -308,7 +308,7 @@ const messageText = text => String(text).replace(/\\/g, '&#92;').replace(/\n/g, 
 
 // the control socket commands that draw menu in an open rofi
 const updateCommands = menu => {
-  const rows = liveRows(menu.entries);
+  const rows = liveRows(menu);
   return `${[
     `prompt ${commandText(menu.title)}`,
     `message ${messageText(menu.message || ' ')}`,
@@ -333,9 +333,8 @@ const defaultSocketPath = (env = process.env) =>
  * buttons are marked urgent, which the theme fades. height sets lines of text per button, maxLines the
  * rows shown at most (the rest scroll), align 'left' left-aligns the text (lines of details).
  * fork is the rofi fork's build (readRofiFork), 0 for upstream. On a new enough one the view also has
- * open(menu), a main menu that stays open ({ next, update(menu), close }, see openRofi; update resolves
- * to false when the menu has to be opened again), and multiSelect: a menu with multi is drawn with a
- * check box per button and resolves to { checked, key }.
+ * open(menu), a menu that stays open ({ next, update(menu), close }, see openRofi; update resolves to
+ * false when the menu has to be opened again). A plain one can mark several choices (choiceMarkup).
  */
 const panelView = ({
   args = [],
@@ -345,15 +344,14 @@ const panelView = ({
   socketPath = defaultSocketPath(),
   send = sendCommands
 } = {}) => {
-  const menuArgs = (menu, { live = false, multi = false } = {}) => {
-    const count = Math.max(1, menu.entries.length + (multi ? 1 : 0));
+  const menuArgs = (menu, { live = false } = {}) => {
+    const count = Math.max(1, menu.entries.length);
     const rows = Math.ceil(count / (menu.columns || panelColumns));
     const columns = Math.ceil(count / rows);
     const lines = menu.maxLines ? Math.min(rows, menu.maxLines) : rows;
     const height = menu.height || (menu.plain ? 2 : 3);
     return [
-      ...(menu.plain ? [] : ['-markup-rows']),
-      ...(multi ? ['-multi-select', '-kb-select-invert', invertKey] : []),
+      ...(menu.plain && !live ? [] : ['-markup-rows']),
       '-sep',
       '|',
       '-eh',
@@ -381,33 +379,28 @@ const panelView = ({
       menu.title,
       '-mesg',
       menu.message || ' ',
-      // the rows of a live or multi-select menu carry their own state
-      ...(live || multi ? [] : flagArgs(menu, 'active', '-a')),
-      ...(menu.plain ? flagArgs(menu, 'disabled', '-u') : []),
+      // the rows of a live menu carry their own state
+      ...(live ? [] : flagArgs(menu, 'active', '-a')),
+      ...(menu.plain && !live ? flagArgs(menu, 'disabled', '-u') : []),
       ...(menu.selected > 0 ? ['-selected-row', `${menu.selected}`] : []),
       ...args
     ];
   };
 
-  const multiSelect = fork >= forkSince.multiSelect;
-  const view = async menu => {
-    const multi = Boolean(menu.multi) && multiSelect;
-    const rows = multi
-      ? multiRows(menu.entries)
-      : _.map(menu.entries, entry => (menu.plain ? buttonText(entry) : buttonMarkup(entry)));
-    const picked = await runRofi(menuArgs(menu, { multi }), rows.join('|'), {
+  const view = menu => {
+    const rows = _.map(menu.entries, entry =>
+      menu.plain ? buttonText(entry) : buttonMarkup(entry)
+    );
+    return runRofi(menuArgs(menu), rows.join('|'), {
       spawnProcess,
       keys: menuKeys(menu),
-      signal: menu.signal || null,
-      multi
+      signal: menu.signal || null
     });
-    return multi ? multiPick(picked, menu.entries.length) : picked;
   };
-  view.multiSelect = multiSelect;
 
-  if (fork >= forkSince.live && socketPath) {
+  if (fork >= liveSince && socketPath) {
     view.open = menu => {
-      const session = openRofi(menuArgs(menu, { live: true }), liveRows(menu.entries).join('|'), {
+      const session = openRofi(menuArgs(menu, { live: true }), liveRows(menu).join('|'), {
         spawnProcess,
         keys: menuKeys(menu),
         socketPath,
@@ -433,12 +426,12 @@ const panelView = ({
 };
 
 module.exports = {
-  applyLabel,
   buttonMarkup,
   buttonText,
-  clearKey,
+  choiceMarkup,
   keyLabel,
   escapeMarkup,
+  markKey,
   maxKeys,
   menuKeys,
   openRofi,

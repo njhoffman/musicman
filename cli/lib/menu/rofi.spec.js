@@ -7,9 +7,9 @@ const os = require('os');
 const path = require('path');
 
 const {
-  applyLabel,
   buttonMarkup,
   buttonText,
+  choiceMarkup,
   keyLabel,
   panelView,
   rasiMarkup,
@@ -131,52 +131,11 @@ describe('Menu rofi', () => {
     it('should be used from the builds that have what a feature needs', () => {
       const has = fork => {
         const view = panelView({ fork, socketPath: '/s' });
-        return [Boolean(view.open), view.multiSelect];
+        return Boolean(view.open);
       };
-      expect([0, 42, 43, 52, 53].map(has)).to.deep.equal([
-        [false, false],
-        [false, false],
-        [true, false],
-        [true, false],
-        [true, true]
-      ]);
+      expect([0, 42, 43, 53].map(has)).to.deep.equal([false, false, true, true]);
       // no runtime directory to put the socket in
       expect(panelView({ fork: 53, socketPath: null }).open).to.equal(undefined);
-    });
-
-    const tags = {
-      title: 't',
-      plain: true,
-      multi: true,
-      keys: ['Alt+n'],
-      entries: [{ label: 'a', active: true }, { label: 'b' }]
-    };
-    const pickTags = (code, output) =>
-      panelView({ fork: 53, spawnProcess: fakeSpawn(code, output).spawnProcess })(tags);
-
-    it('should draw check boxes with a last row that stays checked', async () => {
-      const fake = fakeSpawn(0, '0\n2\n');
-      await panelView({ fork: 53, spawnProcess: fake.spawnProcess })(tags);
-      const { args, input } = fake.calls[0];
-      expect(args).to.include('-multi-select');
-      expect(args).to.not.include('-a');
-      expect(input.split('|')).to.deep.equal([
-        'a\0selected\x1ftrue',
-        'b',
-        `${applyLabel}\0selected\x1ftrue\x1fnonselectable\x1ftrue`
-      ]);
-      // an older rofi gets the menu without them
-      const old = fakeSpawn(0, '0');
-      expect(await panelView({ fork: 43, spawnProcess: old.spawnProcess })(tags)).to.equal(0);
-      expect(old.calls[0].args).to.not.include('-multi-select');
-    });
-
-    it('should resolve to the checked rows, none of them picked when that row is missing', async () => {
-      expect(await pickTags(0, '0\n1\n2\n')).to.deep.equal({ checked: [0, 1] });
-      expect(await pickTags(0, '2\n')).to.deep.equal({ checked: [] });
-      expect(await pickTags(10, '0\n2\n')).to.deep.equal({ key: 'Alt+n', checked: [0] });
-      expect(await pickTags(0, '1\n')).to.deep.equal({ redraw: true });
-      expect(await pickTags(1)).to.equal(null);
     });
 
     // an open rofi -persist: its input and the events it writes
@@ -223,10 +182,50 @@ describe('Menu rofi', () => {
       rofi.child.stdout.emit('data', 'acce');
       rofi.child.stdout.emit('data', 'pt\t1\nkb-custom-2\t0\n');
       expect(await session.next()).to.equal(1);
-      expect(await session.next()).to.deep.equal({ key: 'q' });
+      expect(await session.next()).to.deep.equal({ key: 'q', index: 0 });
       const last = session.next();
       rofi.child.emit('close', 1);
       expect(await last).to.equal(null);
+    });
+
+    it('should show marked choices apart from the ones that are on', async () => {
+      const on = { label: 'Study', active: true };
+      const off = { label: 'R&B' };
+      expect(choiceMarkup(on)).to.equal('✓\nStudy');
+      expect(choiceMarkup(off)).to.equal('R&amp;B');
+      // boxes only while marking
+      expect(choiceMarkup(on, { marking: true })).to.equal('\uf096 ✓\nStudy');
+      expect(choiceMarkup(off, { marking: true })).to.equal('\uf096\nR&amp;B');
+      expect(choiceMarkup({ ...off, disabled: true }, { marking: true })).to.equal('R&amp;B');
+      const marked = entry => choiceMarkup({ ...entry, marked: true }, { marking: true });
+      expect(marked(on)).to.match(/#e06c75.*\uf14a ✓\n− <s>Study<\/s>/);
+      expect(marked(off)).to.match(/#98c379.*\uf14a\n\+ R&amp;B/);
+    });
+
+    it('should keep a plain menu open, Shift+Enter reported with the row under it', async () => {
+      const rofi = persistRofi();
+      const session = panelView({
+        fork: 53,
+        socketPath: '/s',
+        spawnProcess: rofi.spawnProcess
+      }).open({
+        title: 't',
+        plain: true,
+        keys: ['Shift+Return'],
+        entries: [
+          { id: 'context=Study', label: 'Study', active: true },
+          { id: 'mood=Off', label: 'Off', disabled: true }
+        ]
+      });
+      expect(rofi.args).to.include('-markup-rows');
+      expect(rofi.args).to.not.include('-u');
+      expect(rofi.args[rofi.args.indexOf('-kb-accept-alt') + 1]).to.equal('');
+      expect(rofi.input.split('|')).to.deep.equal([
+        '✓&#10;Study\0info\x1fcontext=Study\x1factive\x1ftrue',
+        'Off\0info\x1fmood=Off\x1furgent\x1ftrue'
+      ]);
+      rofi.child.stdout.emit('data', 'kb-custom-1\t1\n');
+      expect(await session.next()).to.deep.equal({ key: 'Shift+Return', index: 1 });
     });
 
     it('should fail when rofi does, and end when closed', async () => {

@@ -6,6 +6,17 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The tags submenu has check boxes only while you select several: Enter adds or removes one tag right away
+  again, Shift+Enter marks tags, and Enter then applies all the marked ones. Marked tags are green (`+`,
+  will be added) or red (`−`, will be removed), apart from the ✓ and accent color of the tags the song has.
+  Alt+i and Alt+n are free for pinned tags.
+
+### Fixed
+
+- `youtube --videos` takes no fan-made or unofficial videos, and Ctrl-o in its review plays the video.
+
 ## [1.112.0] - 2026-12-09
 
 ### Added

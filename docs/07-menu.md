@@ -102,14 +102,16 @@ playlists; groupings without such a playlist are disabled for it.
 mood by default) used on at least `menu.tagMinSongs` songs (5), most used first per field, with the
 song's own values and `menu.extraTags` (values no song has yet) added. `menu.buttons` are pinned first,
 pressed with Alt and their key (`Alt+a`, shown as `M-a`), since plain letters filter. A highlighted tag
-is one the song has. With the rofi fork the tags have check boxes, the song's own checked: Shift+Enter
-checks or unchecks one, Alt+i flips the ones the filter shows, Alt+n unchecks all, and Enter applies them
-all at once (Escape drops them) and goes back. A pinned tag's key flips that tag, applies and stays. The
-last button, always checked, is there for rofi: with nothing checked Enter would pick the highlighted tag.
-On upstream rofi pressing a tag (✓ when the song has it) adds or removes it and the menu stays open.
+is one the song has. Enter on a tag adds or removes it right away and the menu stays open; so does a pinned
+tag's key.
 
-A pinned tag's `key` cannot be one rofi already uses with Alt (b, f, S, a digit, period, grave, ...) or
-`i` and `n`; musicman says so when it starts. Without a `key` it gets the next free of `asdjkzcvmwe`.
+With the rofi fork, Shift+Enter selects several: it marks the tag, boxes appear, and Enter then applies
+all the marked tags at once. Shift+Enter again, or a pinned tag's key, marks and unmarks; Escape drops the
+marks. A tag the song already has keeps its ✓ and accent color, a marked one has a checked box and says
+what Enter will do: green `+` adds it, red `−` (struck through) removes it.
+
+A pinned tag's `key` cannot be one rofi already uses with Alt (b, f, S, a digit, period, grave, ...);
+musicman says so when it starts. Without a `key` it gets the next free of `asdjkzcvmwe`.
 
 ```yaml
 menu:
@@ -214,8 +216,7 @@ everything they need (`forkSince`), drawing today's menu on an older one:
 
 | Feature | Fork | Used for |
 | --- | --- | --- |
-| `-persist`, `-control-socket` (nh.10, 11), rows keeping the highlight by `info` (nh.32), `layout` (nh.42), closing when its reader ends (nh.43) | nh.43 | the main menu staying open (`view.open`, `openRofi`) |
-| `-multi-select` with the `selected` row option (nh.51), its keys unbound by default (nh.53) | nh.53 | the tags submenu's check boxes (`multiRows`, `multiPick`) |
+| `-persist`, `-control-socket` (nh.10, 11), rows keeping the highlight by `info` (nh.32), `layout` (nh.42), closing when its reader ends (nh.43) | nh.43 | the main menu and the tags submenu staying open (`view.open`, `openRofi`), selecting several tags (`choiceMarkup`) |
 
 The open main menu's socket is `$XDG_RUNTIME_DIR/musicman-menu-<pid>.sock`; a redraw sends `prompt`,
 `message`, `layout` (status and cover) and `rows`. Rows are lines there, so a button's line break is

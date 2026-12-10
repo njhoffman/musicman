@@ -3,7 +3,7 @@ const { execFile } = require('child_process');
 
 const { coverFor } = require('./cover.js');
 const { choosePlayer, nextRepeat, seekStep } = require('../player/players.js');
-const { clearKey, escapeMarkup } = require('./rofi.js');
+const { escapeMarkup, markKey } = require('./rofi.js');
 
 // Nerd Font glyphs (Font Awesome code points); the star is the plain Unicode one
 const icons = {
@@ -74,8 +74,12 @@ const mainRows = 2;
 // how often the open menu checks whether the song changed, to draw it again
 const followMs = 1000;
 
-// what a menu with check boxes adds to its title
-const multiHelp = '  ·  Shift+Enter checks, Alt+i flips, Alt+n clears';
+// what a menu that can mark several choices adds to its title, before and while some are marked
+const markHelp = 'Shift+Enter selects several';
+const markingHelp = count => `${count} selected: Enter applies, Esc drops`;
+
+// what identifies a choice through a redraw
+const choiceId = choice => (choice.field ? `${choice.field}=${choice.value}` : choice.label);
 
 // what identifies the song a menu shows: its player and track
 const trackKey = active =>
@@ -383,26 +387,21 @@ class Menu {
    * align ('left' for lines of text) and
    * stay: after a pick the menu is drawn again with the song read anew (refresh() resolves to the fresh
    * { entry, item }), so several tags can be toggled in a row. A choice without run() only goes back.
-   * An entry with apply(choices) is drawn with check boxes where rofi has them (view.multiSelect), the
-   * active choices checked: Enter applies the choices that were flipped, all at once, and goes back; a
-   * choice's key applies it flipped too and stays; Alt+n unchecks every one.
+   * An entry with apply(choices) keeps its menu open where rofi can (view.open), see chooseSeveral.
    */
   async choose(entry, item, refresh) {
+    if (entry.apply && this.view.open) {
+      return this.chooseSeveral(entry, item, refresh);
+    }
     let current = entry;
     let panel = item;
-    // set by Alt+n: draw the check boxes unchecked
-    let cleared = false;
     for (;;) {
-      const multi = Boolean(current.apply && this.view.multiSelect);
       const choices = await current.choices();
       const picked = await this.view({
         ...panel,
-        title: `${panel.title}  ·  ${current.label}${multi ? multiHelp : ''}`,
-        entries: cleared
-          ? _.map(choices, choice => (choice.disabled ? choice : { ...choice, active: false }))
-          : choices,
-        keys: multi ? [clearKey] : [],
-        multi,
+        title: `${panel.title}  ·  ${current.label}`,
+        entries: choices,
+        keys: [],
         plain: true,
         columns: current.columns || choiceColumns,
         height: current.height,
@@ -411,30 +410,6 @@ class Menu {
       });
       if (picked === null || picked.redraw) {
         return {};
-      }
-      if (multi) {
-        cleared = picked.key === clearKey;
-        if (!cleared) {
-          const wanted = new Set(picked.checked);
-          const pressed = picked.key ? _.findIndex(choices, { key: picked.key }) : -1;
-          if (pressed >= 0) {
-            wanted[wanted.has(pressed) ? 'delete' : 'add'](pressed);
-          }
-          const flipped = _.filter(
-            choices,
-            (choice, index) => !choice.disabled && Boolean(choice.active) !== wanted.has(index)
-          );
-          const applying = current;
-          const result = flipped.length ? await this.attempt(() => applying.apply(flipped)) : {};
-          if (!picked.key) {
-            return result;
-          }
-        }
-        ({ entry: current, item: panel } = await refresh());
-        if (!current || !current.choices) {
-          return {};
-        }
-        continue;
       }
       const choice = picked.key ? _.find(choices, { key: picked.key }) : choices[picked];
       if (!choice || !choice.run || (choice.disabled && !current.stay)) {
@@ -447,6 +422,93 @@ class Menu {
       ({ entry: current, item: panel } = await refresh());
       if (!current || !current.choices) {
         return result;
+      }
+    }
+  }
+
+  /**
+   * The second menu of an entry whose choices are on or off (tags), open until Escape: Enter flips the
+   * choice under the cursor right away. Shift+Enter marks it instead; while any is marked the menu
+   * shows boxes, Shift+Enter and a choice's key mark and unmark, Enter flips all the marked ones at
+   * once (entry.apply) and Escape drops the marks. Choices keep their places while it is open.
+   */
+  async chooseSeveral(entry, item, refresh) {
+    let current = entry;
+    let panel = item;
+    let session = null;
+    const marked = new Set();
+    const places = new Map();
+    const read = async () => {
+      const choices = _.map(await current.choices(), choice => ({
+        ...choice,
+        id: choiceId(choice)
+      }));
+      _.each(choices, ({ id }) => places.has(id) || places.set(id, places.size));
+      return _.sortBy(choices, ({ id }) => places.get(id));
+    };
+    const draw = async choices => {
+      const menu = {
+        ...panel,
+        title: `${panel.title}  ·  ${current.label}  ·  ${marked.size ? markingHelp(marked.size) : markHelp}`,
+        entries: _.map(choices, choice => ({ ...choice, marked: marked.has(choice.id) })),
+        keys: [markKey],
+        marking: marked.size > 0,
+        plain: true,
+        columns: current.columns || choiceColumns,
+        height: current.height,
+        maxLines: current.maxLines,
+        align: current.align
+      };
+      if (session && !(await session.update(menu))) {
+        await session.close();
+        session = null;
+      }
+      session = session || this.view.open(menu);
+    };
+    try {
+      let choices = await read();
+      for (;;) {
+        await draw(choices);
+        const picked = await session.next();
+        if (picked === null) {
+          if (marked.size === 0) {
+            return {};
+          }
+          marked.clear();
+          session = null;
+          continue;
+        }
+        const choice =
+          _.isNumber(picked) || picked.key === markKey
+            ? choices[_.isNumber(picked) ? picked : picked.index]
+            : _.find(choices, { key: picked.key });
+        const usable = choice && !choice.disabled;
+        // a key acts on its choice, so only Enter itself applies the marks
+        if (picked.key === markKey || (picked.key && marked.size > 0)) {
+          if (usable) {
+            marked[marked.has(choice.id) ? 'delete' : 'add'](choice.id);
+          }
+          continue;
+        }
+        if (marked.size > 0) {
+          const flipped = _.filter(choices, ({ id, disabled }) => marked.has(id) && !disabled);
+          const applying = current;
+          await this.attempt(() => applying.apply(flipped));
+          marked.clear();
+        } else if (usable && choice.run) {
+          await this.attempt(choice.run);
+        } else {
+          continue;
+        }
+        ({ entry: current, item: panel } = await refresh());
+        if (!current || !current.choices) {
+          return {};
+        }
+        choices = await read();
+      }
+    } finally {
+      if (session) {
+        await session.close();
       }
     }
   }
