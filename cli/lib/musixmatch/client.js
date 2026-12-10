@@ -9,7 +9,7 @@ const { execFile } = require('child_process');
 
 // what the exit codes of sleeve musixmatch mean for a run: 6 and 4, 5 stop it
 const limitCode = 6;
-const refusedCodes = [2, 4, 5];
+const refusedCodes = [4, 5];
 
 const runSleeve = args =>
   new Promise(resolve => {

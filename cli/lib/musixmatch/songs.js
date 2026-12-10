@@ -8,8 +8,17 @@ const { artistNames, songTitle } = require('../youtube/videos.js');
  * mx_popularity (0 to 100). The moods are of the words, not of the sound.
  */
 
-// an ISRC as Musixmatch has them
-const normalIsrc = isrc => `${isrc || ''}`.toUpperCase().replace(/[^A-Z0-9]/g, '');
+// the ISRCs in a tag, as Musixmatch has them: one holding several has ; or nothing between them
+const isrcsOf = value =>
+  _.uniq(
+    `${value || ''}`
+      .toUpperCase()
+      .replace(/[-\s]/g, '')
+      .match(/[A-Z]{2}[A-Z0-9]{3}\d{7}/g) || []
+  );
+
+// the most ISRCs of one song asked for
+const mostIsrcs = 3;
 
 // one name for a song's artist and title, however each place writes them, a key per name of the artist
 const songKeys = ({ artist, title }) => {
@@ -56,8 +65,8 @@ const isEmptyAnalysis = analysis =>
   !_.get(analysis, 'meaning.explanation');
 
 /**
- * Looks a song { artist, title, isrc } up: the track of its ISRC and, when that has no analysis (it can be
- * another release's), the one Musixmatch finds by name, as long as that is the same song. Resolves to
+ * Looks a song { artist, title, isrc } up: the track of its ISRC (the first of several with an
+ * analysis) and, when that has no analysis (it can be another release's), the one Musixmatch finds by name, as long as that is the same song. Resolves to
  * { track, analysis, asked }, track and analysis null when there are none, asked whether the analysis was
  * asked for (which counts against the plan's daily lyrics calls).
  */
@@ -72,12 +81,13 @@ const lookUp = async (client, { artist, title, isrc }) => {
       }
       throw err;
     });
-  const code = normalIsrc(isrc);
   const tracks = [];
-  if (code) {
-    tracks.push(await trackOfIsrc(code));
+  for (const code of _.take(isrcsOf(isrc), mostIsrcs)) {
+    if (!_.some(tracks, 'has_lyrics_analysis')) {
+      tracks.push(await trackOfIsrc(code));
+    }
   }
-  if (!_.get(tracks[0], 'has_lyrics_analysis') && artist && title) {
+  if (!_.some(tracks, 'has_lyrics_analysis') && artist && title) {
     const named = await trackOf({ artist, title });
     if (
       named &&
@@ -147,8 +157,8 @@ const pathOf = (db, songId) =>
 
 module.exports = {
   askedToday,
+  isrcsOf,
   lookUp,
-  normalIsrc,
   pathOf,
   saveLookup,
   songFields,

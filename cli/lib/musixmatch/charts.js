@@ -1,6 +1,6 @@
 const _ = require('lodash');
 
-const { normalIsrc, songKeys } = require('./songs.js');
+const { isrcsOf, songKeys } = require('./songs.js');
 const { artistNames } = require('../youtube/videos.js');
 
 /** Musixmatch's charts, and which of their songs and artists the library has. */
@@ -27,7 +27,7 @@ const songFinder = db => {
     }
   };
   _.each(valuesOf(db, ['TSRC', 'TXXX.sp_isrc']), ({ value, ...song }) =>
-    add(normalIsrc(value), song)
+    _.each(isrcsOf(value), isrc => add(isrc, song))
   );
   _.each(_.groupBy(valuesOf(db, ['TPE1', 'TIT2']), 'id'), rows => {
     const value = frame => _.get(_.find(rows, { frame }), 'value');
@@ -52,9 +52,7 @@ const chartTracks = async ({ client, db, country, limit }) => {
   const find = songFinder(db);
   return _.map(_.get(body, 'track_list'), ({ track }, i) => {
     const entry = { artist: track.artist_name, title: track.track_name };
-    const isrcs = _.compact(
-      _.map(_.flattenDeep([track.track_isrc, track.commontrack_isrcs]), normalIsrc)
-    );
+    const isrcs = _.flatMap(_.flattenDeep([track.track_isrc, track.commontrack_isrcs]), isrcsOf);
     return {
       rank: i + 1,
       ...entry,

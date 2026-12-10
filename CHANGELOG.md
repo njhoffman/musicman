@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `musicman musixmatch` stopped at a song whose file holds several ISRCs; it now tries them in turn, and a song
+  sleeve refuses to ask for no longer ends the run.
+
 ## [1.118.1] - 2026-12-10
 
 ### Fixed

@@ -149,6 +149,20 @@ describe('Musixmatch', () => {
     expect(row(1)).to.include({ track_id: 3 });
   });
 
+  it('should try each ISRC of a song with several', async () => {
+    const tag = db.prepare('UPDATE song_tags SET value = ? WHERE value = ?');
+    tag.run('USAAA0000001USAAA0000009', 'us-aaa-00-00001');
+    tag.run('USBBB0000008;USBBB0000002', 'USBBB0000002');
+    expect((await runMusixmatch()).musixmatch).to.include({ analysis: 2, failed: 0 });
+    expect(calls).to.deep.equal([
+      'track.get isrc:USBBB0000008',
+      'track.get isrc:USBBB0000002',
+      'track.lyrics.analysis.get 2',
+      'track.get isrc:USAAA0000001',
+      'track.lyrics.analysis.get 1'
+    ]);
+  });
+
   it('should take an empty analysis for none, and keep the track', async () => {
     answers['track.lyrics.analysis.get 1'] = { analysis: { moods: null, themes: {} } };
     expect((await runMusixmatch()).musixmatch).to.include({ analysis: 1, track: 1 });
