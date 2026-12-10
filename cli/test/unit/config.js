@@ -10,6 +10,16 @@ const loadConfigModule = globalTags =>
     '../../package.json': { name: 'musicman', version: '1.0.0' }
   });
 
+// the fields musicman musixmatch fills, always library tags
+const musixmatchTags = [
+  'mx_moods',
+  'mx_themes',
+  'mx_genre',
+  'mx_audience',
+  'mx_explicit',
+  'mx_popularity'
+];
+
 describe('Config Tests', () => {
   let mockDefaultConfig;
   let mockUserConfig;
@@ -113,8 +123,9 @@ describe('Config Tests', () => {
   describe('Library Tags Configuration', () => {
     it('should map library.tags to tag objects from user config first', () => {
       expect(configModule.library.tags).to.be.an('array');
-      // the user config's 7 tags, the 4 Spotify frames every matched song gets, and video_url
-      expect(configModule.library.tags).to.have.length(12);
+      // the user config's 7 tags, the 4 Spotify frames every matched song gets, video_url, and the 6 of
+      // Musixmatch
+      expect(configModule.library.tags).to.have.length(18);
 
       // Check that custom tags are included
       const tagNames = configModule.library.tags.map(tag => tag.name);
@@ -134,7 +145,8 @@ describe('Config Tests', () => {
         'sp_fetched_at',
         'sp_diff_percent',
         'sp_diff_details',
-        'video_url'
+        'video_url',
+        ...musixmatchTags
       ]);
     });
 
@@ -223,7 +235,12 @@ describe('Config Tests', () => {
         { id: 'TXXX.sp_diff_details', name: 'sp_diff_details' },
         { id: 'TXXX.sp_popularity', name: 'sp_popularity' },
         { id: 'TXXX.sp_genres', name: 'sp_genres', multi: true },
-        { id: 'TXXX.video_url', name: 'video_url' }
+        { id: 'TXXX.video_url', name: 'video_url' },
+        ...musixmatchTags.map((name, i) => ({
+          id: `TXXX.${name}`,
+          name,
+          ...(i < 3 ? { multi: true } : {})
+        }))
       ]);
     });
 
@@ -348,7 +365,8 @@ describe('Config Tests', () => {
         'sp_fetched_at',
         'sp_diff_percent',
         'sp_diff_details',
-        'video_url'
+        'video_url',
+        ...musixmatchTags
       ]);
       expect(config.views.list.tags).to.deep.equal([{ name: 'artist' }]);
     });

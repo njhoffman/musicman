@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman musixmatch` looks the library's songs up on Musixmatch and writes the moods and themes of their lyrics, their
+  audience, genre and popularity to `mx_` fields, which filters and smart playlists take (needs sleeve 0.98).
+  `musixmatch about` also prints what the lyrics mean.
+- `musicman charts [country]` lists Musixmatch's top tracks (`charts artists`: artists) with those in the library
+  marked, and `--spotify` saves the ones it lacks as a playlist.
+
 ## [1.117.1] - 2026-12-10
 
 ### Fixed

@@ -252,11 +252,13 @@ const findVideo = async (song, { search = searchVideos } = {}) => {
 };
 
 module.exports = {
+  artistNames,
   chooseVideo,
   findVideo,
   isAudioOnly,
   judgeVideo,
   searchVideos,
+  songTitle,
   videoUrl,
   videoUrlFrame,
   videoUrlName

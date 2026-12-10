@@ -37,7 +37,7 @@ const pinnedKey = (key, plainKeys) =>
 const editKey = 'e';
 
 // library fields the details cannot edit: the ones musicman fills in itself
-const filledIn = /^(sp|es)_|^gain$/;
+const filledIn = /^(sp|es|mx)_|^gain$/;
 
 // the fields of the tags submenu and how many songs a value needs to be listed there, unless set in
 // menu.tagFields and menu.tagMinSongs

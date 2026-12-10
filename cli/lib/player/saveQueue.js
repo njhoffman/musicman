@@ -35,6 +35,22 @@ const saveToMpd = async ({ mpd, name }) => {
 };
 
 /**
+ * Saves tracks as a new private Spotify playlist, refusing a name that is taken. Resolves to { id, count }.
+ */
+const saveTracks = async ({ client, name, trackIds, description }) => {
+  const taken = _.some(
+    await userPlaylists(client),
+    playlist => _.toLower(playlist.name) === _.toLower(name)
+  );
+  if (taken) {
+    throw new Error(`Spotify already has a playlist named '${name}'`);
+  }
+  const { id } = await ensurePlaylist(client, { name, description });
+  await replaceTracks(client, id, trackIds);
+  return { id, count: trackIds.length };
+};
+
+/**
  * Saves files (relative to the music directory) as a new private Spotify playlist. Resolves to
  * { id, count, skipped }, skipped the songs Spotify does not have.
  */
@@ -46,19 +62,15 @@ const saveToSpotify = async ({ client, db, config, files, name }) => {
   if (trackIds.length === 0) {
     throw new Error('None of the songs in the queue has a Spotify id');
   }
-  const taken = _.some(
-    await userPlaylists(client),
-    playlist => _.toLower(playlist.name) === _.toLower(name)
-  );
-  if (taken) {
-    throw new Error(`Spotify already has a playlist named '${name}'`);
-  }
-  const { id } = await ensurePlaylist(client, {
-    name,
-    description: 'Saved from a musicman temporary playlist.'
-  });
-  await replaceTracks(client, id, trackIds);
-  return { id, count: trackIds.length, skipped: _.reject(found).length };
+  return {
+    ...(await saveTracks({
+      client,
+      name,
+      trackIds,
+      description: 'Saved from a musicman temporary playlist.'
+    })),
+    skipped: _.reject(found).length
+  };
 };
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -100,4 +112,4 @@ const saveQueue = async ({ name: text, to, mpd, client, openDb, config }) => {
   return lines;
 };
 
-module.exports = { destinations, playlistName, saveQueue };
+module.exports = { destinations, playlistName, saveQueue, saveTracks };

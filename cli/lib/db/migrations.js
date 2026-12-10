@@ -226,5 +226,17 @@ module.exports = [
     candidates TEXT NOT NULL DEFAULT '[]',
     searched_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  `,
+  // the songs looked up on Musixmatch: status analysis (of the lyrics, whose meaning is kept here, the rest
+  // in the mx_ fields), track (without an analysis), or none; asked: its analysis was asked for
+  `
+  CREATE TABLE musixmatch (
+    song_id INTEGER PRIMARY KEY REFERENCES songs (id) ON DELETE CASCADE,
+    track_id INTEGER,
+    status TEXT NOT NULL,
+    meaning TEXT,
+    asked INTEGER NOT NULL DEFAULT 0,
+    looked_up_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
   `
 ];

@@ -150,6 +150,13 @@ const configSchema = {
       name: { type: 'string', required: false }
     }
   },
+  musixmatch: {
+    type: 'object',
+    required: false,
+    properties: {
+      perDay: { type: 'number', min: 1, required: false }
+    }
+  },
   analyze: {
     type: 'object',
     properties: {

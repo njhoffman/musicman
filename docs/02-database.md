@@ -34,6 +34,8 @@
   is an exact match instead of a substring match.
 - `video_searches`: songs `youtube --videos` found no sure video for: `status` (`review`, `none`, `rejected`)
   and the `candidates` to review (JSON).
+- `musixmatch`: songs looked up on Musixmatch (docs/12-musixmatch.md): `track_id`, `status` (`analysis`, `track`,
+  `none`), what the lyrics mean (`meaning`), and whether their analysis was asked for, when.
 - `tags`: tag definitions (`frame_id`, `name`, `multi`, `source` = `tags.json` or `config`). Imported from
   tags.json and the user config on startup without overwriting existing rows; a changed definition of an
   existing custom field is a fatal error.

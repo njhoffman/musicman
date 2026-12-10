@@ -199,6 +199,11 @@ hostSync:
   # this computer's name in the change log, default the hostname
   name:
 
+# musicman musixmatch: lyrics analyses asked for in a day. The plan has 2000 lyrics calls, which sleeve's word
+# timed lyrics share
+musixmatch:
+  perDay: 1500
+
 analyze:
   workers: 4
   # musicman analyze --idle, run by the musicman-analyze timer every 15 minutes (just install): it starts

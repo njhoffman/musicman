@@ -48,6 +48,7 @@ A single spec: `NODE_ENV=test npx mocha --no-config --require ./test/setup.js li
 | `beets/`      | the beets layout and sorting of rated songs                                             |
 | `check/`      | `musicman check`: library, frames, duplicates, playlists, fixes                         |
 | `history/`    | run journal and `musicman undo`                                                         |
+| `musixmatch/` | songs and charts on Musixmatch, asked through sleeve                                    |
 | `menu/`       | the rofi menu (`musicman menu`)                                                         |
 | `player/`     | MPD, Spotify MPRIS, and Spotify Connect (Web API) players                               |
 | `smart/`      | smart playlist presets (`smart.yml`)                                                    |

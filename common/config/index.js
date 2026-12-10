@@ -97,6 +97,22 @@ const registerVideoTag = config => {
   config.library.tags = _.uniq((config.library.tags || []).concat('video_url'));
 };
 
+// the fields musicman musixmatch fills (cli/lib/musixmatch/songs.js), library tags
+const registerMusixmatchTags = config => {
+  const custom = _.map(
+    ['moods', 'themes', 'genre', 'audience', 'explicit', 'popularity'],
+    (field, i) => ({
+      id: `TXXX.mx_${field}`,
+      name: `mx_${field}`,
+      // moods, themes and genre hold several values
+      ...(i < 3 ? { multi: true } : {})
+    })
+  );
+  const defined = new Set(_.map(config.tags, 'name'));
+  config.tags = (config.tags || []).concat(_.reject(custom, ({ name }) => defined.has(name)));
+  config.library.tags = _.uniq((config.library.tags || []).concat(_.map(custom, 'name')));
+};
+
 const registerAnalysisTags = config => {
   const fields = _.get(config, 'analyze.fields') || [];
   if (fields.length === 0) {
@@ -204,6 +220,7 @@ const buildConfig = ({
   registerFeatureTags(config);
   registerAnalysisTags(config);
   registerVideoTag(config);
+  registerMusixmatchTags(config);
   const { tags, missing } = resolveLibraryTags(config);
   config.library.tags = tags;
   errors.push(...validateLibrary(config, missing));

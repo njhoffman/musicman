@@ -21,6 +21,8 @@ const valuesCommand = require('./values.js');
 const analyzeCommand = require('./analyze.js');
 const smartCommand = require('./smart.js');
 const youtubeCommand = require('./youtube.js');
+const musixmatchCommand = require('./musixmatch.js');
+const chartsCommand = require('./charts.js');
 
 module.exports = [
   viewCommand,
@@ -47,5 +49,7 @@ module.exports = [
   statusCommand,
   uiCommand,
   analyzeCommand,
-  youtubeCommand
+  youtubeCommand,
+  musixmatchCommand,
+  chartsCommand
 ];

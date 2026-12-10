@@ -98,7 +98,7 @@ const smartService = ({
     // of Spotify and the analysis, and text
     fields: () => {
       const tags = _.sortBy(_.get(config, 'library.tags'), [
-        ({ name }) => /^(sp|es)_/.test(name),
+        ({ name }) => /^(sp|es|mx)_/.test(name),
         ({ multi }) => !multi
       ]);
       return [

@@ -32,6 +32,7 @@ describe('Database', () => {
         'history_runs',
         'match_changes',
         'meta',
+        'musixmatch',
         'song_tags',
         'songs',
         'spotify_changes',
