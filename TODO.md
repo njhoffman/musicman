@@ -376,7 +376,7 @@ Reviewed: 2026-12-04
 
 ## 9. Playback, menu, and shuffle (`docs/07-menu.md`, README "Spotify shuffle")
 
-- [~] **Tags submenu: a pinned key rofi already binds.** (p1) [bug] (added 2026-12-08) A pinned button is bound as
+- [x] **Tags submenu: a pinned key rofi already binds.** (p1) [bug] (added 2026-12-08) (done 2026-12-09 20:58) A pinned button is bound as
       `Alt+<key>`, and rofi already binds `Alt+b` and `Alt+f` (and the Alt keys listed in docs/07-menu.md "rofi
       contract"), so it exits 65 before drawing and the submenu fails with "rofi exited with code 65" (checked
       2026-12-08 on rofi nh.53: `-kb-custom-1 Alt+f` exits 65, `Alt+s` works). `buttonKeys` hands out `f` to the
@@ -384,20 +384,20 @@ Reviewed: 2026-12-04
       and `f` from `buttonKeys`; have the validator reject a key whose `Alt+` form rofi binds by default; spec it in
       `actions.spec.js` and `validator.spec.js`. (`~/.musicmanrc.yml` pins a, s and d today, which are free again
       from nh.53.)
-- [~] **Menu: at most 19 keys.** (p3) [chore] (added 2026-12-08) rofi has `kb-custom-1` to `kb-custom-19`; a 20th
+- [x] **Menu: at most 19 keys.** (p3) [chore] (added 2026-12-08) (done 2026-12-09 20:58) rofi has `kb-custom-1` to `kb-custom-19`; a 20th
       `-kb-custom-20` is ignored without an error, so its key does nothing. `runRofi` should throw past 19, as
       backdrop's `keyArgsFor` does (`MAX_KEYS`), and a spec should count the main menu's keys with every button.
-- [~] **Menu on the rofi fork, gated by version.** (p2) [feature] (added 2026-12-08) The fork (njhoffman/rofi, branch
+- [x] **Menu on the rofi fork, gated by version.** (p2) [feature] (added 2026-12-08) (done 2026-12-09 20:58) The fork (njhoffman/rofi, branch
       `next`, installed here and on charon; `rofi -version` ends in `+nh.N`) can change an open menu. Read `+nh.N` once
       per menu, as backdrop does (`FORK_SINCE`, `readRofiFork` in `src/commands/MenuCommand.js`), keep today's menu on
       upstream rofi, and add a table to `docs/07-menu.md` of each fork feature used with the `nh.N` that added it (the
       contract; `~/.config/rofi/FORK.md` is the model). The fork's man pages and `~/git/rofi/CHANGELOG.md` are the
       source.
-- [~] **Menu: follow the song in place.** (p2) [feature] (added 2026-12-08) "Following the song" closes and reopens the
+- [x] **Menu: follow the song in place.** (p2) [feature] (added 2026-12-08) (done 2026-12-09 20:58) "Following the song" closes and reopens the
       menu on each new track, since rofi could not update an open one. On the fork, `-persist` and `-control-socket`
       (nh.10; `prompt`, `message`, `rows`, `theme` from nh.11) redraw it: a track change sends the new rows and panel
       over the socket, `rows` keeps the highlight by `info` (nh.32). Needs the version gate above.
-- [~] **Menu: tags submenu with multi-select.** (p3) [feature] (added 2026-12-08) `e` toggles one tag per press and reads
+- [x] **Menu: tags submenu with multi-select.** (p3) [feature] (added 2026-12-08) (done 2026-12-09 20:58) `e` toggles one tag per press and reads
       the song again. With the fork's `-multi-select`, the song's tags come checked (`\0selected\x1ftrue`, nh.51),
       Shift+Return toggles, `kb-select-none` / `kb-select-invert` clear or flip the shown ones, and Enter applies them
       all at once (one `pushSong`). The select keys have no default from nh.53 (pass them; Alt+a/d/i defaults in

@@ -5,7 +5,7 @@ const path = require('path');
 const { Menu, notifyError, notifyNotice } = require('../menu/menu.js');
 const { songActions: createSongActions } = require('../menu/actions.js');
 const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('../player/players.js');
-const { panelTheme, panelView } = require('../menu/rofi.js');
+const { panelTheme, panelView, readRofiFork } = require('../menu/rofi.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { autoBackup, getMeta, openLibrary } = require('../db/index.js');
 const playerCommand = require('./player.js');
@@ -154,7 +154,9 @@ const menuCommand = async ({
 }) => {
   let menu;
   try {
-    menu = createMenu({ config, players, view, songActions, env });
+    // which rofi it is (the fork can change an open menu) is asked once per menu
+    const fork = view ? 0 : await readRofiFork();
+    menu = createMenu({ config, players, view, songActions, env, fork });
   } catch (err) {
     // a mistake in menu.buttons is announced like the menu's other errors
     await notify(err.message);
@@ -166,7 +168,7 @@ const menuCommand = async ({
 
 // Spotify on another device (a phone, a speaker) is asked through the Web API only when neither the
 // desktop app nor MPD is playing
-const createMenu = ({ config, players, view, songActions, env }) => {
+const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
   const client = lazyUserClient(config, env);
   return new Menu({
     reshuffle: reshuffle(config, env),
@@ -176,7 +178,8 @@ const createMenu = ({ config, players, view, songActions, env }) => {
       view ||
       panelView({
         args: _.get(config, 'menu.rofiArgs') || [],
-        theme: _.get(config, 'menu.theme') || panelTheme
+        theme: _.get(config, 'menu.theme') || panelTheme,
+        fork
       }),
     songActions:
       songActions ||

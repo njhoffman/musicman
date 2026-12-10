@@ -81,6 +81,15 @@ describe('Menu song actions', () => {
       ]);
     });
 
+    it('should hand out keys rofi leaves free with Alt, then none', () => {
+      const { rofiAltKeys } = require('musicman-common/config/rofiKeys.js');
+      const buttons = Array.from({ length: 12 }, () => ({ filter: 'context:Study' }));
+      const keys = menuButtons({ ...config, menu: { buttons } }).tags.map(({ key }) => key);
+      expect(new Set(keys.slice(0, 11)).size).to.equal(11);
+      keys.slice(0, 11).forEach(key => expect(rofiAltKeys).to.not.include(key));
+      expect(keys[11]).to.equal(undefined);
+    });
+
     it('should reject a button whose filter is not one value of a multi value field', () => {
       const bad = { ...config, menu: { buttons: [{ label: 'Rock', filter: 'grouping:Rock' }] } };
       expect(() => menuButtons(bad)).to.throw(
@@ -681,6 +690,22 @@ describe('Menu song actions', () => {
         ['Cook', undefined, false],
         ['Run', undefined, true]
       ]);
+    });
+
+    it('should apply several tags of a library song as one change', async () => {
+      const { choices, tags } = await tagChoice(mpd, 'Study');
+      const named = label => choices.find(choice => choice.label === label);
+      await tags.apply([named('Study'), named('Cook'), named('Hot')]);
+      expect(writes).to.deep.equal([
+        ['/music/a.mp3', { context: ['-Study', '+Cook'], picks: ['+hot'] }]
+      ]);
+    });
+
+    it('should leave the main menu room for its keys with every button', async () => {
+      const { entries } = await press(mpd, 'e');
+      const { maxKeys } = require('./rofi.js');
+      // the playback and mode buttons (9) and q come with them
+      expect(entries.length + 10).to.be.at.most(maxKeys);
     });
 
     it('should not list the moods suggested for the song in the tags submenu', async () => {

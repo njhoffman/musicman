@@ -6,6 +6,22 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- On the rofi fork, the menu stays open through buttons and song changes and shows the new song in place
+  (nh.43 or later), and the tags submenu has check boxes: Shift+Enter checks, Alt+i flips, Alt+n clears,
+  Enter applies them all at once (nh.53 or later).
+
+### Changed
+
+- On rofi nh.53 or later, Enter in the tags submenu applies the checked tags instead of toggling one.
+
+### Fixed
+
+- Pinned tags without a key no longer get `f` or `b`, which rofi uses with Alt, so the tags submenu opens;
+  a `menu.buttons` key rofi already uses, or one used twice, is reported when musicman starts.
+- A menu with more keys than rofi can bind (19) says so instead of leaving keys dead.
+
 ## [1.109.0] - 2026-12-09
 
 ### Added

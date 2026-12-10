@@ -26,8 +26,9 @@ const tagsKey = 'e';
 const detailsKey = 'i';
 
 // pinned tags (menu.buttons) answer Alt+<key> in the tags submenu, where plain letters filter; those
-// without a key get the next free one of buttonKeys
-const buttonKeys = 'asdfjkzcvbmwe'.split('');
+// without a key get the next free one of buttonKeys: letters whose Alt+ form rofi does not bind
+// (rofiAltKeys in common/config/rofiKeys.js), and none once those run out
+const buttonKeys = 'asdjkzcvmwe'.split('');
 const pinnedKey = key => `Alt+${key}`;
 
 // the fields of the tags submenu and how many songs a value needs to be listed there, unless set in
@@ -572,6 +573,8 @@ const songActions = ({
         icon: icons[tag.field] || icons.tag,
         label: tag.value,
         field: tag.field,
+        value: tag.value,
+        playlistId,
         active,
         disabled: !track || (!local && !(remote && playlistId)),
         run: () =>
@@ -603,6 +606,22 @@ const songActions = ({
       active: songTags.length > 0,
       disabled: !track || (!local && !remote),
       stay: true,
+      // adds or removes several tags (choices that were flipped) at once: one change of a library song,
+      // pushed once; a change per playlist for a Spotify-only one
+      apply: async flipped => {
+        if (local) {
+          return writeLocal(
+            context,
+            _.mapValues(_.groupBy(flipped, 'field'), tags =>
+              _.map(tags, ({ active, value }) => `${active ? '-' : '+'}${value}`)
+            )
+          );
+        }
+        for (const { field, value, active, playlistId } of flipped) {
+          await toggleRemote(track, playlistId, !active, `${field}=${active ? '-' : '+'}${value}`);
+        }
+        return {};
+      },
       ...tagsLayout,
       choices: async () => {
         const values = await withDb(db => libraryTagValues(db, fields));
@@ -621,7 +640,12 @@ const songActions = ({
         return _.map(listed, tag =>
           tagEntry(
             tag,
-            tag.pinned ? { key: pinnedKey(tag.pinned.key), label: tag.pinned.label } : {}
+            tag.pinned
+              ? {
+                  key: tag.pinned.key ? pinnedKey(tag.pinned.key) : undefined,
+                  label: tag.pinned.label
+                }
+              : {}
           )
         );
       }

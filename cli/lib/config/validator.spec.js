@@ -82,6 +82,32 @@ describe('configured filters', () => {
       "menu.buttons[0].filter: unknown field 'picks' in 'picks:Hot'"
     ]);
   });
+
+  it('should reject a menu button key rofi binds with Alt, and one used twice', () => {
+    const buttons = ['a', 'b', 'f', 1, 'a', undefined, undefined].map(key => ({
+      label: 'x',
+      filter: 'context:Study',
+      key
+    }));
+    expect(validateLibrary({ library, menu: { buttons } })).to.deep.equal([
+      'menu.buttons[1].key: rofi or the menu already uses Alt+b',
+      'menu.buttons[2].key: rofi or the menu already uses Alt+f',
+      'menu.buttons[3].key: rofi or the menu already uses Alt+1',
+      "menu.buttons[4].key: 'a' is another button's key"
+    ]);
+  });
+
+  it('should take the player.search settings', () => {
+    const { loadConfig } = require('musicman-common/config');
+    expect(loadConfig({ userConfig: {} }).player.search).to.deep.equal({
+      order: 'straight',
+      repeat: 'off',
+      backWhenDone: true
+    });
+    const errorsOf = search => validateConfig({ player: { search } }).errors;
+    expect(errorsOf({ order: 'shuffle', repeat: 'track', backWhenDone: false })).to.deep.equal([]);
+    expect(errorsOf({ order: 'sideways' })).to.have.length(1);
+  });
 });
 
 describe('analysis styles', () => {

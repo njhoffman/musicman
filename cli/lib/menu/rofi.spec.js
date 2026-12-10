@@ -1,7 +1,23 @@
 const { EventEmitter } = require('events');
 const { expect } = require('chai');
 
-const { buttonMarkup, buttonText, keyLabel, panelView, rasiMarkup, runRofi } = require('./rofi.js');
+const fs = require('fs');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+
+const {
+  applyLabel,
+  buttonMarkup,
+  buttonText,
+  keyLabel,
+  panelView,
+  rasiMarkup,
+  readRofiFork,
+  rofiFork,
+  runRofi,
+  sendCommands
+} = require('./rofi.js');
 
 describe('Menu rofi', () => {
   // a spawn that records rofi's arguments and input, then exits with code and output
@@ -101,6 +117,196 @@ describe('Menu rofi', () => {
         err => expect(err.message).to.equal('rofi exited with code 2')
       );
     });
+  });
+
+  describe('the fork', () => {
+    it('should read its build number, 0 for upstream rofi or none', async () => {
+      expect(rofiFork('Version: v2.1.2-dev+nh.53\n')).to.equal(53);
+      expect(rofiFork('Version: 1.7.5')).to.equal(0);
+      const answers = (err, out) => ({ exec: (bin, args, options, done) => done(err, out) });
+      expect(await readRofiFork(answers(null, 'Version: 2.1+nh.9'))).to.equal(9);
+      expect(await readRofiFork(answers(new Error('none')))).to.equal(0);
+    });
+
+    it('should be used from the builds that have what a feature needs', () => {
+      const has = fork => {
+        const view = panelView({ fork, socketPath: '/s' });
+        return [Boolean(view.open), view.multiSelect];
+      };
+      expect([0, 42, 43, 52, 53].map(has)).to.deep.equal([
+        [false, false],
+        [false, false],
+        [true, false],
+        [true, false],
+        [true, true]
+      ]);
+      // no runtime directory to put the socket in
+      expect(panelView({ fork: 53, socketPath: null }).open).to.equal(undefined);
+    });
+
+    const tags = {
+      title: 't',
+      plain: true,
+      multi: true,
+      keys: ['Alt+n'],
+      entries: [{ label: 'a', active: true }, { label: 'b' }]
+    };
+    const pickTags = (code, output) =>
+      panelView({ fork: 53, spawnProcess: fakeSpawn(code, output).spawnProcess })(tags);
+
+    it('should draw check boxes with a last row that stays checked', async () => {
+      const fake = fakeSpawn(0, '0\n2\n');
+      await panelView({ fork: 53, spawnProcess: fake.spawnProcess })(tags);
+      const { args, input } = fake.calls[0];
+      expect(args).to.include('-multi-select');
+      expect(args).to.not.include('-a');
+      expect(input.split('|')).to.deep.equal([
+        'a\0selected\x1ftrue',
+        'b',
+        `${applyLabel}\0selected\x1ftrue\x1fnonselectable\x1ftrue`
+      ]);
+      // an older rofi gets the menu without them
+      const old = fakeSpawn(0, '0');
+      expect(await panelView({ fork: 43, spawnProcess: old.spawnProcess })(tags)).to.equal(0);
+      expect(old.calls[0].args).to.not.include('-multi-select');
+    });
+
+    it('should resolve to the checked rows, none of them picked when that row is missing', async () => {
+      expect(await pickTags(0, '0\n1\n2\n')).to.deep.equal({ checked: [0, 1] });
+      expect(await pickTags(0, '2\n')).to.deep.equal({ checked: [] });
+      expect(await pickTags(10, '0\n2\n')).to.deep.equal({ key: 'Alt+n', checked: [0] });
+      expect(await pickTags(0, '1\n')).to.deep.equal({ redraw: true });
+      expect(await pickTags(1)).to.equal(null);
+    });
+
+    // an open rofi -persist: its input and the events it writes
+    const persistRofi = () => {
+      const child = new EventEmitter();
+      const rofi = { child, killed: 0 };
+      child.stdout = new EventEmitter();
+      child.stdin = { end: input => (rofi.input = input) };
+      child.kill = () => {
+        rofi.killed += 1;
+        setImmediate(() => child.emit('close', 143));
+      };
+      rofi.spawnProcess = (bin, args) => {
+        rofi.args = args;
+        return child;
+      };
+      return rofi;
+    };
+    const song = {
+      title: 'Spotify',
+      message: 'one\ntwo \\n',
+      accent: '#111111',
+      status: ['playing'],
+      cover: '/c.jpg',
+      entries: [
+        { icon: 'A', label: 'like', key: 'y', active: true },
+        { icon: 'B', label: 'next' }
+      ],
+      keys: ['q']
+    };
+
+    it('should keep a menu open, handing out its picks in order', async () => {
+      const rofi = persistRofi();
+      const session = panelView({
+        fork: 53,
+        socketPath: '/s',
+        spawnProcess: rofi.spawnProcess
+      }).open(song);
+      expect(rofi.args).to.include.members(['-persist', '-control-socket', '/s']);
+      expect(rofi.args).to.not.include('-a');
+      const rows = rofi.input.split('|');
+      expect(rows[0].split('\0')[0]).to.include('&#10;');
+      expect(rows[0].split('\0')[1]).to.equal('info\x1fy\x1factive\x1ftrue');
+      rofi.child.stdout.emit('data', 'acce');
+      rofi.child.stdout.emit('data', 'pt\t1\nkb-custom-2\t0\n');
+      expect(await session.next()).to.equal(1);
+      expect(await session.next()).to.deep.equal({ key: 'q' });
+      const last = session.next();
+      rofi.child.emit('close', 1);
+      expect(await last).to.equal(null);
+    });
+
+    it('should fail when rofi does, and end when closed', async () => {
+      const failing = persistRofi();
+      const view = rofi =>
+        panelView({ fork: 53, socketPath: '/s', spawnProcess: rofi.spawnProcess });
+      const failed = view(failing).open(song).next();
+      failing.child.emit('close', 65);
+      await failed.then(
+        () => expect.fail('should reject'),
+        err => expect(err.message).to.equal('rofi exited with code 65')
+      );
+      const closing = persistRofi();
+      const session = view(closing).open(song);
+      const next = session.next();
+      await session.close();
+      expect(await next).to.equal(null);
+      await session.close();
+      expect(closing.killed).to.equal(1);
+    });
+
+    it('should draw another song over the socket, but not another player', async () => {
+      const sent = [];
+      const rofi = persistRofi();
+      let reachable = true;
+      const session = panelView({
+        fork: 53,
+        socketPath: '/s',
+        spawnProcess: rofi.spawnProcess,
+        send: async (socketPath, text) => {
+          if (!reachable) {
+            throw new Error('gone');
+          }
+          sent.push(text);
+        }
+      }).open(song);
+      expect(await session.update(song)).to.equal(true);
+      const lines = sent[0].split('\n');
+      expect(lines.slice(0, 4)).to.deep.equal([
+        'prompt Spotify',
+        'message one\\ntwo &#92;n',
+        'layout textbox-status { content: "playing"; } icon-cover { filename: "/c.jpg"; }',
+        'rows 2'
+      ]);
+      // rows are one line each
+      expect(lines).to.have.length(7);
+      expect(await session.update({ ...song, accent: '#222222' })).to.equal(false);
+      reachable = false;
+      expect(await session.update(song)).to.equal(false);
+    });
+
+    it('should wait for the socket of a rofi that just started', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-rofi-'));
+      const socketPath = path.join(dir, 's');
+      const received = new Promise(resolve => {
+        const server = net.createServer(socket => {
+          let text = '';
+          socket.on('data', chunk => (text += chunk));
+          socket.on('end', () => server.close(() => resolve(text)));
+        });
+        setTimeout(() => server.listen(socketPath), 30);
+      });
+      await sendCommands(socketPath, 'prompt x\n', { pause: 10 });
+      expect(await received).to.equal('prompt x\n');
+      const gone = await sendCommands(socketPath, 'x', { tries: 2, pause: 1 }).catch(err => err);
+      expect(gone.code).to.equal('ENOENT');
+      fs.rmSync(dir, { recursive: true });
+    });
+  });
+
+  it('should refuse more keys than rofi can bind', async () => {
+    const keys = [...'abcdefghijklmnopqrst'];
+    const { calls, spawnProcess } = fakeSpawn(1);
+    await runRofi([], 'a', { spawnProcess, keys: keys.slice(1) });
+    expect(calls).to.have.length(1);
+    await runRofi([], 'a', { spawnProcess, keys }).then(
+      () => expect.fail('should reject'),
+      err => expect(err.message).to.equal('The menu binds 20 keys, rofi has room for 19')
+    );
+    expect(calls).to.have.length(1);
   });
 
   describe('panelView', () => {

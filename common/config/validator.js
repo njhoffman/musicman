@@ -4,6 +4,7 @@ const path = require('path');
 const yaml = require('js-yaml');
 const os = require('os');
 const globalTags = require('./tags.json');
+const { rofiAltKeys } = require('./rofiKeys.js');
 
 // Use console for logging since common doesn't have logger
 
@@ -671,6 +672,19 @@ function validateLibrary(config, missingTags = []) {
         }
       })
   );
+
+  // the keys of the menu's pinned tags: one that rofi binds already keeps the tags submenu from opening
+  const buttonKeys = _.map(_.get(config, 'menu.buttons', []), button => _.get(button, 'key'));
+  _.each(buttonKeys, (key, i) => {
+    if (_.isNil(key)) {
+      return;
+    }
+    if (rofiAltKeys.includes(String(key))) {
+      errors.push(`menu.buttons[${i}].key: rofi or the menu already uses Alt+${key}`);
+    } else if (_.findIndex(buttonKeys, other => String(other) === String(key)) < i) {
+      errors.push(`menu.buttons[${i}].key: '${key}' is another button's key`);
+    }
+  });
 
   // Spotify fallbacks fill standard tags, custom fields are written by the mapping itself
   const knownTags = _.uniqBy((config.tags || []).concat(globalTags), 'name');

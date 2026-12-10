@@ -3,7 +3,7 @@ const { execFile } = require('child_process');
 
 const { coverFor } = require('./cover.js');
 const { choosePlayer, nextRepeat, seekStep } = require('../player/players.js');
-const { escapeMarkup } = require('./rofi.js');
+const { clearKey, escapeMarkup } = require('./rofi.js');
 
 // Nerd Font glyphs (Font Awesome code points); the star is the plain Unicode one
 const icons = {
@@ -73,6 +73,9 @@ const mainRows = 2;
 
 // how often the open menu checks whether the song changed, to draw it again
 const followMs = 1000;
+
+// what a menu with check boxes adds to its title
+const multiHelp = '  ·  Shift+Enter checks, Alt+i flips, Alt+n clears';
 
 // what identifies the song a menu shows: its player and track
 const trackKey = active =>
@@ -320,6 +323,40 @@ class Menu {
     ];
   }
 
+  // checks every follow ms whether the song changed (another track, or another player taking over):
+  // { changed, a promise resolving once it did, stop() }
+  watch(shownKey) {
+    let timer;
+    let stopped = !this.follow;
+    const changed = new Promise(resolve => {
+      const check = async () => {
+        try {
+          const { active } = await this.current();
+          if (!stopped && trackKey(active) !== shownKey) {
+            stopped = true;
+            resolve();
+            return;
+          }
+        } catch {
+          // a player that cannot be asked right now changes nothing
+        }
+        if (!stopped) {
+          timer = setTimeout(check, this.follow);
+        }
+      };
+      if (!stopped) {
+        timer = setTimeout(check, this.follow);
+      }
+    });
+    return {
+      changed,
+      stop: () => {
+        stopped = true;
+        clearTimeout(timer);
+      }
+    };
+  }
+
   /**
    * Shows menu and resolves to the pick; while it is open, checks every follow ms whether the song
    * changed (another track, or another player taking over) and then closes it to be drawn again.
@@ -329,26 +366,12 @@ class Menu {
       return this.view(menu);
     }
     const controller = new AbortController();
-    let timer;
-    const check = async () => {
-      try {
-        const { active } = await this.current();
-        if (trackKey(active) !== shownKey) {
-          controller.abort();
-          return;
-        }
-      } catch {
-        // a player that cannot be asked right now changes nothing
-      }
-      if (!controller.signal.aborted) {
-        timer = setTimeout(check, this.follow);
-      }
-    };
-    timer = setTimeout(check, this.follow);
+    const watched = this.watch(shownKey);
+    watched.changed.then(() => controller.abort());
     try {
       return await this.view({ ...menu, signal: controller.signal });
     } finally {
-      clearTimeout(timer);
+      watched.stop();
       controller.abort();
     }
   }
@@ -360,17 +383,26 @@ class Menu {
    * align ('left' for lines of text) and
    * stay: after a pick the menu is drawn again with the song read anew (refresh() resolves to the fresh
    * { entry, item }), so several tags can be toggled in a row. A choice without run() only goes back.
+   * An entry with apply(choices) is drawn with check boxes where rofi has them (view.multiSelect), the
+   * active choices checked: Enter applies the choices that were flipped, all at once, and goes back; a
+   * choice's key applies it flipped too and stays; Alt+n unchecks every one.
    */
   async choose(entry, item, refresh) {
     let current = entry;
     let panel = item;
+    // set by Alt+n: draw the check boxes unchecked
+    let cleared = false;
     for (;;) {
+      const multi = Boolean(current.apply && this.view.multiSelect);
       const choices = await current.choices();
       const picked = await this.view({
         ...panel,
-        title: `${panel.title}  ·  ${current.label}`,
-        entries: choices,
-        keys: [],
+        title: `${panel.title}  ·  ${current.label}${multi ? multiHelp : ''}`,
+        entries: cleared
+          ? _.map(choices, choice => (choice.disabled ? choice : { ...choice, active: false }))
+          : choices,
+        keys: multi ? [clearKey] : [],
+        multi,
         plain: true,
         columns: current.columns || choiceColumns,
         height: current.height,
@@ -379,6 +411,30 @@ class Menu {
       });
       if (picked === null || picked.redraw) {
         return {};
+      }
+      if (multi) {
+        cleared = picked.key === clearKey;
+        if (!cleared) {
+          const wanted = new Set(picked.checked);
+          const pressed = picked.key ? _.findIndex(choices, { key: picked.key }) : -1;
+          if (pressed >= 0) {
+            wanted[wanted.has(pressed) ? 'delete' : 'add'](pressed);
+          }
+          const flipped = _.filter(
+            choices,
+            (choice, index) => !choice.disabled && Boolean(choice.active) !== wanted.has(index)
+          );
+          const applying = current;
+          const result = flipped.length ? await this.attempt(() => applying.apply(flipped)) : {};
+          if (!picked.key) {
+            return result;
+          }
+        }
+        ({ entry: current, item: panel } = await refresh());
+        if (!current || !current.choices) {
+          return {};
+        }
+        continue;
       }
       const choice = picked.key ? _.find(choices, { key: picked.key }) : choices[picked];
       if (!choice || !choice.run || (choice.disabled && !current.stay)) {
@@ -395,7 +451,8 @@ class Menu {
     }
   }
 
-  async mainMenu() {
+  // the main menu of the song playing now: { menu, entries, shownKey, build }, see mainMenu
+  async draw() {
     const { active } = await this.current();
     if (!active) {
       throw new Error('Neither MPD nor Spotify is running');
@@ -412,34 +469,95 @@ class Menu {
     const controls = this.controls(active);
     const modes = await this.modes(active);
     const entries = [...controls, ...modes, ...actions];
-    const picked = await this.show(
-      {
+    return {
+      item,
+      entries,
+      build,
+      shownKey: trackKey(active),
+      menu: {
         ...item,
         entries,
         keys: [quitKey],
         columns: Math.ceil(entries.length / mainRows),
         selected: _.findIndex(entries, { label: 'next' })
-      },
-      trackKey(active)
-    );
+      }
+    };
+  }
+
+  // the entry picked from a drawn main menu, null for none or one that does not apply to the song
+  pickedEntry({ entries }, picked) {
+    const entry = _.isNumber(picked) ? entries[picked] : _.find(entries, { key: picked.key });
+    return entry && !entry.disabled ? entry : null;
+  }
+
+  // opens the second menu of an entry with choices
+  openChoices(entry, { item, build }) {
+    const refresh = async () => {
+      const fresh = await build();
+      return { entry: _.find(fresh.actions, { key: entry.key }) || null, item: fresh.item };
+    };
+    return this.attempt(() => this.choose(entry, item, refresh));
+  }
+
+  async mainMenu() {
+    const drawn = await this.draw();
+    if (this.view.open) {
+      return this.liveMenu(drawn);
+    }
+    const picked = await this.show(drawn.menu, drawn.shownKey);
     if (picked === null || picked.key === quitKey) {
       return { quit: true };
     }
-    if (picked.redraw) {
+    const entry = picked.redraw ? null : this.pickedEntry(drawn, picked);
+    if (!entry) {
       return {};
     }
-    const entry = picked.key ? _.find(entries, { key: picked.key }) : entries[picked];
-    if (!entry || entry.disabled) {
-      return {};
+    return entry.choices ? this.openChoices(entry, drawn) : this.attempt(entry.run);
+  }
+
+  /**
+   * The main menu where rofi can change an open one (view.open): it stays open through picks and song
+   * changes, drawn again in place, until it is dismissed ({ quit: true }), a second menu opens, or it
+   * cannot show the song in place (another player took over).
+   */
+  async liveMenu(first) {
+    let drawn = first;
+    const session = this.view.open(drawn.menu);
+    try {
+      let next = session.next();
+      for (;;) {
+        const watched = this.watch(drawn.shownKey);
+        let picked;
+        try {
+          picked = await Promise.race([next, watched.changed.then(() => ({ redraw: true }))]);
+        } finally {
+          watched.stop();
+        }
+        if (picked === null || picked.key === quitKey) {
+          return { quit: true };
+        }
+        if (!picked.redraw) {
+          const entry = this.pickedEntry(drawn, picked);
+          if (entry && entry.choices) {
+            await session.close();
+            return await this.openChoices(entry, drawn);
+          }
+          if (entry) {
+            await this.attempt(entry.run);
+          }
+          next = session.next();
+          if (!entry) {
+            continue;
+          }
+        }
+        drawn = await this.draw();
+        if (!(await session.update(drawn.menu))) {
+          return {};
+        }
+      }
+    } finally {
+      await session.close();
     }
-    if (entry.choices) {
-      const refresh = async () => {
-        const fresh = await build();
-        return { entry: _.find(fresh.actions, { key: entry.key }) || null, item: fresh.item };
-      };
-      return this.attempt(() => this.choose(entry, item, refresh));
-    }
-    return this.attempt(entry.run);
   }
 }
 

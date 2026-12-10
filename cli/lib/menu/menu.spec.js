@@ -416,6 +416,142 @@ describe('Menu', () => {
     expect(menus[1].columns).to.equal(6);
   });
 
+  // a view with check boxes
+  const multiView = picks => {
+    const fake = fakeView(picks);
+    fake.view.multiSelect = true;
+    return fake;
+  };
+  const tagMenu = applied => ({
+    song: async () => ({}),
+    entries: async () => [
+      {
+        label: 'tags',
+        key: 'e',
+        stay: true,
+        apply: async flipped => applied.push(flipped.map(({ label }) => label)),
+        choices: async () => [
+          { label: 'Study', active: true, run: async () => expect.fail('run') },
+          { label: 'Hot', key: 'Alt+s', run: async () => expect.fail('run') },
+          { label: 'Off', disabled: true }
+        ]
+      }
+    ]
+  });
+
+  it('should apply the checked and unchecked tags at once, a key flipping its tag too', async () => {
+    const applied = [];
+    // unchecks Study, checks Hot and a disabled one; unchecks everything; changes nothing; Hot's key
+    // (which stays), Alt+n (drawn unchecked), then Enter
+    const { menus, view } = multiView([
+      { key: 'e' },
+      { checked: [1, 2] },
+      { key: 'e' },
+      { checked: [] },
+      { key: 'e' },
+      { checked: [0] },
+      { key: 'e' },
+      { key: 'Alt+s', checked: [0] },
+      { key: 'Alt+n', checked: [0] },
+      { checked: [] },
+      { key: 'q' }
+    ]);
+    await menuWith({
+      players: [fakePlayer('mpd', 'playing')],
+      view,
+      songActions: tagMenu(applied)
+    }).open();
+    expect(applied).to.deep.equal([['Study', 'Hot'], ['Study'], ['Hot'], ['Study']]);
+    expect(menus[1]).to.include({ multi: true });
+    expect(menus[1].keys).to.deep.equal(['Alt+n']);
+    expect(menus[1].entries.map(({ active }) => Boolean(active))).to.deep.equal([
+      true,
+      false,
+      false
+    ]);
+    expect(menus[9].entries.some(({ active }) => active)).to.equal(false);
+    expect(menus).to.have.length(11);
+  });
+
+  // a view that can change an open menu: picks are handed out one per next(), each opening kept
+  const liveView = (picks, { update = async () => true } = {}) => {
+    const log = [];
+    const view = async menu => {
+      log.push(['choices', menu]);
+      return picks.length ? picks.shift() : null;
+    };
+    view.open = menu => {
+      log.push(['open', menu]);
+      return {
+        next: async () => (picks.length ? picks.shift() : null),
+        update: async next => {
+          log.push(['update', next]);
+          return update(next);
+        },
+        close: async () => log.push(['close'])
+      };
+    };
+    return { log, view, steps: () => log.map(([step]) => step) };
+  };
+
+  it('should stay open through picks where rofi can, closing only for a second menu', async () => {
+    const ran = [];
+    const player = fakePlayer('mpd', 'playing');
+    const songActions = {
+      song: async () => ({}),
+      entries: async () => [
+        { label: 'one', key: '1', run: async () => ran.push('one') },
+        { label: 'off', key: '2', disabled: true, run: async () => ran.push('off') },
+        { label: 'genre', key: 'g', choices: async () => [{ label: 'Rock' }] }
+      ]
+    };
+    const { view, steps } = liveView([{ key: '1' }, { key: '2' }, 2, { key: 'g' }, null, null]);
+    await menuWith({ players: [player], view, songActions }).open();
+    expect(ran).to.deep.equal(['one']);
+    expect(player.calls).to.deep.equal([['next']]);
+    expect(steps()).to.deep.equal([
+      'open',
+      'update',
+      'update',
+      'close',
+      'choices',
+      'close',
+      'open',
+      'close'
+    ]);
+  });
+
+  it('should draw another song in the open menu, and open a new one when it cannot', async () => {
+    const tracks = ['First', 'Second', 'Third'].map(title => ({ ...track, title, trackId: title }));
+    let playing = 0;
+    const player = {
+      ...fakePlayer('spotify', 'playing'),
+      state: async () => ({ state: 'playing', volume: 50, track: tracks[playing] })
+    };
+    const titles = menu => /<b>(\w+)<\/b>/.exec(menu.message)[1];
+    const log = [];
+    let dismiss;
+    const view = () => expect.fail('no second menu');
+    view.open = menu => {
+      log.push(`open ${titles(menu)}`);
+      setTimeout(() => (playing < 2 ? (playing += 1) : dismiss(null)), 10);
+      return {
+        next: () => new Promise(resolve => (dismiss = resolve)),
+        update: async next => {
+          log.push(`update ${titles(next)}`);
+          if (playing < 2) {
+            setTimeout(() => (playing += 1), 10);
+            return true;
+          }
+          return false;
+        },
+        close: async () => {}
+      };
+    };
+    await menuWith({ players: [player], view, follow: 2 }).open();
+    expect(log).to.deep.equal(['open First', 'update Second', 'update Third', 'open Third']);
+  });
+
   it('should format times as m:ss', () => {
     expect(clock(0)).to.equal('0:00');
     expect(clock(354.44)).to.equal('5:54');

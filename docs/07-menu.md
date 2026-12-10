@@ -70,8 +70,9 @@ Smart Shuffle cannot be controlled from here: neither MPRIS nor the Web API expo
 
 ### Following the song
 
-While the menu is open it checks the players once a second; when another track starts (or the other
-player takes over) it closes and opens again with the new song, since rofi cannot update an open menu.
+While the menu is open it checks the players once a second; when another track starts it shows the new
+song in place, and it stays open the same way after a button. It closes and opens again when the other
+player takes over, and on upstream rofi, which cannot change an open menu, for every song and button.
 
 ### Submenus
 
@@ -101,8 +102,14 @@ playlists; groupings without such a playlist are disabled for it.
 mood by default) used on at least `menu.tagMinSongs` songs (5), most used first per field, with the
 song's own values and `menu.extraTags` (values no song has yet) added. `menu.buttons` are pinned first,
 pressed with Alt and their key (`Alt+a`, shown as `M-a`), since plain letters filter. A highlighted tag
-(✓) is one the song has; pressing a tag adds or removes it, and the menu stays open with the song read
-again, so several tags can be changed in a row.
+is one the song has. With the rofi fork the tags have check boxes, the song's own checked: Shift+Enter
+checks or unchecks one, Alt+i flips the ones the filter shows, Alt+n unchecks all, and Enter applies them
+all at once (Escape drops them) and goes back. A pinned tag's key flips that tag, applies and stays. The
+last button, always checked, is there for rofi: with nothing checked Enter would pick the highlighted tag.
+On upstream rofi pressing a tag (✓ when the song has it) adds or removes it and the menu stays open.
+
+A pinned tag's `key` cannot be one rofi already uses with Alt (b, f, S, a digit, period, grave, ...) or
+`i` and `n`; musicman says so when it starts. Without a `key` it gets the next free of `asdjkzcvmwe`.
 
 ```yaml
 menu:
@@ -202,7 +209,18 @@ notifications, since there is no terminal when it is opened from a keybinding.
 
 What the menu needs from rofi, kept in step with `cli/lib/menu/rofi.js` (`runRofi`, `panelView`). It runs on
 upstream rofi and on the fork (njhoffman/rofi, `rofi -version` ending in `+nh.N`, installed on both hosts);
-it uses no fork feature yet (the plans are in TODO.md, section 9).
+it asks `rofi -version` once per menu (`readRofiFork`) and uses these fork features from the build that has
+everything they need (`forkSince`), drawing today's menu on an older one:
+
+| Feature | Fork | Used for |
+| --- | --- | --- |
+| `-persist`, `-control-socket` (nh.10, 11), rows keeping the highlight by `info` (nh.32), `layout` (nh.42), closing when its reader ends (nh.43) | nh.43 | the main menu staying open (`view.open`, `openRofi`) |
+| `-multi-select` with the `selected` row option (nh.51), its keys unbound by default (nh.53) | nh.53 | the tags submenu's check boxes (`multiRows`, `multiPick`) |
+
+The open main menu's socket is `$XDG_RUNTIME_DIR/musicman-menu-<pid>.sock`; a redraw sends `prompt`,
+`message`, `layout` (status and cover) and `rows`. Rows are lines there, so a button's line break is
+`&#10;`. Setting a theme variable (`* { accent }`) over the socket empties it on an open menu (nh.53), so
+another player's color takes a new rofi.
 
 Each menu is one `rofi -dmenu -i -no-custom -format i` with:
 
@@ -218,10 +236,11 @@ Each menu is one `rofi -dmenu -i -no-custom -format i` with:
 
 It reads the exit status: 0 with the picked index on stdout, 1 for Escape, `9 + N` for `kb-custom-N`;
 anything else is an error (shown as a notification). rofi has `kb-custom-1` to `kb-custom-19` only: a 20th
-key is ignored without an error, so a menu binds 19 keys at most.
+key is ignored without an error, so `runRofi` refuses more than 19 (the main menu binds 18 with three
+ratings).
 
 Keys must be free in rofi. A key that another rofi binding already has stops rofi before it opens a window,
-exit 65 ("Binding ... is already bound"). Plain letters are free. Pinned tag buttons are bound as `Alt+<key>`,
+exit 65 ("Binding ... is already bound"); `common/config/rofiKeys.js` lists the ones pinned tags cannot have. Plain letters are free. Pinned tag buttons are bound as `Alt+<key>`,
 and rofi's defaults take these Alt keys: `Alt+b` and `Alt+f` (word left and right), `Alt+S` (screenshot),
 `Alt+period`, `Alt+grave`, `Control+Alt+h`, `Control+Alt+d`, and `Alt+1` to `Alt+0` and `Alt+exclam` to
 `Alt+parenleft` (the defaults of `kb-custom-1` to `kb-custom-19`, which stay set for every N the menu does
