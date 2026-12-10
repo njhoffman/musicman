@@ -3,6 +3,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const yaml = require('js-yaml');
+const { parsePlaylistId } = require('musicman-common/config/validator.js');
+
+const { checkLimit, checkOrder } = require('./songs.js');
 
 /**
  * Smart playlists: named sets of search terms (filters and free text, as musicman search and player play
@@ -12,7 +15,15 @@ const yaml = require('js-yaml');
  *   study: context:Study mood:Upbeat rating:4.5
  *   mazzy: artist:"Mazzy Star" ~mood:Sad
  *
- * A value is a string of terms (quote a value with spaces, field:"some value") or a list of terms.
+ *   best:
+ *     filter: rating:4.5 context:Mellow|Relax
+ *     order: added
+ *     limit: 50
+ *     spotify: true
+ *
+ * A value is a string of terms (quote a value with spaces, field:"some value") or a list of terms, or a map with
+ * them as filter, and optionally order and limit (songs.js), and spotify: true for a playlist kept on
+ * Spotify, which becomes the playlist's URL once it is made (spotify.js).
  * musicman smart save and rm rewrite the file, so comments in it are not kept.
  */
 
@@ -20,7 +31,7 @@ const smartFile = (env = process.env) =>
   path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'musicman', 'smart.yml');
 
 // words that are smart's own actions, so no playlist can take them as a name
-const reservedNames = ['list', 'show', 'save', 'rm'];
+const reservedNames = ['list', 'show', 'save', 'rm', 'push', 'unlink', 'new', 'edit'];
 
 /**
  * Splits a string of terms on whitespace, keeping quoted parts ("..." or '...') together and dropping
@@ -85,8 +96,29 @@ const checkName = name => {
   }
 };
 
+// a preset's settings besides its terms, checked; where names it in an error
+const checkSettings = ({ order, limit, spotify, ...others }, where) => {
+  const [unknown] = _.keys(others);
+  if (unknown) {
+    throw new Error(`Smart playlist ${where} has an unknown setting '${unknown}'`);
+  }
+  if (_.isString(spotify) && !parsePlaylistId(spotify)) {
+    throw new Error(`Smart playlist ${where}: spotify is true or a playlist URL, not '${spotify}'`);
+  }
+  try {
+    return {
+      ...(order ? { order: checkOrder(order) } : {}),
+      ...(limit ? { limit: checkLimit(limit) } : {}),
+      ...(spotify ? { spotify } : {})
+    };
+  } catch (err) {
+    throw new Error(`Smart playlist ${where}: ${err.message}`, { cause: err });
+  }
+};
+
 /**
- * The smart playlists in file, in its order, as [{ name, terms }]; [] when the file does not exist.
+ * The smart playlists in file, in its order, as [{ name, terms, order, limit, spotify }] (the last three only
+ * when set); [] when the file does not exist.
  * Throws for a file that is not a map of names to terms.
  */
 const readPresets = file => {
@@ -103,18 +135,26 @@ const readPresets = file => {
     throw new Error(`${file} should map smart playlist names to search terms`);
   }
   return _.map(_.toPairs(data), ([name, value]) => {
-    const terms = _.isArray(value) ? _.map(value, String) : splitTerms(_.isNil(value) ? '' : value);
+    const { filter, ...settings } = _.isPlainObject(value) ? value : { filter: value };
+    const terms = _.isArray(filter)
+      ? _.map(filter, String)
+      : splitTerms(_.isNil(filter) ? '' : filter);
     if (terms.length === 0) {
       throw new Error(`Smart playlist '${name}' in ${file} has no terms`);
     }
-    return { name: String(name), terms };
+    return { name: String(name), terms, ...checkSettings(settings, `'${name}' in ${file}`) };
   });
 };
 
-// writes presets back (replaced atomically), each one's terms as a string
+// writes presets back (replaced atomically), each one's terms as a string, in a map with its settings
 const writePresets = (file, presets) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const data = _.fromPairs(_.map(presets, ({ name, terms }) => [name, joinTerms(terms)]));
+  const data = _.fromPairs(
+    _.map(presets, ({ name, terms, ...settings }) => [
+      name,
+      _.isEmpty(settings) ? joinTerms(terms) : { filter: joinTerms(terms), ...settings }
+    ])
+  );
   const temporary = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temporary, presets.length ? yaml.dump(data, { lineWidth: -1 }) : '');
   fs.renameSync(temporary, file);

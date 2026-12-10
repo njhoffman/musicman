@@ -281,7 +281,14 @@ describe('Completion', () => {
           expect(hits['musicman shuffle ']).to.deep.include(['liked']);
           expect(hits['musicman shuffle ']).to.deep.include(['\\[Rock\\]\\ Folk-Rock']);
           expect(hits['musicman spotify ']).to.deep.equal([['shuffle', 'repeat']]);
-          expect(hits['musicman smart ']).to.deep.include(['list', 'show', 'save', 'rm']);
+          expect(hits['musicman smart ']).to.deep.include([
+            'list',
+            'show',
+            'save',
+            'rm',
+            'push',
+            'unlink'
+          ]);
           expect(hits['musicman smart ']).to.deep.include(['study', 'night-drive.2']);
           expect(hits['musicman spotify repeat ']).to.deep.equal([
             ['off', 'playlist', 'track', 'next']

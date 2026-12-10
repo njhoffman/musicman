@@ -139,9 +139,35 @@ musicman smart show study --limit 20  # its songs (--format tsv|json)
 musicman smart study --main --shuffle # play it as the main list, in random order
 musicman smart mazzy                  # play it as a side trip: player back returns
 musicman smart rm mazzy
+musicman smart save calm 'context:Mellow|Relax' rating:4.5 grouping:Indietronica --order=added --limit=50
+musicman smart save calm 'context:Mellow|Relax' --spotify   # also keep it as a playlist on Spotify
+musicman smart push                   # bring those up to date (sync --push does too)
 ```
 
-Names are letters, digits, `_ . -`, and not `list`, `show`, `save`, or `rm`. `save` checks the fields of
+Different fields all have to match. Within one, `a|b` finds songs with either value and, for a field with
+several values (context, mood, picks), `a,b` songs with both; `~` in front leaves songs out. This works
+wherever filters do, `sync.playlists` included; quote the `|` in a shell.
+
+`--order` is `rating`, `added` (newest in the library first), `year`, `popularity`, `artist`, `title`, `album`
+(`-rating` is the other way around), `random`, or `none`; `--limit` keeps the first N songs of that order (0:
+all). Saving a playlist again keeps the settings not given.
+
+`--spotify` makes a private playlist of that name at the next `smart push` or `sync --push`, and each later one
+makes it exactly the songs found then, so changes made to it on Spotify are lost. It is never emptied, songs
+without a Spotify id are left out, and a name Spotify already has a playlist for is refused. `smart unlink` stops
+it, leaving the playlist there. A push of it is not in `musicman undo`.
+
+In `smart.yml` such a playlist is a map:
+
+```yaml
+calm:
+  filter: context:Mellow|Relax rating:4.5
+  order: added
+  limit: 50
+  spotify: true # its URL once it is made
+```
+
+Names are letters, digits, `_ . -`, and not one of smart's own words (`list`, `show`, `save`, `rm`, `push`, `unlink`, `new`, `edit`). `save` checks the fields of
 `field:value` terms and replaces a playlist of that name in place; `save` and `rm` rewrite the file, so
 comments in it are not kept. Playing one is `musicman play` with its terms.
 

@@ -71,7 +71,7 @@ module.exports = {
     func: () => ({ play: true })
   },
   spotify: {
-    description: 'With save, save to a new Spotify playlist',
+    description: 'With save, save to a new Spotify playlist; with smart save, keep it on Spotify',
     alias: '-sp',
     func: () => ({ spotify: true })
   },
@@ -339,6 +339,16 @@ module.exports = {
     func: (used, optionList, i) => {
       used.push(optionList[i + 1]);
       return { only: optionList[i + 1] };
+    }
+  },
+  order: {
+    description: 'smart save: the order of the songs',
+    alias: '-or',
+    value: 'order',
+    examples: ['--order=added', '--order=-rating'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { order: optionList[i + 1] };
     }
   },
   all: {

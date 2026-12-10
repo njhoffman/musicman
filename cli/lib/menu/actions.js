@@ -68,7 +68,7 @@ const libraryGroupings = (db, frameId) =>
 const groupingTargets = config =>
   _.compact(
     _.map(playlistTargets(config), ({ id, filter }) => {
-      const match = /^grouping:(\S+)$/i.exec(_.trim(filter));
+      const match = /^grouping:([^\s|]+)$/i.exec(_.trim(filter));
       return match ? { value: match[1], id } : null;
     })
   );

@@ -25,6 +25,9 @@ describe('Smart command', () => {
   });
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
+  let queued;
+  let client;
+
   // runs smart with a fake search (mood:Nothing matches no song) and a recording player and stdout
   const runSmart = async (terms, switches = {}) => {
     const written = [];
@@ -34,8 +37,10 @@ describe('Smart command', () => {
       config,
       file,
       find: async ({ terms: searched }) => (searched.includes('mood:Nothing') ? [] : songs),
+      client,
       player: async args => {
         played.push(args.options);
+        queued = args.find;
         return { source: 'mpd', action: 'play' };
       },
       out: { write: text => written.push(text) }
@@ -115,5 +120,122 @@ describe('Smart command', () => {
         switches: { shuffle: true, main: true }
       }
     ]);
+  });
+
+  it('should keep an order and a limit, and find and play the songs by them', async () => {
+    const save = ['save', 'best', 'context:Study|Drive'];
+    const { result } = await runSmart(save, { order: 'rating', limit: '2' });
+    expect(result).to.include({ order: 'rating', limit: 2, songs: 2 });
+    expect(fs.readFileSync(file, 'utf8')).to.include('filter: context:Study|Drive');
+    expect(readPresets(file)[2]).to.deep.equal({
+      name: 'best',
+      terms: ['context:Study|Drive'],
+      order: 'rating',
+      limit: 2
+    });
+    const { out } = await runSmart(['show', 'best'], { format: 'tsv' });
+    expect(out).to.equal('Band\tB\t5\tRated/b.mp3\nBand\tA\t4.5\tRated/a.mp3\n');
+    const { played } = await runSmart(['best']);
+    expect(played[0].switches).to.deep.equal({ straight: true });
+    expect((await queued()).map(([path_]) => path_)).to.deep.equal([
+      '/music/Rated/b.mp3',
+      '/music/Rated/a.mp3'
+    ]);
+    // saved again: the settings stay until they are taken away
+    expect((await runSmart(save)).result).to.include({ order: 'rating', limit: 2 });
+    await runSmart(save, { order: 'none', limit: '0' });
+    expect(readPresets(file)[2]).to.deep.equal({ name: 'best', terms: ['context:Study|Drive'] });
+  });
+
+  it('should refuse a wrong order, limit, rating, or a field given twice', async () => {
+    const reject = async (terms, switches, message) =>
+      runSmart(['save', 'x', ...terms], switches).then(
+        () => expect.fail('should reject'),
+        err => expect(err.message).to.match(message)
+      );
+    await reject(['rating:5'], { order: 'best' }, /order is rating, added/);
+    await reject(['rating:5'], { order: '-random' }, /order is/);
+    await reject(['rating:5'], { limit: '-1' }, /limit is a count/);
+    await reject(['rating:4|5'], {}, /a rating is a number/);
+    await reject(['mood:Sad', 'mood:Calm'], {}, /mood is there twice: mood:a,b/);
+    fs.writeFileSync(file, 'x:\n  filter: rating:5\n  sort: added\n');
+    await reject(['rating:5'], {}, /unknown setting 'sort'/);
+    fs.writeFileSync(file, 'x:\n  filter: rating:5\n  spotify: mine\n');
+    await reject(['rating:5'], {}, /spotify is true or a playlist URL/);
+  });
+
+  describe('on Spotify', () => {
+    const id = 'SmartPlaylist000000000';
+    const url = `https://open.spotify.com/playlist/${id}`;
+    let requests;
+    let inPlaylist;
+    let mine;
+    beforeEach(() => {
+      requests = [];
+      inPlaylist = [];
+      mine = [];
+      client = () => ({
+        get: async () => ({ id: 'me', name: 'study' }),
+        paginate: async address =>
+          address.startsWith('/me/playlists')
+            ? mine
+            : inPlaylist.map(track => ({ item: { id: track, name: track, artists: [] } })),
+        request: async (method, address, body) => {
+          requests.push([method, address, body]);
+          return { id };
+        }
+      });
+    });
+
+    it('should make the playlist once, then keep it the songs found', async () => {
+      await runSmart(['save', 'study', 'context:Study'], { spotify: true });
+      const dry = await runSmart(['push'], { dryRun: true });
+      expect(dry.result[0]).to.include({ action: 'create', skipped: 2 });
+      expect(requests).to.be.empty;
+      await runSmart(['push']);
+      expect(requests.map(([method, address]) => `${method} ${address}`)).to.deep.equal([
+        'POST /me/playlists',
+        `PUT /playlists/${id}/items`
+      ]);
+      expect(requests[1][2]).to.deep.equal({ uris: ['spotify:track:ta'] });
+      expect(readPresets(file)[0]).to.deep.include({ name: 'study', spotify: url });
+
+      requests.length = 0;
+      inPlaylist = ['other', 'ta'];
+      expect((await runSmart(['push', 'study'])).result[0].action).to.equal('update');
+      expect(requests).to.have.length(1);
+      inPlaylist = ['ta'];
+      expect((await runSmart(['push'])).result[0].action).to.equal('none');
+      expect(requests).to.have.length(1);
+      // replaced: the playlist stays its own
+      await runSmart(['save', 'study', 'mood:Nothing']);
+      expect(readPresets(file)[0].spotify).to.equal(url);
+      // and is not emptied
+      expect((await runSmart(['push'])).result[0].action).to.equal('empty');
+      expect(requests).to.have.length(1);
+      await runSmart(['unlink', 'study']);
+      expect(readPresets(file)[0]).to.deep.equal({ name: 'study', terms: ['mood:Nothing'] });
+      expect((await runSmart(['push'])).result).to.deep.equal([]);
+    });
+
+    it('should leave playlists that are not its own alone', async () => {
+      await runSmart(['save', 'study', 'context:Study'], { spotify: true });
+      mine = [{ id: 'x', name: 'Study', owner: { id: 'me' } }];
+      const [taken] = (await runSmart(['push'])).result;
+      expect(taken.error).to.match(/already has a playlist with that name/);
+      config.sync = { playlists: [{ filter: 'context:Study', playlist: url }] };
+      try {
+        fs.writeFileSync(file, `study:\n  filter: context:Study\n  spotify: ${url}\n`);
+        expect((await runSmart(['push'])).result[0].error).to.match(/one of sync.playlists/);
+      } finally {
+        delete config.sync;
+      }
+      expect(requests).to.be.empty;
+      fs.writeFileSync(file, 'study: context:Study\n');
+      await runSmart(['push', 'study']).then(
+        () => expect.fail('should reject'),
+        err => expect(err.message).to.match(/not kept on Spotify/)
+      );
+    });
   });
 });

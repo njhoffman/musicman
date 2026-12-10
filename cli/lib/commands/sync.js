@@ -33,6 +33,7 @@ const {
 const { mirrorToPhone } = require('../sync/phone.js');
 const { membershipChanges } = require('../sync/membership.js');
 const { pushPlan } = require('../sync/push.js');
+const { smartFile } = require('../smart/presets.js');
 const { buildManifest, writeManifest } = require('../sync/pull.js');
 const { downloadedFiles, manifestPath, readManifest } = require('../sync/download.js');
 const {
@@ -571,9 +572,13 @@ const runExport = async ({ config, plan, dryRun, connect, confirmLiked = false }
   return { exported, counts, phone: await runPhone({ config, exported, dryRun, connect }) };
 };
 
+// smart requires the player, so it is loaded when there is something to push
+const pushSmartPlaylists = args => require('./smart.js').pushPresets(args);
+
 const runPlan = async ({
   client,
   config,
+  env = process.env,
   push = false,
   pull = false,
   prune = false,
@@ -614,6 +619,18 @@ const runPlan = async ({
           verbose: Boolean(switches.verbose)
         })
       : undefined;
+    const smart = push
+      ? await pushSmartPlaylists({
+          file: smartFile(env),
+          config,
+          client: () => client,
+          dryRun,
+          confirm: changes =>
+            confirm(
+              `Rewrite ${changes.length} smart playlists on Spotify (${_.map(changes, 'preset.name').join(', ')})?`
+            )
+        })
+      : undefined;
     const pulled = pull ? await runPull({ config, plan, dryRun, confirm }) : undefined;
     const exported = exportFiles
       ? await runExport({ config, plan, dryRun, confirmLiked })
@@ -622,7 +639,7 @@ const runPlan = async ({
     if (!dryRun) {
       recordSynced(db, syncPlan(db, config, songTargets(await librarySongs(config), config)));
     }
-    return { plan, pushed, pulled, exported };
+    return { plan, pushed, pulled, exported, ...(smart ? { smart } : {}) };
   } finally {
     db.close();
   }
@@ -1475,7 +1492,8 @@ const syncCommand = async ({
     if (!status.loggedIn) {
       return status;
     }
-    const { plan, pushed, pulled, exported } = await runPlan({
+    const { plan, pushed, pulled, exported, smart } = await runPlan({
+      env,
       client: status.client,
       config,
       push: Boolean(switches.push),
@@ -1487,7 +1505,14 @@ const syncCommand = async ({
       confirm,
       switches
     });
-    return { ..._.omit(status, 'client'), plan, pushed, pulled, exported };
+    return {
+      ..._.omit(status, 'client'),
+      plan,
+      pushed,
+      pulled,
+      exported,
+      ...(smart ? { smart } : {})
+    };
   } catch (err) {
     logger.error(err.message);
     logger.logToFile('error', err.stack);

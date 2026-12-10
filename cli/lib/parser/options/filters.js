@@ -6,6 +6,17 @@ const parseRating = (rating, type) => ({
   exclude: type === 'exclude'
 });
 
+// one value of a filter: a list for a multi value field, whose items a song needs all of; an empty
+// value matches songs without the field, multi value or not
+const parseValue = (text, multi) =>
+  multi && text !== '' ? text.split(',').map(item => item.trim()) : text;
+
+// field:a|b is { any: [a, b] }, for songs that match either
+const parseField = (text, multi) =>
+  text.includes('|')
+    ? { any: text.split('|').map(item => parseValue(item.trim(), multi)) }
+    : parseValue(text, multi);
+
 const parseFilters = (optionList, config, commandName) => {
   const filters = {
     include: {},
@@ -14,7 +25,8 @@ const parseFilters = (optionList, config, commandName) => {
   };
 
   optionList.forEach(option => {
-    const [key, val] = option.split(':');
+    const [key, ...rest] = option.split(':');
+    const val = rest.length ? rest.join(':') : undefined;
     const filterKey = key.replace(/^~/, '');
     const tagConfig = _.find(config.library.tags, { name: filterKey });
     const tagValue = `${val}`.replace(/"/g, '');
@@ -26,13 +38,7 @@ const parseFilters = (optionList, config, commandName) => {
     } else if (filterKey === 'rating') {
       filters.rating = parseRating(tagValue, type);
     } else if (tagConfig) {
-      // an empty value matches songs without the field, multi value or not
-      if (tagConfig.multi && tagValue !== '') {
-        filters[type][filterKey] = tagValue.split(',').map(tv => tv.trim());
-      } else {
-        // just assign whole string if not a multi field
-        filters[type][filterKey] = tagValue;
-      }
+      filters[type][filterKey] = parseField(tagValue, tagConfig.multi);
     }
   });
   return filters;

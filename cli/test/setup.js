@@ -13,6 +13,8 @@ chai.use(sinonChai);
 // files published for other programs (now-playing, the player back point) go to a directory of the run,
 // never the session's $XDG_RUNTIME_DIR/musicman
 process.env.XDG_RUNTIME_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-test-runtime-'));
+// nor are the user's own smart playlists (smart.yml) read or written
+process.env.XDG_CONFIG_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-test-config-'));
 
 global.sinon = sinon;
 global.expect = chai.expect;

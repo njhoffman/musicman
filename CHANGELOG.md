@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Filters take `a|b` for songs with either value (`context:Mellow|Relax`), in every command and in `sync.playlists`.
+- Smart playlists can have an order (`--order=added`) and a limit (`--limit=50`), and be kept on Spotify
+  (`--spotify`, brought up to date by `musicman smart push` and `sync --push`).
+
 ## [1.115.0] - 2026-12-10
 
 ### Added

@@ -79,6 +79,13 @@ describe('Database Search Prefilter', () => {
     expect(match({ include: { mood: '' } })).to.deep.equal(['c.mp3']);
   });
 
+  it('should match any of several values, unless one cannot be put in SQL', () => {
+    const any = (field, ...values) => match({ include: { [field]: { any: values } } });
+    expect(any('artist', 'doors', 'nobody')).to.deep.equal(['a.mp3']);
+    expect(any('mood', ['mellow'], '')).to.deep.equal(['a.mp3', 'c.mp3']);
+    expect(any('artist', 'doors', 'Bj\u00f6rk')).to.equal(null);
+  });
+
   it('should match rating ranges', () => {
     expect(match({ include: {}, rating: { min: '4.5', max: null } })).to.deep.equal(['a.mp3']);
     expect(match({ include: {}, rating: { min: '3', max: '4' } })).to.deep.equal(['b.mp3']);

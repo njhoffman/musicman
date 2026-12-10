@@ -22,11 +22,14 @@ const filterRating = (rating, { min, max, exclude }) => {
 /**
  * Whether a song's value of one field matches a filter value: an empty filter matches an empty field,
  * a list (multi value fields) matches when every item is one of the field's values, and text matches
- * as a case-insensitive substring. Each item of a list is tested on its own, so exclude (negate) means
+ * as a case-insensitive substring; { any: [...] } when one of its values does. Each item of a list is tested on its own, so exclude (negate) means
  * none of them is present, not that some is missing.
  */
 const fieldMatches = (filterValue, metaValue, negate) => {
   const test = matched => (negate ? !matched : matched);
+  if (_.isPlainObject(filterValue)) {
+    return test(filterValue.any.some(value => fieldMatches(value, metaValue, false)));
+  }
   if (filterValue === '') {
     return test(_.isEmpty(metaValue));
   }

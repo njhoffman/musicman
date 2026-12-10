@@ -7,6 +7,25 @@ const likeContains = value => `%${value.replace(/[\\%_]/g, char => `\\${char}`)}
 
 const hasFrame = 'EXISTS (SELECT 1 FROM song_tags t WHERE t.song_id = s.id AND t.frame_id = ?';
 
+// the SQL condition of one filter value of a field, null when there is none
+const fieldCondition = (frameId, value) => {
+  if (value === '') {
+    return { sql: `NOT ${hasFrame})`, params: [frameId] };
+  }
+  if (_.isArray(value)) {
+    const items = _.filter(value, isAscii);
+    return items.length
+      ? {
+          sql: `(${_.map(items, () => `${hasFrame} AND t.value = ? COLLATE NOCASE)`).join(' AND ')})`,
+          params: _.flatMap(items, item => [frameId, item])
+        }
+      : null;
+  }
+  return isAscii(value)
+    ? { sql: `${hasFrame} AND t.value LIKE ? ESCAPE '\\')`, params: [frameId, likeContains(value)] }
+    : null;
+};
+
 /**
  * Paths of stored songs that can match the search, as a superset of what the JavaScript filters
  * (metadata/filter.js) and free text matching accept; null when nothing narrows the search.
@@ -23,17 +42,13 @@ const matchingPaths = (db, { config, filters = {}, words = [] }) => {
     if (!frameId) {
       return;
     }
-    if (value === '') {
-      conditions.push(`NOT ${hasFrame})`);
-      params.push(frameId);
-    } else if (_.isArray(value)) {
-      _.filter(value, isAscii).forEach(item => {
-        conditions.push(`${hasFrame} AND t.value = ? COLLATE NOCASE)`);
-        params.push(frameId, item);
-      });
-    } else if (isAscii(value)) {
-      conditions.push(`${hasFrame} AND t.value LIKE ? ESCAPE '\\')`);
-      params.push(frameId, likeContains(value));
+    // one of several values (any) narrows only when all of them can be put in SQL
+    const alternatives = _.map(_.isPlainObject(value) ? value.any : [value], item =>
+      fieldCondition(frameId, item)
+    );
+    if (_.every(alternatives)) {
+      conditions.push(`(${_.map(alternatives, 'sql').join(' OR ')})`);
+      params.push(..._.flatMap(alternatives, 'params'));
     }
   });
 

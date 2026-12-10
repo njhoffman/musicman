@@ -126,6 +126,29 @@ describe('Metadata Files Filter', async () => {
       expect(filtered).to.have.length(12);
     });
 
+    it('should match songs with any of several values, or with none of them', () => {
+      const songs = [
+        ['both', { mood: 'Sad,Gloomy', artist: 'Low' }],
+        ['one', { mood: 'sad,Calm', artist: 'Nas' }],
+        ['none', { mood: 'Calm', artist: 'Air' }],
+        ['untagged', { artist: 'low' }]
+      ];
+      const names = filters => songs.filter(filterFunc(filters)).map(([name]) => name);
+      const any = { mood: { any: [['Gloomy'], ['Sad', 'Calm']] } };
+      expect(names({ include: any })).to.deep.equal(['both', 'one']);
+      expect(names({ exclude: any })).to.deep.equal(['none', 'untagged']);
+      expect(names({ include: { mood: { any: ['', ['Calm']] } } })).to.deep.equal([
+        'one',
+        'none',
+        'untagged'
+      ]);
+      expect(names({ include: { artist: { any: ['low', 'air'] } } })).to.deep.equal([
+        'both',
+        'none',
+        'untagged'
+      ]);
+    });
+
     it('should need every value to include a song and none of them to exclude it', () => {
       const songs = [
         ['both', { mood: 'Sad,Gloomy' }],
