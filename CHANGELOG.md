@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.113.0] - 2026-12-09
+
 ### Changed
 
 - The tags submenu has check boxes only while you select several: Enter adds or removes one tag right away
@@ -2083,7 +2085,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.112.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.113.0...HEAD
+[1.113.0]: https://github.com/njhoffman/musicman/compare/v1.112.0...v1.113.0
 [1.112.0]: https://github.com/njhoffman/musicman/compare/v1.111.1...v1.112.0
 [1.111.1]: https://github.com/njhoffman/musicman/compare/v1.111.0...v1.111.1
 [1.111.0]: https://github.com/njhoffman/musicman/compare/v1.110.0...v1.111.0
