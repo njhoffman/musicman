@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `musicman musixmatch` took Musixmatch's answer 400 to an ISRC it does not know for a failure, and four in a row
+  stopped the run; it now looks the song up by name.
+
 ## [1.118.0] - 2026-12-10
 
 ### Added

@@ -141,6 +141,14 @@ describe('Musixmatch', () => {
     expect(written).to.not.have.property('/music/b.mp3');
   });
 
+  it('should take a 400 for an ISRC it does not know', async () => {
+    answers['track.get isrc:USAAA0000001'] = Object.assign(new Error('400'), { status: 400 });
+    answers['track.get Low'] = track(3, 'A');
+    answers['track.lyrics.analysis.get 3'] = analysis;
+    expect((await runMusixmatch()).musixmatch).to.include({ analysis: 2, failed: 0 });
+    expect(row(1)).to.include({ track_id: 3 });
+  });
+
   it('should take an empty analysis for none, and keep the track', async () => {
     answers['track.lyrics.analysis.get 1'] = { analysis: { moods: null, themes: {} } };
     expect((await runMusixmatch()).musixmatch).to.include({ analysis: 1, track: 1 });
@@ -212,6 +220,10 @@ describe('Musixmatch', () => {
       expect(limit).to.include({ limit: true, until: '2026-12-11', fatal: false });
       expect(limit.message).to.equal('Musixmatch: used up');
       expect(await failing({ code: 5, stderr: '{"error":"plan"}' })).to.include({ fatal: true });
+      expect(await failing({ code: 1, stderr: '{"error":"bad","status":400}' })).to.include({
+        status: 400,
+        fatal: false
+      });
       expect(await failing({ code: 'ENOENT' })).to.include({ fatal: true });
       expect((await failing({ code: 1, stderr: 'oops' })).message).to.equal('Musixmatch: oops');
       expect((await failing({ code: null, killed: true })).message).to.match(/in time/);

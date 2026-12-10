@@ -64,10 +64,18 @@ const isEmptyAnalysis = analysis =>
 const lookUp = async (client, { artist, title, isrc }) => {
   const trackOf = async switches =>
     _.get(await client.call('track.get', {}, switches), 'track', null);
+  // Musixmatch answers some of the ISRCs it does not know with 400 (bad request) rather than nothing
+  const trackOfIsrc = code =>
+    trackOf({ for: `isrc:${code}` }).catch(err => {
+      if (err.status === 400) {
+        return null;
+      }
+      throw err;
+    });
   const code = normalIsrc(isrc);
   const tracks = [];
   if (code) {
-    tracks.push(await trackOf({ for: `isrc:${code}` }));
+    tracks.push(await trackOfIsrc(code));
   }
   if (!_.get(tracks[0], 'has_lyrics_analysis') && artist && title) {
     const named = await trackOf({ artist, title });

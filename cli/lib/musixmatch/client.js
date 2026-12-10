@@ -38,6 +38,7 @@ const callError = ({ code, killed, stderr }) => {
     failure = { error: _.trim(stderr) || (killed ? 'no answer in time' : `exit code ${code}`) };
   }
   return Object.assign(new Error(`Musixmatch: ${failure.error}`), {
+    status: failure.status || null,
     limit: code === limitCode,
     until: failure.until || null,
     fatal: refusedCodes.includes(code)
@@ -46,7 +47,7 @@ const callError = ({ code, killed, stderr }) => {
 
 /**
  * call(method, params, switches): the body of Musixmatch's answer, null when it has none. A failure throws
- * with limit (a daily limit is reached, until when) or fatal (no sleeve, no key, or not in the plan) set,
+ * with Musixmatch's status, and limit (a daily limit is reached, until when) or fatal (no sleeve, no key, or not in the plan) set,
  * after which further calls fail too. Dependency (tests): run.
  */
 const musixmatchClient = ({ run = runSleeve } = {}) => ({
