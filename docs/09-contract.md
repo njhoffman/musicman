@@ -39,7 +39,8 @@ no header, tabs and line breaks in values turned into spaces:
 `--format json` prints one JSON value; terms come as an array, ready to pass on as arguments:
 
 - `musicman smart --list --format json`: `[{ "name", "terms": [...], "text", "songs", "spotify" }]`, `text`
-  being the terms as one string (the tsv TERMS).
+  being the terms as one string (the tsv TERMS). Also `description` (the terms, order and limit in words), `kept`
+  (whether it is kept on Spotify), and `order` and `limit` when it has them.
 - `musicman smart show NAME --format json [--limit N]`: `{ "name", "terms": [...], "songs", "spotify",
   "tracks": [{ "artist", "title", "rating", "file" }] }`, `rating` a string, empty when unrated.
 

@@ -57,10 +57,28 @@ describe('Smart command', () => {
       terms: ['context:Study', 'rating:4.5'],
       text: 'context:Study rating:4.5',
       songs: 3,
-      spotify: 1
+      spotify: 1,
+      description: 'context:Study rating:4.5',
+      kept: false
     });
+    // text stays the terms alone: programs search with it and save it
+    const url = 'https://open.spotify.com/playlist/SmartPlaylist000000000';
+    fs.writeFileSync(
+      file,
+      `best:\n  filter: rating:5\n  order: added\n  limit: 2\n  spotify: ${url}\n`
+    );
+    const best = await runSmart(['list'], { format: 'json' });
+    expect(JSON.parse(best.out)[0]).to.deep.include({
+      text: 'rating:5',
+      description: 'rating:5, by added, first 2, kept on Spotify',
+      order: 'added',
+      limit: 2,
+      spotify: 1,
+      kept: true
+    });
+    expect((await runSmart([], { format: 'tsv' })).out).to.equal('best\trating:5\t2\t1\n');
     const listed = await runSmart(['show'], { list: true });
-    expect(listed.result).to.have.length(2);
+    expect(listed.result).to.have.length(1);
   });
 
   it('should build presets in a terminal only', async () => {

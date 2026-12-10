@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `musicman smart --list --format tsv|json` gives a smart playlist's terms alone again, without its order and limit,
+  which fzx would have saved as search terms. JSON has those in `description`, and `kept` for one on Spotify.
+
 ## [1.117.0] - 2026-12-10
 
 ### Added

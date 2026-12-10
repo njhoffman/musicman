@@ -118,7 +118,15 @@ const listPresets = async ({ presets, config, find, format, out, file }) => {
   const rows = [];
   for (const preset of presets) {
     const { songs, spotify } = await presetSongs(preset, config, find);
-    rows.push({ ...preset, text: describePreset(preset), songs: songs.length, spotify });
+    rows.push({
+      ...preset,
+      text: joinTerms(preset.terms),
+      songs: songs.length,
+      spotify,
+      // as the filter, the order, the limit: what a person reads (text is the terms alone, to search with)
+      description: describePreset(preset),
+      kept: Boolean(preset.spotify)
+    });
   }
   if (format === 'tsv') {
     out.write(tsv(_.map(rows, row => [row.name, row.text, row.songs, row.spotify])));
@@ -130,7 +138,7 @@ const listPresets = async ({ presets, config, find, format, out, file }) => {
     const width = _.max(_.map(rows, row => row.name.length));
     _.each(rows, row =>
       logger.info(
-        `${row.name.padEnd(width)}  ${row.text}  (${plural(row.songs, 'song')}, ${row.spotify} on Spotify)`
+        `${row.name.padEnd(width)}  ${row.description}  (${plural(row.songs, 'song')}, ${row.spotify} on Spotify)`
       )
     );
   }
