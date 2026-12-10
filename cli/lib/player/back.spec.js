@@ -99,14 +99,16 @@ describe('Player back', () => {
       expect(captured.point.mpd).to.deep.equal(snapshot);
     });
 
-    it('should remember nothing new when the player plays nothing, keeping a saved point', async () => {
-      expect(
-        await captureBack({
-          db,
-          player: mpdPlayer(snapshot),
-          status: { state: 'stopped', track: null }
-        })
-      ).to.deep.equal({ keep: true });
+    it('should remember the MPD queue, stopped, when nothing plays, keeping a saved point', async () => {
+      const status = { state: 'stopped', track: null };
+      const { point } = await captureBack({ db, player: mpdPlayer(snapshot), status });
+      expect(point).to.include({ source: 'mpd', stopped: true });
+      expect(point.mpd).to.deep.equal(snapshot);
+      setMeta(db, backKey, point);
+      expect(await captureBack({ db, player: mpdPlayer(snapshot), status })).to.deep.equal({
+        keep: true
+      });
+      setMeta(db, backKey, null);
       expect(commitBack(db, { keep: true }, { source: 'mpd', ids: ['/music/x.mp3'] })).to.equal(
         null
       );

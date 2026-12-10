@@ -292,6 +292,16 @@ shuffle:
   # few to see the handoff within minutes
   listSize: 1000
 
+# musicman play: search results as a temporary playlist in MPD, then back to what played before
+player:
+  search:
+    # straight (as found) or shuffle (random order, each song once); --straight and --shuffle for one play
+    order: straight
+    # off, playlist or track: repeating goes on until musicman back (--repeat=MODE for one play)
+    repeat: "off"
+    # go back by itself when the songs end (--return and --stay for one play)
+    backWhenDone: true
+
 # musicman ui: the management page, served on 127.0.0.1 at this port
 ui:
   port: 6660

@@ -19,7 +19,8 @@ const {
  * where mpd is an mpdPlayer snapshot, spotify what restoreSpotify plays, and side the songs the side trip
  * played (absolute files on MPD, track ids on Spotify). A side trip on the other player (Spotify paused
  * for songs in MPD) adds resume (the Spotify track paused, carried on in place while it still is) and
- * idleMpd (the queue MPD held, put back stopped); returnWhenDone has the notify daemon go back when MPD
+ * idleMpd (the queue MPD held, put back stopped); stopped marks a side trip started with nothing playing,
+ * whose way back is MPD's queue and modes without playing; returnWhenDone has the notify daemon go back when MPD
  * reaches the end of the side trip (notify/backWhenDone.js). A play while a side trip still plays keeps the
  * point, so several side trips in a row return to where the first one started. musicman shuffle (a new
  * main list) and going back clear it.
@@ -146,6 +147,15 @@ const captureOther = async ({ db, saved, player, status, other, client }) => {
   if (onSaved) {
     return { keep: true };
   }
+  // the list saved before is still paused where an ended side trip left it
+  const same =
+    saved &&
+    saved.resume &&
+    other.status.state === 'paused' &&
+    saved.resume === resumeKey(other.status.track);
+  if (same) {
+    return { keep: true };
+  }
   const { point } = await captureBack({ db, ...other, client, crossing: true });
   if (!point) {
     return { keep: true };
@@ -157,7 +167,8 @@ const captureOther = async ({ db, saved, player, status, other, client }) => {
 
 /**
  * Before a side trip replaces what player plays: resolves to { keep: true } when it plays the side
- * trip of the saved point (or plays nothing), else to { point } with what it plays now. Throws when
+ * trip of the saved point (or plays nothing), else to { point } with what it plays now; with nothing
+ * saved or playing, MPD's queue is the point. Throws when
  * that cannot be read (the caller warns and keeps the saved point). other ({ player, status }) is the
  * other player when it is playing: the side trip pauses it, so it is what to return to. crossing marks
  * that other player's own capture: Spotify can then be resumed in place, so the Web API failing to say
@@ -168,7 +179,19 @@ const captureBack = async ({ db, player, status, client, other = null, crossing 
   if (other && other.status.track) {
     return captureOther({ db, saved, player, status, other, client });
   }
-  if (!status.track || !playingStates.includes(status.state) || onSideTrip(saved, player, status)) {
+  const idle = !status.track || !playingStates.includes(status.state);
+  if (idle && !saved && player.source === 'mpd') {
+    return {
+      point: {
+        source: 'mpd',
+        savedAt: new Date().toISOString(),
+        track: { title: '', artist: '' },
+        mpd: await player.snapshot(),
+        stopped: true
+      }
+    };
+  }
+  if (idle || onSideTrip(saved, player, status)) {
     return { keep: true };
   }
   const base = {
@@ -216,6 +239,35 @@ const commitBack = (db, captured, side, env = process.env, { returnWhenDone = fa
   return stored;
 };
 
+// counts songs added to a side trip in MPD as part of it; false when there is none
+const extendSide = (db, files, env = process.env) => {
+  const point = getMeta(db, backKey);
+  if (!point || _.get(point, 'side.source') !== 'mpd') {
+    return false;
+  }
+  const side = { ...point.side, ids: _.uniq([...point.side.ids, ...files]) };
+  storeBack(db, { ...point, side }, env);
+  return true;
+};
+
+/**
+ * Ends a side trip in MPD without going back, when something else was started in Spotify by hand: MPD
+ * stops and gets the queue it held before. Resolves to whether there was one.
+ */
+const abandonSideTrip = async ({ db, mpd, env = process.env }) => {
+  const point = getMeta(db, backKey);
+  if (!point || _.get(point, 'side.source') !== 'mpd') {
+    return false;
+  }
+  storeBack(db, null, env);
+  await mpd.stop();
+  const queue = point.idleMpd || point.mpd;
+  if (queue) {
+    await mpd.restore(queue, { play: false });
+  }
+  return true;
+};
+
 // carries Spotify on where a side trip on MPD paused it; false when it no longer is at that track
 const resumeSpotify = async (spotify, point) => {
   if (!spotify || !point.resume) {
@@ -251,7 +303,7 @@ const restorePoint = async (point, { db, mpd, spotify, client, hostname }) => {
       throw new Error('MPD is not available');
     }
     await endSideTrip(point, { mpd, spotify });
-    return mpd.restore(point.mpd);
+    return point.stopped ? mpd.restore(point.mpd, { play: false }) : mpd.restore(point.mpd);
   }
   await endSideTrip(point, { mpd, spotify });
   if (await resumeSpotify(spotify, point)) {
@@ -300,9 +352,12 @@ const goBack = async ({ db, mpd, spotify, client, hostname, env = process.env })
 };
 
 module.exports = {
+  abandonSideTrip,
   backKey,
+  extendSide,
   forgetBack,
   readBack,
+  resumeKey,
   storeBack,
   captureBack,
   captureSpotify,

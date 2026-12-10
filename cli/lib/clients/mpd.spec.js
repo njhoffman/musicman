@@ -226,6 +226,9 @@ describe('MPD Client', () => {
       const playing = fakeClient([{ state: 'play', song: '4' }]);
       expect(await queueNext({}, ['a.mp3', 'b.mp3'], { connect: async () => playing })).to.equal(2);
       expect(playing.lists).to.deep.equal([['add "a.mp3" "+0"', 'add "b.mp3" "+1"']]);
+      const random = fakeClient([{ state: 'play', song: '4', random: '1' }]);
+      await queueNext({}, ['a.mp3', 'b.mp3'], { connect: async () => random });
+      expect(random.lists[0].slice(2)).to.deep.equal(['prio "255" "5"', 'prio "254" "6"']);
       const stopped = fakeClient([{ state: 'stop' }]);
       await queueNext({}, ['a.mp3'], { connect: async () => stopped });
       expect(stopped.lists).to.deep.equal([['add "a.mp3"']]);

@@ -96,15 +96,25 @@ describe('Search Command', () => {
     expect(await run([])).to.deep.equal({ results: [] });
   });
 
-  it('Should add results to the MPD queue with --add', async () => {
-    const { queued } = await run(['mood:Happy'], { add: true });
-    expect(queued).to.equal(1);
-    expect(mpd.commands).to.deep.equal(['add "1 minute of silence.mp3"']);
-  });
-
-  it('Should replace the MPD queue and play results with --play', async () => {
-    const { results, queued } = await run(['mood:Happy'], { play: true });
-    expect(queued).to.equal(results.length);
-    expect(mpd.commands).to.deep.equal(['clear', 'add "1 minute of silence.mp3"', 'play']);
+  it('Should add results with --add and play them with --play, through the player', async () => {
+    const played = [];
+    const player = async ({ options: { terms, switches }, readInput }) => {
+      played.push([terms, switches, await readInput()]);
+      return { result: { count: 1 } };
+    };
+    const file = path.join(config.mpd.baseDirectory, '1 minute of silence.mp3');
+    for (const switches of [{ add: true }, { play: true }]) {
+      const { queued } = await search.func({
+        target: config.mpd.baseDirectory,
+        options: options(['mood:Happy'], switches),
+        config,
+        player
+      });
+      expect(queued).to.equal(1);
+    }
+    expect(played).to.deep.equal([
+      [['add'], { files: true }, file],
+      [['play'], { files: true }, file]
+    ]);
   });
 });

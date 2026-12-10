@@ -37,7 +37,8 @@ const completionModel = ({
   // words a switch value completes, by its placeholder
   const valueWords = {
     format: { words: formats },
-    fields: { words: fieldNames, separator: ',' }
+    fields: { words: fieldNames, separator: ',' },
+    repeat: { words: ['off', 'playlist', 'track'] }
   };
   const switches = _.mapValues(
     { ...switchMap, ...globalSwitches },

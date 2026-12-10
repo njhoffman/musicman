@@ -86,6 +86,20 @@ const configSchema = {
       icons: { type: 'boolean', required: false }
     }
   },
+  player: {
+    type: 'object',
+    properties: {
+      search: {
+        type: 'object',
+        required: false,
+        properties: {
+          order: { type: 'string', enum: ['straight', 'shuffle'], required: false },
+          repeat: { type: 'string', enum: ['off', 'playlist', 'track'], required: false },
+          backWhenDone: { type: 'boolean', required: false }
+        }
+      }
+    }
+  },
   shuffle: {
     type: 'object',
     properties: {

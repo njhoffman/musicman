@@ -5,11 +5,28 @@ const path = require('path');
 const { reportErrors } = require('./common.js');
 const { findSongs } = require('./search.js');
 const { playTracks } = require('./shuffle.js');
-const { queueSongs } = require('../clients/mpd.js');
-const { openLibrary } = require('../db/index.js');
-const { captureBack, commitBack, forgetBack, goBack, readBack } = require('../player/back.js');
+const { queueNext, queueSongs } = require('../clients/mpd.js');
+const { openLibrary, setMeta } = require('../db/index.js');
+const {
+  captureBack,
+  commitBack,
+  extendSide,
+  forgetBack,
+  goBack,
+  readBack,
+  resumeKey
+} = require('../player/back.js');
 const { backFile, peekData, peekText, publishBack } = require('../player/backFile.js');
-const { shuffleOrder } = require('../spotify/shuffle.js');
+const {
+  findPlaylist,
+  playlistIdOf,
+  playlistTracks,
+  shuffleOrder,
+  userPlaylists
+} = require('../spotify/shuffle.js');
+const { localSpotifyIds } = require('../sync/plan.js');
+const { playlistBatch, playlistRequest } = require('../sync/push.js');
+const { detourKey, readDetour } = require('../player/detour.js');
 const { clock } = require('../menu/menu.js');
 const {
   choosePlayer,
@@ -29,8 +46,8 @@ const usage = [
   '  shuffle on|off|toggle          repeat off|playlist|track|next',
   '  queue [count]                  play <terms>   add <terms>   (search terms: field:value, text)',
   '  back                           return to what played before the last play <terms>',
-  '  play and add: --shuffle (random order), --files (paths on stdin, MPD); play: --main (forget back)',
-  '  play in MPD: --return (go back by itself when the songs end)',
+  '  play and add: --shuffle (random order), --files (paths on stdin); add: --to=PLAYLIST (Spotify)',
+  '  play: --straight, --repeat=off|playlist|track, --stay (no return at the end), --main (forget back)',
   '  back --peek [--format json]    print the back point; --peek --path: the file it is published to'
 ].join('\n');
 
@@ -233,52 +250,170 @@ const songsOfFiles = (text, config, exists = fs.existsSync) => {
   return _.map(_.filter(resolved, 'known'), ({ file }) => [file, {}]);
 };
 
+// how search results play: the player.search settings, with the switches of one play over them
+const searchSettings = (config, switches) => {
+  const settings = _.get(config, 'player.search') || {};
+  let order = settings.order || 'straight';
+  if (switches.shuffle || switches.straight) {
+    order = switches.shuffle ? 'shuffle' : 'straight';
+  }
+  return {
+    order,
+    // yaml reads a bare off as false
+    repeat: switches.repeat || settings.repeat || 'off',
+    backWhenDone: switches.stay
+      ? false
+      : Boolean(switches.return) || settings.backWhenDone !== false
+  };
+};
+
+// MPD's modes for a temporary playlist: in the order queued, repeating as asked
+const tripModes = repeat => ({
+  random: 0,
+  repeat: repeat === 'off' ? 0 : 1,
+  single: repeat === 'track' ? 1 : 0,
+  consume: 0
+});
+
+// songs with the Spotify ids the library has for their files (those of --files come without tags)
+const withSpotifyIds = (songs, openDb, config) => {
+  const db = openDb();
+  if (!db) {
+    return songs;
+  }
+  try {
+    const ids = localSpotifyIds(db, config);
+    return _.map(songs, ([file, meta]) => [
+      file,
+      { ...meta, sp_track_id: (meta && meta.sp_track_id) || ids.get(file) }
+    ]);
+  } finally {
+    db.close();
+  }
+};
+
 /**
- * Plays (replace) or queues songs (search results or --files, [file, meta] pairs): on MPD by their
- * files, on Spotify by their Spotify ids through the Web API (Premium and a Connect device; songs
- * without an id are left out).
+ * Plays songs ([file, meta] pairs) instead of what plays: on MPD by their files (in modes, when given),
+ * on Spotify by their Spotify ids through the Web API (Premium and a Connect device; songs without an
+ * id are left out). onLoaded gets the files or ids playing.
  */
-const loadSongs = async ({
-  player,
-  songs,
-  replace,
-  config,
-  client,
-  queue,
-  play,
-  onLoaded = () => {}
-}) => {
+const playSongs = async ({ player, songs, config, client, queue, play, modes, onLoaded }) => {
   if (player.source === 'mpd') {
     const baseDirectory = path.resolve(config.mpd.baseDirectory);
     const count = await queue(
       config.mpd,
       _.map(songs, ([file]) => path.relative(baseDirectory, file)),
-      { replace }
+      { replace: true, ...(modes ? { modes } : {}) }
     );
-    onLoaded(_.map(songs, ([file]) => file));
-    logger.info(`${replace ? 'Playing' : 'Added'} ${plural(count, 'song')} in MPD`);
+    onLoaded(_.map(songs, 0));
+    logger.info(`Playing ${plural(count, 'song')} in MPD`);
     return { source: 'mpd', count };
   }
   const { ids, missing } = spotifyIds(songs);
   if (ids.length === 0) {
     throw new Error(`None of the ${plural(songs.length, 'matching song')} has a Spotify id`);
   }
+  const { device, count } = await play(client(), ids);
+  onLoaded(ids.slice(0, count));
   const skipped = missing ? ` (${plural(missing, 'song')} without a Spotify id left out)` : '';
-  if (replace) {
-    const { device, count } = await play(client(), ids);
-    onLoaded(ids.slice(0, count));
-    logger.info(`Playing ${plural(count, 'song')} on ${device}${skipped}`);
-    return { source: 'spotify', count, device };
+  logger.info(`Playing ${plural(count, 'song')} on ${device}${skipped}`);
+  return { source: 'spotify', count, device };
+};
+
+/**
+ * Adds songs to the list that plays, right after the current song: in MPD's queue (at its end when MPD
+ * is stopped; part of the side trip when it plays one), or in Spotify's queue. Songs Spotify does not
+ * have are left to the notify daemon as a detour: it plays them in MPD when the current Spotify track
+ * ends, then goes back (lib/player/detour.js).
+ */
+const addSongs = async ({ player, status, songs, config, client, queue, next, openDb, env }) => {
+  const withDb = use => {
+    const db = openDb();
+    try {
+      return db ? use(db) : null;
+    } finally {
+      if (db) {
+        db.close();
+      }
+    }
+  };
+  if (player.source === 'mpd') {
+    const baseDirectory = path.resolve(config.mpd.baseDirectory);
+    const paths = _.map(songs, ([file]) => path.relative(baseDirectory, file));
+    const current = ['playing', 'paused'].includes(status.state);
+    const count = current
+      ? await next(config.mpd, paths)
+      : await queue(config.mpd, paths, { replace: false });
+    withDb(db => extendSide(db, _.map(songs, 0), env));
+    logger.info(
+      `Added ${plural(count, 'song')} ${current ? 'after the current song in' : 'to'} MPD's queue`
+    );
+    return { source: 'mpd', count };
   }
-  const spotify = client();
+  const known = withSpotifyIds(songs, openDb, config);
+  const { ids } = spotifyIds(known);
+  const local = _.map(
+    _.reject(known, ([, meta]) => meta && meta.sp_track_id),
+    0
+  );
+  const spotify = ids.length ? client() : null;
   for (const id of ids) {
     await spotify.request(
       'POST',
       `/me/player/queue?uri=${encodeURIComponent(`spotify:track:${id}`)}`
     );
   }
-  logger.info(`Added ${plural(ids.length, 'song')} to the Spotify queue${skipped}`);
-  return { source: 'spotify', count: ids.length };
+  if (ids.length) {
+    logger.info(`Added ${plural(ids.length, 'song')} to the Spotify queue`);
+  }
+  let detour = 0;
+  if (local.length && status.track && !player.remote) {
+    withDb(db => {
+      const waiting = readDetour(db);
+      setMeta(db, detourKey, {
+        files: [...(waiting ? waiting.files : []), ...local],
+        after: resumeKey(status.track),
+        at: new Date().toISOString()
+      });
+      detour = local.length;
+    });
+  }
+  if (detour) {
+    logger.info(
+      `${plural(detour, 'song')} not on Spotify will play in MPD after the current track, then Spotify goes on`
+    );
+  } else if (local.length) {
+    logger.warn(`${plural(local.length, 'song')} without a Spotify id left out`);
+  }
+  if (ids.length + detour === 0) {
+    throw new Error(`None of the ${plural(songs.length, 'matching song')} has a Spotify id`);
+  }
+  return { source: 'spotify', count: ids.length, ...(detour ? { detour } : {}) };
+};
+
+// add --to: the songs with a Spotify id into one of the user's playlists, leaving out those it holds
+const addToPlaylist = async ({ name, songs, client }) => {
+  const spotify = client();
+  const id = playlistIdOf(name) || findPlaylist(await userPlaylists(spotify), name).id;
+  const playlist = await playlistTracks(spotify, id);
+  const { ids, missing } = spotifyIds(songs);
+  const added = _.difference(ids, playlist.trackIds);
+  for (const batch of _.chunk(added, playlistBatch)) {
+    await playlistRequest(
+      spotify,
+      'POST',
+      id,
+      _.map(batch, trackId => ({ uri: `spotify:track:${trackId}` }))
+    );
+  }
+  const notes = _.compact([
+    ids.length > added.length && `${ids.length - added.length} already there`,
+    missing && `${missing} not on Spotify left out`
+  ]);
+  logger.info(
+    `Added ${plural(added.length, 'song')} to '${playlist.name}'${notes.length ? ` (${notes.join(', ')})` : ''}`
+  );
+  return { playlistId: id, added: added.length, missing };
 };
 
 // the upcoming tracks: MPD's queue after the song playing, Spotify's (the Web API shows about 20)
@@ -323,7 +458,7 @@ const openBackDb = config => () =>
 /**
  * Plays search results as a side trip: what the player played before is remembered first (see
  * lib/player/back.js), and stored once the songs play, so player back returns there. The other player
- * ({ player, status }, when it is playing) is paused, and is then what player back returns to.
+ * ({ player, status }, when it plays or is the one paused) is paused, and is what player back returns to.
  */
 const playSideTrip = async ({
   player,
@@ -349,7 +484,8 @@ const playSideTrip = async ({
       }
     }
     let side = null;
-    if (other) {
+    const pauses = other && other.status.state === 'playing';
+    if (pauses) {
       await other.player.pause();
     }
     let result;
@@ -358,7 +494,7 @@ const playSideTrip = async ({
         side = { source: player.source, ids };
       });
     } catch (err) {
-      if (other) {
+      if (pauses) {
         await other.player.play();
       }
       throw err;
@@ -368,7 +504,7 @@ const playSideTrip = async ({
     } else if (db && side) {
       const point = commitBack(db, captured, side, env, { returnWhenDone });
       if (returnWhenDone && !point) {
-        logger.warn('Nothing was playing, so --return has nothing to go back to');
+        logger.warn('What played before is not known, so nothing plays when the songs end');
       }
     }
     return result;
@@ -436,6 +572,16 @@ const checkSwitches = (action, args, switches) => {
     switches.shuffle && !loads && '--shuffle goes with play or add',
     switches.files && !loads && '--files goes with play or add',
     switches.main && action !== 'play' && '--main goes with play',
+    ..._.map(
+      ['straight', 'stay', 'repeat'],
+      name => switches[name] && action !== 'play' && `--${name} goes with play`
+    ),
+    switches.repeat &&
+      !repeatCycle.includes(switches.repeat) &&
+      `--repeat takes ${repeatCycle.join(', ')}, not '${switches.repeat}'`,
+    switches.shuffle && switches.straight && '--shuffle or --straight, not both',
+    switches.return && switches.stay && '--return or --stay, not both',
+    switches.to && action !== 'add' && '--to goes with add',
     switches.return && action !== 'play' && '--return goes with play',
     switches.return && switches.main && '--main forgets what --return would go back to',
     switches.peek && action !== 'back' && '--peek goes with back',
@@ -455,11 +601,13 @@ const checkSwitches = (action, args, switches) => {
  * pause, skip, seek, volume, shuffle, repeat, the queue, and playing or queueing search results. Spotify
  * is controlled through MPRIS, except playing and queueing songs and listing its queue (Web API), and
  * Spotify playing on another device (a phone, a speaker) through the Web API player endpoints.
- * play <terms> remembers what played before it, and back returns there (lib/player/back.js).
- * --shuffle plays them in random order, --main as a new main list (no back point), --files the paths on
- * stdin instead of search results (MPD only).
+ * play <terms> plays them as a temporary playlist in MPD (player.search settings, and the switches over
+ * them), remembers what played before it, and back returns there (lib/player/back.js), as the notify
+ * daemon does when the songs end. --main plays them as a new main list (no back point), --files the
+ * paths on stdin instead of search results. add puts songs after the current one, or with --to into a
+ * Spotify playlist.
  * Dependencies (tests): players, client (lazy Spotify user client), find (findSongs), queue
- * (queueSongs), play (playTracks), openDb (the library database or null), readInput (stdin as text),
+ * (queueSongs), next (queueNext), play (playTracks), openDb (the library database or null), readInput (stdin as text),
  * exists (fs.existsSync), random, out (stdout), hostname, settle.
  */
 const playerCommand = async ({
@@ -470,6 +618,7 @@ const playerCommand = async ({
   players = [spotifyPlayer(), mpdPlayer(config), spotifyConnectPlayer({ client })],
   find = findSongs,
   queue = queueSongs,
+  next = queueNext,
   play = playTracks,
   openDb = openBackDb(config),
   readInput = () => readAll(process.stdin),
@@ -497,64 +646,80 @@ const playerCommand = async ({
   if (switches.files && source === 'spotify') {
     throw new Error('--files plays library files, on MPD only: musicman player mpd play --files -');
   }
-  // playing search results with no player named or active goes to MPD
-  const chosen = loading ? await choosePlayer(players) : null;
-  const active = loading && !source ? chosen.active : null;
-  if (switches.files && active && active.player.source === 'spotify') {
-    throw new Error(
-      'Spotify is playing and --files plays library files on MPD only: musicman player mpd play --files -'
-    );
+  const found = async () =>
+    switches.files ? songsOfFiles(await readInput(), config, exists) : songsFor(args, config, find);
+  if (action === 'add' && switches.to) {
+    const listed = await found();
+    return addToPlaylist({
+      name: switches.to,
+      songs: switches.files ? withSpotifyIds(listed, openDb, config) : listed,
+      client
+    });
   }
-  const { player, status } = await pickPlayer(
-    players,
-    source || (loading && (switches.files || !active) ? 'mpd' : null)
-  );
+  // songs to play go to MPD (every library song is a file there); add and --main to the player in use
+  const chosen = loading ? await choosePlayer(players) : null;
+  const toMpd =
+    loading &&
+    !source &&
+    (!chosen.active || (action === 'play' && (switches.files || !switches.main)));
+  const { player, status } = await pickPlayer(players, source || (toMpd ? 'mpd' : null));
   if (switches.return && (!loading || player.source !== 'mpd')) {
-    throw new Error(
-      '--return goes with songs played in MPD: musicman player mpd play --return <terms>'
-    );
+    throw new Error('--return goes with songs played in MPD: musicman play --return <terms>');
   }
   let result = null;
   if (loading) {
-    const found = switches.files
-      ? songsOfFiles(await readInput(), config, exists)
-      : await songsFor(args, config, find);
-    const songs = switches.shuffle ? shuffleOrder(found, random) : found;
-    const load = onLoaded =>
-      loadSongs({
-        player,
-        songs,
-        replace: action === 'play',
-        config,
-        client,
-        queue,
-        play,
-        onLoaded
-      });
+    const settings = searchSettings(config, switches);
+    const main = Boolean(switches.main);
+    const listed = await found();
+    const shuffled = action === 'play' && !main ? settings.order === 'shuffle' : switches.shuffle;
+    const songs = shuffled ? shuffleOrder(listed, random) : listed;
     if (action === 'play') {
+      const onMpd = player.source === 'mpd';
+      // the other player on this computer: two at once would be heard over each other, and what it
+      // plays, or has paused with MPD idle, is what to return to
+      const other =
+        _.find(
+          chosen.all,
+          entry =>
+            entry.player.source !== player.source &&
+            !entry.player.remote &&
+            !entry.stalled &&
+            (entry.status.state === 'playing' || (onMpd && entry === chosen.active))
+        ) || null;
       result = await playSideTrip({
         player,
         status,
         openDb,
         client,
-        load,
-        // the other player on this computer, when it plays: two at once would be heard over each other
-        other:
-          _.find(
-            chosen.all,
-            entry =>
-              entry.player.source !== player.source &&
-              !entry.player.remote &&
-              !entry.stalled &&
-              entry.status.state === 'playing'
-          ) || null,
-        main: Boolean(switches.main),
-        returnWhenDone: Boolean(switches.return),
+        load: onLoaded =>
+          playSongs({
+            player,
+            songs,
+            config,
+            client,
+            queue,
+            play,
+            modes: onMpd && !main ? tripModes(settings.repeat) : null,
+            onLoaded
+          }),
+        other,
+        main,
+        returnWhenDone: onMpd && !main && settings.backWhenDone,
         env
       });
       await wait(settle);
     } else {
-      result = await load();
+      result = await addSongs({
+        player,
+        status,
+        songs,
+        config,
+        client,
+        queue,
+        next,
+        openDb,
+        env
+      });
     }
   } else if (action === 'queue') {
     return listQueue({ player, count: Number(args[0]) || defaultQueueCount, client });
@@ -589,10 +754,31 @@ module.exports = {
   description:
     'Control MPD or the Spotify desktop app: play, pause, skip, seek, volume, queue, play search results and go back',
   usage,
-  switches: ['shuffle', 'main', 'return', 'files', 'peek', 'path', 'format'],
+  switches: [
+    'shuffle',
+    'straight',
+    'repeat',
+    'stay',
+    'return',
+    'main',
+    'to',
+    'files',
+    'peek',
+    'path',
+    'format'
+  ],
   switchHelp: {
-    files: 'With play or add: the files on stdin (paths under the MPD music directory), MPD only',
-    format: 'With back --peek: json'
+    shuffle: 'Play or add the songs in random order',
+    main: 'Play the songs as a new main list: back forgets what played before',
+    peek: 'Print the back point (player, artist, title, saved at) without going back',
+    path: 'Print the file other programs read the back point from (with --peek)',
+    straight: 'Play the songs in the order found (player.search.order: shuffle)',
+    repeat: 'Repeat the songs (off, playlist, or track) until going back',
+    stay: 'Do not go back by itself when the songs end',
+    return: 'Go back to what played before when the songs end (default)',
+    to: 'The Spotify playlist to add the songs to (name or URL)',
+    files: 'Play or add the files on stdin (paths under the MPD music directory)',
+    format: 'json, with --peek'
   },
   completes: ['filters'],
   func: reportErrors(playerCommand),

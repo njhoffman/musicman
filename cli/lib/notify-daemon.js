@@ -1,10 +1,14 @@
+const _ = require('lodash');
 const PrettyError = require('pretty-error');
 
 const { loadConfig } = require('musicman-common/config');
 const logger = require('./utils/logger.js');
 const { getFilteredFiles } = require('./commands/common.js');
+const playerCommand = require('./commands/player.js');
 const { openLibrary } = require('./db/index.js');
 const { backWhenDone } = require('./notify/backWhenDone.js');
+const { detour } = require('./notify/detour.js');
+const { oneAtATime } = require('./notify/oneAtATime.js');
 const { startBar } = require('./notify/barPublisher.js');
 const { likedOnSpotify, localLikes, sharedAnswers } = require('./notify/liked.js');
 const { libraryDb, watchSongs } = require('./notify/notification.js');
@@ -72,8 +76,33 @@ const run = () => {
   const fetchTrackIsrc = fetchIsrc(client);
   const learn = trackId => learnIsrc({ openDb, fetch: fetchTrackIsrc }, trackId);
   bar = startBar(config, { players, openDb, readSong, liked, likes });
-  // returns from a player mpd play --return once MPD has played its songs
+  // returns from a temporary playlist once MPD has played its songs
   const returnBack = backWhenDone({ openDb, ...players, client });
+  const exclude = oneAtATime({ openDb, players });
+  const takeDetour = detour({
+    openDb,
+    spotify: players.spotify,
+    play: files =>
+      playerCommand.run({
+        options: {
+          terms: ['mpd', 'play'],
+          switches: { files: true, straight: true, repeat: 'off', return: true }
+        },
+        config,
+        players: _.values(players),
+        readInput: async () => files.join('\n')
+      })
+  });
+  // one event at a time, so two of them never act on the players at once
+  let queue = Promise.resolve();
+  const follow = source => {
+    queue = queue
+      .then(async () => {
+        await exclude(source);
+        await (source === 'mpd' ? returnBack() : takeDetour());
+      })
+      .catch(err => logger.error(`Following ${source}: ${err.message}`));
+  };
   return watchSongs(config, {
     players,
     openDb,
@@ -86,9 +115,7 @@ const run = () => {
       if (bar) {
         bar.refresh();
       }
-      if (source === 'mpd') {
-        returnBack();
-      }
+      follow(source);
     }
   });
 };

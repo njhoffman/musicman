@@ -6,6 +6,24 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman play <terms>` plays search results as a temporary playlist in MPD and goes back to what played
+  before when they end; `musicman back` goes back at once. `player.search` in the config sets the order
+  (straight or shuffle), repeat, and whether it goes back by itself; `--straight`, `--shuffle`,
+  `--repeat=MODE`, `--stay` and `--return` change it for one play.
+- `musicman add <terms>` adds search results after the song playing, in MPD or Spotify; on Spotify, songs
+  it does not have play in MPD after the current track. `--to=PLAYLIST` adds them to a Spotify playlist.
+- The notify daemon keeps MPD and Spotify from playing together: when one starts, the other is paused.
+
+### Changed
+
+- `player play <terms>`, `smart NAME` and `search --play` play in MPD even when Spotify is in use, return by
+  themselves, and set MPD's random and repeat for the temporary playlist (restored after). Name `spotify`
+  to play there.
+- `player add` and `search --add` add after the current song rather than at the end of the queue.
+- A side trip started with nothing playing, or with Spotify paused, also has a way back.
+
 ## [1.108.0] - 2026-12-09
 
 ### Added

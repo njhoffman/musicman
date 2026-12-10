@@ -50,10 +50,13 @@ rm NAME...` removes them (each exits 1 for a bad name, an unknown field, or an u
 
 Used by the fzx music module; the arguments and their meaning stay as they are:
 
-- `musicman player [mpd|spotify] play [--main] [--shuffle] [--return] TERMS...` and `player [mpd|spotify] add
+- `musicman player [mpd|spotify] play [--main] [--shuffle] [--straight] [--repeat=MODE] [--stay] TERMS...` and `player [mpd|spotify] add
   [--shuffle] TERMS...`: search terms as `musicman search` takes them.
 - `musicman player mpd play --files -` and `player mpd add --files -`: paths under the MPD music
-  directory on stdin, one per line (`--main`, `--shuffle` and `--return` apply).
+  directory on stdin, one per line (the same switches apply; order and repeat are `player.search`'s
+  without them, so pass `--straight` for the order given).
+- `play` without a player goes to MPD (with `--main`, to the player in use) as a temporary playlist that
+  returns by itself; `add` goes after the current song of the player in use (`player add --files -` too).
 - `musicman player back`, `player back --peek [--format json]`, and `player back --peek --path` (prints
   the path of [back](#back)).
 

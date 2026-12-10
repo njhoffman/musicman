@@ -139,6 +139,8 @@ const replaceTracks = async (client, id, trackIds, { onProgress = _.noop } = {})
 };
 
 module.exports = {
+  userPlaylists,
+  playlistTracks,
   ensurePlaylist,
   findPlaylist,
   playlistIdOf,

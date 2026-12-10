@@ -2,7 +2,7 @@ const logger = require('../utils/logger.js');
 const { goBack, onSideTrip, readBack } = require('../player/back.js');
 
 /**
- * Goes back to what played before a side trip started with player mpd play --return, once MPD stops (the
+ * Goes back to what played before a temporary playlist (a side trip with returnWhenDone), once MPD stops (the
  * end of its queue, or stopped by hand; pausing does not count). Only a side trip seen playing is
  * returned from, so a daemon started with MPD stopped (a login) never starts music. Returns check(), for
  * each MPD player event, resolving to whether it went back; checks run one at a time.
@@ -27,7 +27,8 @@ const backWhenDone = ({ openDb, mpd, spotify, client, back = goBack }) => {
       }
       const status = await mpd.state();
       if (status.state === 'playing') {
-        seen = onSideTrip(point, mpd, status) ? point.savedAt : null;
+        // songs added to the queue by other programs still belong to the side trip
+        seen = onSideTrip(point, mpd, status) ? point.savedAt : seen;
         return false;
       }
       if (status.state !== 'stopped' || seen !== point.savedAt) {

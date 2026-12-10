@@ -53,13 +53,20 @@ const commandListSize = 500;
 
 /**
  * Adds songs (paths relative to the MPD music directory) to the queue. With replace the queue is
- * cleared first and playback starts with the new songs.
+ * cleared first and playback starts with the new songs, in modes ({ random: 0, ... }) when given.
  */
-const queueSongs = async (mpdConfig, songPaths, { replace = false } = {}) => {
+const queueSongs = async (mpdConfig, songPaths, { replace = false, modes = {} } = {}) => {
   const mpdClient = await connectMpd(mpdConfig);
   try {
     const adds = songPaths.map(songPath => cmd('add', [songPath]));
-    const commands = replace ? [cmd('clear', []), ...adds, cmd('play', [])] : adds;
+    const commands = replace
+      ? [
+          cmd('clear', []),
+          ..._.map(modes, (value, mode) => cmd(mode, [value])),
+          ...adds,
+          cmd('play', [])
+        ]
+      : adds;
     for (const chunk of _.chunk(commands, commandListSize)) {
       await mpdClient.sendCommandListAsync(chunk);
     }
@@ -100,7 +107,8 @@ const updateFolder = async (
 
 /**
  * Inserts songs (paths relative to the MPD music directory) right after the current song, in order
- * (positions +0, +1, ...); without a current song they are appended. Resolves to how many were queued.
+ * (positions +0, +1, ...); without a current song they are appended. In random mode, where places do not
+ * matter, they get priorities, so they still play next. Resolves to how many were queued.
  */
 const queueNext = async (mpdConfig, songPaths, { connect = connectMpd } = {}) => {
   if (songPaths.length === 0) {
@@ -110,9 +118,17 @@ const queueNext = async (mpdConfig, songPaths, { connect = connectMpd } = {}) =>
   try {
     const status = await mpdClient.sendCommandAsync('status');
     const current = _.has(status, 'song');
-    await mpdClient.sendCommandListAsync(
-      songPaths.map((songPath, i) => cmd('add', current ? [songPath, `+${i}`] : [songPath]))
+    const adds = songPaths.map((songPath, i) =>
+      cmd('add', current ? [songPath, `+${i}`] : [songPath])
     );
+    const first = Number(status.song) + 1;
+    const priorities =
+      current && status.random === '1'
+        ? songPaths.map((songPath, i) => cmd('prio', [Math.max(1, 255 - i), first + i]))
+        : [];
+    for (const chunk of _.chunk([...adds, ...priorities], commandListSize)) {
+      await mpdClient.sendCommandListAsync(chunk);
+    }
     return songPaths.length;
   } finally {
     mpdClient.socket.destroy();

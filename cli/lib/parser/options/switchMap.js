@@ -61,12 +61,12 @@ module.exports = {
     func: () => ({ files: true })
   },
   add: {
-    description: 'Add search results to the MPD queue',
+    description: 'Add search results after the song playing',
     alias: '-a',
     func: () => ({ add: true })
   },
   play: {
-    description: 'Replace the MPD queue with search results and play them',
+    description: 'Play search results as a temporary playlist (musicman play)',
     alias: '-p',
     func: () => ({ play: true })
   },
@@ -81,8 +81,38 @@ module.exports = {
     alias: '-j',
     func: () => ({ main: true })
   },
+  straight: {
+    description: 'With play, play the songs in the order found (player.search.order: shuffle)',
+    alias: '-H',
+    func: () => ({ straight: true })
+  },
+  stay: {
+    description: 'With play, do not go back by itself when the songs end',
+    alias: '-J',
+    func: () => ({ stay: true })
+  },
+  repeat: {
+    description: 'With play, repeat the songs (off, playlist, or track) until going back',
+    alias: '-rp',
+    value: 'repeat',
+    examples: ['--repeat=playlist'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { repeat: optionList[i + 1] };
+    }
+  },
+  to: {
+    description: 'With add, the Spotify playlist to add the songs to (name or URL)',
+    alias: '-to',
+    value: 'playlist',
+    examples: ['--to="Road Trip"'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { to: optionList[i + 1] };
+    }
+  },
   return: {
-    description: 'With player mpd play, go back by itself to what played before when the songs end',
+    description: 'With play, go back by itself to what played before when the songs end (default)',
     alias: '-t',
     func: () => ({ return: true })
   },

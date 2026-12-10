@@ -60,7 +60,7 @@ describe('back when done', () => {
     expect(played).to.equal(0);
   });
 
-  it('should stay when the side trip was never seen playing, or something else plays', async () => {
+  it('should stay when the side trip was never seen playing, but count songs added to it', async () => {
     setMeta(db, backKey, point);
     state = 'stopped';
     expect(await check()).to.equal(false);
@@ -69,8 +69,8 @@ describe('back when done', () => {
     file = '/music/other.mp3';
     await check();
     state = 'stopped';
-    expect(await check()).to.equal(false);
-    expect(played).to.equal(0);
+    expect(await check()).to.equal(true);
+    expect(played).to.equal(1);
   });
 
   it('should keep the point and go on checking when going back fails', async () => {

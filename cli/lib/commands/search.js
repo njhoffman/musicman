@@ -1,8 +1,6 @@
 const _ = require('lodash');
-const path = require('path');
 
 const { getFilteredFiles } = require('./common.js');
-const { queueSongs } = require('../clients/mpd.js');
 const { matchingPaths } = require('../db/search.js');
 const { outputMetadata } = require('../output/index.js');
 const { emitFormatted, songColumns, songOneline, songRecords } = require('../output/emit.js');
@@ -66,7 +64,10 @@ const findSongs = async ({ terms, target, options = { switches: {} }, config }) 
   return _.filter(matched, matchesWords(words));
 };
 
-const searchCommand = async ({ target, options, config }) => {
+// player requires this module for its search, so it is loaded when songs are to play
+const loadInPlayer = args => require('./player.js').run(args);
+
+const searchCommand = async ({ target, options, config, player = loadInPlayer }) => {
   const terms = options.terms || [];
   if (terms.length === 0) {
     logger.warn(
@@ -110,11 +111,12 @@ const searchCommand = async ({ target, options, config }) => {
   const toQueue = selected ? _.filter(results, ([file]) => selected.includes(file)) : results;
   let queued = 0;
   if ((add || play) && toQueue.length > 0) {
-    const baseDirectory = path.resolve(config.mpd.baseDirectory);
-    const songPaths = _.map(toQueue, ([file]) => path.relative(baseDirectory, file));
-    queued = await queueSongs(config.mpd, songPaths, { replace: Boolean(play) });
-    const songs = `${queued} ${queued === 1 ? 'song' : 'songs'}`;
-    logger.info(play ? `Playing ${songs}` : `Added ${songs} to the queue`);
+    const { result } = await player({
+      options: { terms: [play ? 'play' : 'add'], switches: { files: true } },
+      config,
+      readInput: async () => _.map(toQueue, 0).join('\n')
+    });
+    queued = result.count + (result.detour || 0);
   }
   return { results, queued, selected };
 };

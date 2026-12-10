@@ -197,7 +197,7 @@ const smartCommand = async ({
     ...rest,
     options: {
       terms: ['play', ...preset.terms],
-      switches: _.pick(switches, ['shuffle', 'main'])
+      switches: _.pick(switches, ['shuffle', 'straight', 'repeat', 'stay', 'main'])
     },
     config,
     env
@@ -213,12 +213,15 @@ module.exports = {
   description:
     'Saved smart playlists (named search terms): list, show, save, remove, and play them',
   usage,
-  switches: ['list', 'limit', 'format', 'shuffle', 'main'],
+  switches: ['list', 'limit', 'format', 'shuffle', 'straight', 'repeat', 'stay', 'main'],
   switchHelp: {
     list: 'List the smart playlists with their song counts (also without any word)',
     limit: 'With show, list only the first N songs',
     format: 'With the list or show: tsv or json',
     shuffle: 'Play the smart playlist in random order',
+    straight: 'Play the songs in the order found (player.search.order: shuffle)',
+    repeat: 'Repeat the songs (off, playlist, or track) until going back',
+    stay: 'Do not go back by itself when the songs end',
     main: 'Play it as a new main list: player back forgets what played before'
   },
   completes: ['smart', 'filters'],

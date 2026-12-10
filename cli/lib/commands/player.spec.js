@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 
 const { backKey } = require('../player/back.js');
+const { detourKey } = require('../player/detour.js');
 const { backFile } = require('../player/backFile.js');
 
 describe('Player command', () => {
@@ -79,6 +80,7 @@ describe('Player command', () => {
     const queued = [];
     const played = [];
     const requests = [];
+    const nexts = [];
     const result = await run({
       options: { terms },
       config,
@@ -87,6 +89,10 @@ describe('Player command', () => {
       find: async ({ terms: searched }) => (searched.includes('none') ? [] : songs),
       queue: async (mpdConfig, paths, options) => {
         queued.push([paths, options]);
+        return paths.length;
+      },
+      next: async (mpdConfig, paths) => {
+        nexts.push(paths);
         return paths.length;
       },
       play: async (client, ids) => {
@@ -101,7 +107,7 @@ describe('Player command', () => {
       }),
       ...extra
     });
-    return { result, queued, played, requests };
+    return { result, queued, nexts, played, requests };
   };
 
   describe('parseArgs', () => {
@@ -219,19 +225,67 @@ describe('Player command', () => {
       const mpd = fakePlayer('mpd', 'stopped');
       const spotify = fakePlayer('spotify', null);
       const { queued, result } = await runWith(['play', 'context:Study'], [spotify, mpd]);
-      expect(queued).to.deep.equal([[['a.mp3', 'b.mp3', 'c.mp3'], { replace: true }]]);
+      expect(queued).to.deep.equal([
+        [
+          ['a.mp3', 'b.mp3', 'c.mp3'],
+          { replace: true, modes: { random: 0, repeat: 0, single: 0, consume: 0 } }
+        ]
+      ]);
       expect(result.result).to.deep.equal({ source: 'mpd', count: 3 });
     });
 
-    it('should add songs to the MPD queue', async () => {
-      const { queued } = await runWith(['mpd', 'add', 'rating:5'], [fakePlayer('mpd', 'playing')]);
+    it('should add songs after the current MPD song, or to the queue of a stopped MPD', async () => {
+      const { nexts } = await runWith(['mpd', 'add', 'rating:5'], [fakePlayer('mpd', 'playing')]);
+      expect(nexts).to.deep.equal([['a.mp3', 'b.mp3', 'c.mp3']]);
+      const { queued } = await runWith(['add', 'rating:5'], [fakePlayer('mpd', 'stopped')]);
       expect(queued[0][1]).to.deep.equal({ replace: false });
     });
 
-    it('should play the Spotify ids of songs on the active Spotify, leaving out songs without one', async () => {
+    it('should play in MPD as player.search and the switches say, pausing Spotify', async () => {
+      const search = { order: 'shuffle', repeat: 'playlist' };
+      const runPlay = async switches => {
+        const spotify = fakePlayer('spotify', 'playing');
+        const { queued } = await runWith(['play', 'x'], [spotify, fakePlayer('mpd', 'stopped')], {
+          options: { terms: ['play', 'x'], switches },
+          config: { ...config, player: { search } },
+          random: () => 0
+        });
+        expect(spotify.calls).to.deep.equal([['pause']]);
+        return queued[0];
+      };
+      const [shuffled, { modes }] = await runPlay({});
+      expect(shuffled).to.deep.equal(['b.mp3', 'c.mp3', 'a.mp3']);
+      expect(modes).to.include({ random: 0, repeat: 1, single: 0 });
+      const [straight, other] = await runPlay({ straight: true, repeat: 'track' });
+      expect(straight).to.deep.equal(['a.mp3', 'b.mp3', 'c.mp3']);
+      expect(other.modes).to.include({ repeat: 1, single: 1 });
+    });
+
+    it('should add songs to a Spotify playlist with --to, leaving out those it holds', async () => {
+      const requests = [];
+      const { result } = await runWith(['add', 'x'], [fakePlayer('spotify', 'playing')], {
+        options: { terms: ['add', 'x'], switches: { to: 'road trip' } },
+        client: () => ({
+          get: async () => ({ name: 'Road Trip' }),
+          paginate: async url =>
+            url.startsWith('/me/playlists')
+              ? [{ id: 'p1', name: 'Road Trip', owner: { id: 'me' } }]
+              : [{ item: { id: 'ta', name: 'A', type: 'track' }, track: { id: 'ta', name: 'A' } }],
+          request: async (...args) => requests.push(args)
+        })
+      });
+      expect(requests).to.deep.equal([
+        ['POST', '/playlists/p1/items', { uris: ['spotify:track:tc'] }]
+      ]);
+      expect(result).to.deep.equal({ playlistId: 'p1', added: 1, missing: 1 });
+    });
+
+    it('should play the Spotify ids of songs on the active Spotify with --main, leaving out songs without one', async () => {
       const spotify = fakePlayer('spotify', 'paused');
       const mpd = fakePlayer('mpd', 'stopped');
-      const { played, queued, result } = await runWith(['play', 'mood:Mellow'], [spotify, mpd]);
+      const { played, queued, result } = await runWith(['play', 'mood:Mellow'], [spotify, mpd], {
+        options: { terms: ['play', 'mood:Mellow'], switches: { main: true } }
+      });
       expect(played).to.deep.equal([['ta', 'tc']]);
       expect(queued).to.be.empty;
       expect(result.result).to.deep.equal({ source: 'spotify', count: 2, device: 'charon' });
@@ -413,7 +467,7 @@ describe('Player command', () => {
         await go(['mpd', 'play', 'artist:Radiohead'], setup);
         expect(setup.log).to.deep.equal(['spotify pause', 'mpd play']);
         expect(getMeta(db, backKey)).to.include({ source: 'spotify', resume: 't9' });
-        expect(getMeta(db, backKey)).to.not.have.property('returnWhenDone');
+        expect(getMeta(db, backKey)).to.include({ returnWhenDone: true });
         const { result } = await go(['back'], setup);
         expect(setup.log.slice(2)).to.deep.equal([
           'mpd stop',
@@ -422,6 +476,46 @@ describe('Player command', () => {
         ]);
         expect(result.source).to.equal('spotify');
         expect(getMeta(db, backKey)).to.equal(null);
+      });
+
+      it('should leave songs Spotify lacks to the daemon when adding to it', async () => {
+        const setup = both();
+        const { requests, result } = await go(['add', 'x'], setup);
+        expect(requests).to.have.length(2);
+        expect(result.result).to.deep.equal({ source: 'spotify', count: 2, detour: 1 });
+        expect(getMeta(db, detourKey)).to.include({ after: 't9' });
+        expect(getMeta(db, detourKey).files).to.deep.equal(['/music/b.mp3']);
+      });
+
+      it('should count songs added to the temporary playlist as part of it', async () => {
+        const setup = both();
+        await go(['play', 'artist:Radiohead'], setup);
+        await go(['add', 'x'], setup, { find: async () => [['/music/new.mp3', {}]] });
+        expect(getMeta(db, backKey).side.ids).to.include('/music/new.mp3');
+      });
+
+      it('should return to a Spotify that was only paused', async () => {
+        const setup = both();
+        await setup.spotify.pause();
+        await go(['play', 'artist:Radiohead'], setup);
+        expect(getMeta(db, backKey)).to.include({ source: 'spotify', resume: 't9' });
+        expect(setup.log).to.deep.equal(['spotify pause', 'mpd play']);
+      });
+
+      it('should put the MPD queue back without playing when nothing played before', async () => {
+        const { log, mpd, queue } = both();
+        const setup = { log, mpd, queue, spotify: fakePlayer('spotify', null) };
+        await go(['play', 'artist:Radiohead'], setup);
+        expect(getMeta(db, backKey)).to.include({ source: 'mpd', stopped: true });
+        await go(['back'], setup);
+        expect(log).to.deep.equal(['mpd play', ['mpd restore', idle, { play: false }]]);
+      });
+
+      it('should not mark the point with --stay', async () => {
+        const setup = both();
+        const terms = ['play', 'x'];
+        await go(terms, setup, { options: { terms, switches: { stay: true } } });
+        expect(getMeta(db, backKey)).to.not.have.property('returnWhenDone');
       });
 
       it('should keep the point when Spotify moved on and the Web API never said what played', async () => {
@@ -544,7 +638,12 @@ describe('Player command', () => {
           exists: file => file !== '/music/missing.mp3'
         }
       );
-      expect(queued).to.deep.equal([[['z.mp3', 'y.mp3'], { replace: true }]]);
+      expect(queued).to.deep.equal([
+        [
+          ['z.mp3', 'y.mp3'],
+          { replace: true, modes: { random: 0, repeat: 0, single: 0, consume: 0 } }
+        ]
+      ]);
       expect(result.result).to.deep.equal({ source: 'mpd', count: 2 });
     });
 
@@ -557,13 +656,6 @@ describe('Player command', () => {
       await reject(
         runSwitches(['spotify', 'play', '-'], { files: true }, [fakePlayer('spotify', 'playing')]),
         /on MPD only/
-      );
-      await reject(
-        runSwitches(['play'], { files: true }, [
-          fakePlayer('spotify', 'playing'),
-          fakePlayer('mpd', 'stopped')
-        ]),
-        /^Spotify is playing/
       );
       await reject(
         runSwitches(['play'], { files: true }, [fakePlayer('mpd', 'stopped')], {

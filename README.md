@@ -11,13 +11,14 @@ musicman status --watch                     # the same, redrawn every second unt
 musicman rating:4.5 grouping:Dubstep        # view songs rated 4.5 and up in a grouping
 musicman edit some/dir mood=+Upbeat         # add a value to a multi value field
 musicman values mood context               # the values in use, with song counts
-musicman search artist "Mazzy Star" --play  # replace the MPD queue with the results
+musicman play artist "Mazzy Star"           # play the results, then go back to what played (below)
+musicman add title:CR78                     # add the results after the song playing
+musicman add mood:Upbeat --to="Road Trip"   # add them to a Spotify playlist
+musicman back                               # back to what played before, now
 musicman sync --push                        # push Liked Songs and mapped playlists to Spotify
 musicman sync --export                      # songs Spotify lacks, as Local Files to add (runbook)
 musicman shuffle "Nick's Picks"             # play a playlist in a real random order (below)
 musicman player next                        # skip in whichever player is active
-musicman player play context:Study rating:5 # play search results (MPD, or the active Spotify)
-musicman player back                        # back to what played before that side trip (below)
 musicman smart study --shuffle              # play a saved smart playlist (named search terms, below)
 musicman spotify repeat next                # step Spotify's repeat mode
 musicman check                              # report library problems (below), changes nothing
@@ -53,25 +54,48 @@ Spotify when both play, else a paused one, else a stopped MPD), or the one named
 | `vol -5`, `vol +5`, `vol 40`                                   | relative, or a percent                                       |
 | `shuffle on\|off\|toggle`, `repeat off\|playlist\|track\|next` | the player's modes (MPD: random, repeat, single)             |
 | `queue [count]`                                                | the next tracks (10): MPD's queue, Spotify's (Web API)       |
-| `play <terms>`, `add <terms>`                                  | play (replacing the queue) or queue the songs `search` finds |
+| `play <terms>`, `add <terms>`                                  | play or add the songs `search` finds (below)                 |
 | `back`                                                         | return to what played before the last `play <terms>`         |
 
-`play` and `add` take `search` terms (`field:value`, `field value`, free text) and go to the active
-player, MPD when none is; on Spotify they use the songs' Spotify ids through the Web API (Premium and a
-Connect device), leaving out songs never matched to Spotify. Everything else controls Spotify through
-MPRIS, so only the desktop app on this machine.
+`play` and `add` take `search` terms (`field:value`, `field value`, free text); see below. Everything else
+controls Spotify through MPRIS, so only the desktop app on this machine.
 
-### Side trips: `player play` and `player back`
+Only one player plays at a time: when MPD or Spotify starts on this computer, whatever started it, the
+notify daemon pauses the other.
 
-`player play <terms>` remembers what the player played before it replaced it, and `player back` returns
-there:
+### Playing search results: `play`, `add` and `back`
+
+`musicman play <terms>` plays the songs `search` finds as a temporary playlist, then goes back to what
+played before, your real list: the Spotify playlist, album or queue, or the MPD queue.
 
 ```sh
-musicman shuffle context:Study mood:Upbeat rating:4.5   # the main list
-musicman player play artist:Radiohead rating:4.5        # a side trip
-musicman player play artist:Portishead                  # another one; back still returns to the main list
-musicman player back                                    # the main list, at the song and time it left
+musicman shuffle context:Study mood:Upbeat rating:4.5   # the real list
+musicman play artist:Radiohead rating:4.5               # a temporary playlist, then back by itself
+musicman play artist:Portishead                         # in its place; still goes back to the real list
+musicman back                                           # back now, at the song and time it left
 ```
+
+- The songs play in MPD, as every library song is a file there; Spotify is paused meanwhile.
+  `musicman player spotify play <terms>` plays them on Spotify instead (those with a Spotify id, through
+  the Web API: Premium and a Connect device); going back from there is always by hand.
+- It goes back when the songs end, or with `musicman back`, the menu's `b`, or MPD stopped; not when it is
+  paused. The notify daemon has to run for that. Starting something in Spotify yourself ends the
+  temporary playlist instead: that is the real list now.
+- `player.search` in the config sets how they play, and switches change it for one play:
+
+  | Setting                      | Values                                      | Switches                   |
+  | ---------------------------- | ------------------------------------------- | -------------------------- |
+  | `order` (`straight`)         | `straight`, `shuffle` (random, each once)   | `--straight`, `--shuffle`  |
+  | `repeat` (`off`)             | `off`, `playlist`, `track`, until `back`    | `--repeat=playlist`        |
+  | `backWhenDone` (`true`)      | go back by itself when the songs end        | `--return`, `--stay`       |
+
+- `musicman add <terms>` adds the songs to the list that plays, after the current song. On Spotify, songs
+  it does not have play in MPD when the current track ends, then Spotify goes on.
+  `--to=PLAYLIST` (name or URL) adds them to one of your Spotify playlists instead.
+- `musicman player play`, `add` and `back` are the same commands; `search --play` and `--add` play or add
+  what they list.
+
+What going back restores:
 
 - MPD gets its queue, random, repeat, single, and consume back, at the song and time it was at. Songs
   whose files moved or went away since are left out, and when the song itself is one of them, the one
@@ -83,19 +107,15 @@ musicman player back                                    # the main list, at the 
 - A `play` while a side trip still plays keeps the point, so several side trips in a row return to
   where the first one started. Once something else plays (you picked a playlist in the app), the next
   `play` remembers that instead.
-- `player mpd play <terms>` while Spotify plays (a song only in the library, e.g. from `musicman youtube`)
-  pauses Spotify; `player back` then stops MPD, puts its old queue back, and resumes Spotify where it was
-  paused (or plays its list again, when Spotify played something else since). `player spotify play` while
-  MPD plays does the same the other way round.
-- `player mpd play --return <terms>` goes back by itself when MPD stops: at the end of the songs, or by
-  hand (a pause does not count). The notify daemon does it, so it has to run; with MPD's repeat on the songs
-  never end.
+- From a temporary playlist in MPD, Spotify resumes where it was paused (or plays its list again, when it
+  played something else since), and MPD gets its old queue back, stopped. With nothing playing before,
+  only that.
 - `musicman shuffle` starts a new main list and forgets the point; `player back` forgets it once it
-  returns. `player add` never touches it. The point lives in the library database (`player.back`).
+  returns. The point lives in the library database (`player.back`).
 - `player play --main <terms>` plays the songs as a new main list: nothing is remembered, and a back point
   is forgotten. `--shuffle` (play and add) plays them in random order, on MPD and Spotify alike.
 - `player mpd play --files -` (and `add --files -`) plays the paths on stdin, under the MPD music
-  directory, one per line, in that order; paths that are not there are left out. MPD only.
+  directory, one per line; paths that are not there are left out.
 - `player back --peek` prints the back point (player, artist, title, saved at; `--format json`) without
   going back, and exits 1 without one. The same four lines are in `$XDG_RUNTIME_DIR/musicman/back` while
   there is a back point (`player back --peek --path` prints the path), see
@@ -103,7 +123,7 @@ musicman player back                                    # the main list, at the 
 
 ### Smart playlists
 
-Named search terms that play the library's songs matching them now, kept in
+Named search terms that play the library's songs matching them now, as `musicman play` does, kept in
 `~/.config/musicman/smart.yml` (`$XDG_CONFIG_HOME`), one `name: terms` per line:
 
 ```sh
@@ -118,7 +138,7 @@ musicman smart rm mazzy
 
 Names are letters, digits, `_ . -`, and not `list`, `show`, `save`, or `rm`. `save` checks the fields of
 `field:value` terms and replaces a playlist of that name in place; `save` and `rm` rewrite the file, so
-comments in it are not kept. Playing one is `player play` with its terms, on the active player.
+comments in it are not kept. Playing one is `musicman play` with its terms.
 
 `musicman check` reports library problems without changing anything: database drift, unreadable files,
 frames a rewrite would lose, custom field names that differ by case or duplicate standard frames, leftover
