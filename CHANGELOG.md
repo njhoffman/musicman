@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.111.0] - 2026-12-09
+
 ### Added
 
 - `musicman play --fzf` and `musicman add --fzf` pick the songs to play or add from those found, or from
@@ -2054,7 +2056,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.110.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.111.0...HEAD
+[1.111.0]: https://github.com/njhoffman/musicman/compare/v1.110.0...v1.111.0
 [1.110.0]: https://github.com/njhoffman/musicman/compare/v1.109.0...v1.110.0
 [1.109.0]: https://github.com/njhoffman/musicman/compare/v1.108.0...v1.109.0
 [1.108.0]: https://github.com/njhoffman/musicman/compare/v1.107.2...v1.108.0
