@@ -72,6 +72,7 @@ played before, your real list: the Spotify playlist, album or queue, or the MPD 
 musicman shuffle context:Study mood:Upbeat rating:4.5   # the real list
 musicman play artist:Radiohead rating:4.5               # a temporary playlist, then back by itself
 musicman play artist:Portishead                         # in its place; still goes back to the real list
+musicman play artist:Radiohead --fzf                    # pick the songs to play
 musicman back                                           # back now, at the song and time it left
 ```
 
@@ -89,6 +90,8 @@ musicman back                                           # back now, at the song 
   | `repeat` (`off`)             | `off`, `playlist`, `track`, until `back`    | `--repeat=playlist`        |
   | `backWhenDone` (`true`)      | go back by itself when the songs end        | `--return`, `--stay`       |
 
+- `--fzf` (play and add) lists the songs found in fzf and plays or adds only those picked: Tab marks
+  several, Enter takes them, Esc changes nothing. Without terms it lists the whole library.
 - `musicman add <terms>` adds the songs to the list that plays, after the current song. On Spotify, songs
   it does not have play in MPD when the current track ends, then Spotify goes on.
   `--to=PLAYLIST` (name or URL) adds them to one of your Spotify playlists instead.

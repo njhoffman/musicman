@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman play --fzf` and `musicman add --fzf` pick the songs to play or add from those found, or from
+  the whole library without terms.
+
 ## [1.110.0] - 2026-12-09
 
 ### Added

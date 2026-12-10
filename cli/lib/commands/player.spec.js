@@ -628,6 +628,51 @@ describe('Player command', () => {
       expect(queued[0][0]).to.deep.equal(['b.mp3', 'c.mp3', 'a.mp3']);
     });
 
+    it('should play or add only the songs picked with --fzf', async () => {
+      const order = [];
+      const spotify = fakePlayer('spotify', 'playing');
+      const { state } = spotify;
+      spotify.state = async () => {
+        order.push('state');
+        return state();
+      };
+      const pick = lines => {
+        order.push('pick');
+        expect(lines).to.have.length(3);
+        return ['/music/c.mp3', '/music/a.mp3'];
+      };
+      const played = await runSwitches(
+        ['play', 'rating:5'],
+        { fzf: true },
+        [spotify, fakePlayer('mpd', 'stopped')],
+        { pick }
+      );
+      expect(played.queued[0][0]).to.deep.equal(['a.mp3', 'c.mp3']);
+      // the state to return to is read once the songs are picked
+      expect(order[0]).to.equal('pick');
+      const added = await runSwitches(['add'], { fzf: true }, [fakePlayer('mpd', 'playing')], {
+        pick
+      });
+      expect(added.nexts).to.deep.equal([['a.mp3', 'c.mp3']]);
+    });
+
+    it('should change nothing when --fzf is cancelled, and refuse it where it does not go', async () => {
+      const { checkSwitches } = require('./player.js');
+      const mpd = fakePlayer('mpd', 'playing');
+      const { queued, result } = await runSwitches(['play'], { fzf: true }, [mpd], {
+        pick: () => []
+      });
+      expect(queued).to.be.empty;
+      expect(mpd.calls).to.be.empty;
+      expect(result.result).to.equal(null);
+      expect(() => checkSwitches('next', [], { fzf: true })).to.throw(
+        '--fzf goes with play or add'
+      );
+      expect(() => checkSwitches('play', [], { fzf: true, files: true })).to.throw(
+        '--fzf picks from search results'
+      );
+    });
+
     it('should play the files on stdin in order on MPD, leaving out unknown ones', async () => {
       const { queued, result } = await runSwitches(
         ['play', '-'],

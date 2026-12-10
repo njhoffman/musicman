@@ -28,6 +28,8 @@ const { localSpotifyIds } = require('../sync/plan.js');
 const { playlistBatch, playlistRequest } = require('../sync/push.js');
 const { detourKey, readDetour } = require('../player/detour.js');
 const { clock } = require('../menu/menu.js');
+const { emitFormatted, songColumns, songOneline, songRecords } = require('../output/emit.js');
+const { previewCommand } = require('../output/fzf.js');
 const {
   choosePlayer,
   mpdPlayer,
@@ -47,6 +49,7 @@ const usage = [
   '  queue [count]                  play <terms>   add <terms>   (search terms: field:value, text)',
   '  back                           return to what played before the last play <terms>',
   '  play and add: --shuffle (random order), --files (paths on stdin); add: --to=PLAYLIST (Spotify)',
+  '  play and add: --fzf (pick from the songs found, the whole library without terms)',
   '  play: --straight, --repeat=off|playlist|track, --stay (no return at the end), --main (forget back)',
   '  back --peek [--format json]    print the back point; --peek --path: the file it is published to'
 ].join('\n');
@@ -108,7 +111,7 @@ const parseArgs = (terms, switches = {}) => {
     play: () => null,
     back: () => null,
     add: () => {
-      if (args.length === 0 && !switches.files) {
+      if (args.length === 0 && !switches.files && !switches.fzf) {
         throw new Error('add needs search terms, e.g. musicman player add context:Study');
       }
     },
@@ -194,6 +197,25 @@ const songsFor = async (terms, config, find) => {
     throw new Error(`No songs match ${terms.join(' ')}`);
   }
   return songs;
+};
+
+// the songs picked with fzf, in the order found; none when it is cancelled
+const pickSongs = ({ songs, title, config, pick }) => {
+  const columns = songColumns(config);
+  const { selected } = emitFormatted({
+    switches: { fzf: true },
+    config,
+    title,
+    records: songRecords(songs, columns),
+    columns: ['path', ...columns],
+    oneline: songOneline(config),
+    preview: previewCommand('view'),
+    // the picks are played, not printed
+    write: () => {},
+    ...(pick ? { pick } : {})
+  });
+  const picked = new Set(selected);
+  return _.filter(songs, ([file]) => picked.has(file));
 };
 
 // the Spotify ids of songs, with how many have none (never matched to Spotify)
@@ -563,7 +585,7 @@ const peekBack = ({ switches, openDb, env, out }) => {
 };
 
 /**
- * The switches player takes, checked against the action: --shuffle and --files go with play and add,
+ * The switches player takes, checked against the action: --shuffle, --files and --fzf go with play and add,
  * --main and --return with play, --peek and --path with back. Throws for any other mix, so a typo never plays.
  */
 const checkSwitches = (action, args, switches) => {
@@ -571,6 +593,8 @@ const checkSwitches = (action, args, switches) => {
   const misplaced = [
     switches.shuffle && !loads && '--shuffle goes with play or add',
     switches.files && !loads && '--files goes with play or add',
+    switches.fzf && !loads && '--fzf goes with play or add',
+    switches.fzf && switches.files && '--fzf picks from search results, not from --files',
     switches.main && action !== 'play' && '--main goes with play',
     ..._.map(
       ['straight', 'stay', 'repeat'],
@@ -605,10 +629,10 @@ const checkSwitches = (action, args, switches) => {
  * them), remembers what played before it, and back returns there (lib/player/back.js), as the notify
  * daemon does when the songs end. --main plays them as a new main list (no back point), --files the
  * paths on stdin instead of search results. add puts songs after the current one, or with --to into a
- * Spotify playlist.
+ * Spotify playlist. --fzf picks the songs to play or add from those found.
  * Dependencies (tests): players, client (lazy Spotify user client), find (findSongs), queue
  * (queueSongs), next (queueNext), play (playTracks), openDb (the library database or null), readInput (stdin as text),
- * exists (fs.existsSync), random, out (stdout), hostname, settle.
+ * exists (fs.existsSync), pick (pickWithFzf), random, out (stdout), hostname, settle.
  */
 const playerCommand = async ({
   options = {},
@@ -623,6 +647,7 @@ const playerCommand = async ({
   openDb = openBackDb(config),
   readInput = () => readAll(process.stdin),
   exists = fs.existsSync,
+  pick,
   random = Math.random,
   out = process.stdout,
   hostname,
@@ -642,12 +667,33 @@ const playerCommand = async ({
     logger.info(describeState(player, after));
     return { source: player.source, action, state: after.state, track: after.track, result };
   }
-  const loading = ['play', 'add'].includes(action) && (args.length > 0 || Boolean(switches.files));
+  const loading =
+    ['play', 'add'].includes(action) &&
+    (args.length > 0 || Boolean(switches.files) || Boolean(switches.fzf));
   if (switches.files && source === 'spotify') {
     throw new Error('--files plays library files, on MPD only: musicman player mpd play --files -');
   }
-  const found = async () =>
-    switches.files ? songsOfFiles(await readInput(), config, exists) : songsFor(args, config, find);
+  // picked before the players are read: what plays can change while fzf is open
+  const picked = switches.fzf
+    ? pickSongs({
+        songs: await songsFor(args, config, find),
+        title: `musicman ${[action, ...args].join(' ')}`,
+        config,
+        pick
+      })
+    : null;
+  if (picked && picked.length === 0) {
+    logger.info('No songs picked');
+    return { source, action, result: null };
+  }
+  const found = async () => {
+    if (picked) {
+      return picked;
+    }
+    return switches.files
+      ? songsOfFiles(await readInput(), config, exists)
+      : songsFor(args, config, find);
+  };
   if (action === 'add' && switches.to) {
     const listed = await found();
     return addToPlaylist({
@@ -763,6 +809,7 @@ module.exports = {
     'main',
     'to',
     'files',
+    'fzf',
     'peek',
     'path',
     'format'
@@ -778,6 +825,7 @@ module.exports = {
     return: 'Go back to what played before when the songs end (default)',
     to: 'The Spotify playlist to add the songs to (name or URL)',
     files: 'Play or add the files on stdin (paths under the MPD music directory)',
+    fzf: 'Pick the songs to play or add with fzf',
     format: 'json, with --peek'
   },
   completes: ['filters'],

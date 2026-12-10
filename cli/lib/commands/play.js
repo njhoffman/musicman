@@ -24,9 +24,10 @@ module.exports = {
     description:
       'Play search results as a temporary playlist in MPD, then go back to what played before',
     usage:
-      'musicman play [field:value | text ...] [--shuffle | --straight] [--repeat=MODE] [--stay | --main]',
-    switches: ['shuffle', 'straight', 'repeat', 'stay', 'return', 'main', 'files'],
+      'musicman play [field:value | text ...] [--shuffle | --straight] [--repeat=MODE] [--stay | --main] [--fzf]',
+    switches: ['shuffle', 'straight', 'repeat', 'stay', 'return', 'main', 'files', 'fzf'],
     switchHelp: {
+      fzf: 'Pick the songs to play with fzf (Tab marks several; the whole library without terms)',
       files: 'Play the files on stdin (paths under the MPD music directory)',
       straight: 'Play the songs in the order found (player.search.order: shuffle)',
       repeat: 'Repeat the songs (off, playlist, or track) until going back',
@@ -39,9 +40,10 @@ module.exports = {
   }),
   add: shortcut('add', {
     description: 'Add search results after the song playing, or to a Spotify playlist (--to)',
-    usage: 'musicman add [field:value | text ...] [--shuffle] [--to=PLAYLIST]',
-    switches: ['shuffle', 'to', 'files'],
+    usage: 'musicman add [field:value | text ...] [--shuffle] [--to=PLAYLIST] [--fzf]',
+    switches: ['shuffle', 'to', 'files', 'fzf'],
     switchHelp: {
+      fzf: 'Pick the songs to add with fzf (Tab marks several; the whole library without terms)',
       files: 'Add the files on stdin (paths under the MPD music directory)',
       to: 'The Spotify playlist to add the songs to (name or URL)',
       shuffle: 'Add the songs in random order'
