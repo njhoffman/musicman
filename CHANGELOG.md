@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.111.1] - 2026-12-09
+
 ### Fixed
 
 - The menu no longer fails with "ENOENT: no such file" on a playing song that a rating just filed under
@@ -2062,7 +2064,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.111.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.111.1...HEAD
+[1.111.1]: https://github.com/njhoffman/musicman/compare/v1.111.0...v1.111.1
 [1.111.0]: https://github.com/njhoffman/musicman/compare/v1.110.0...v1.111.0
 [1.110.0]: https://github.com/njhoffman/musicman/compare/v1.109.0...v1.110.0
 [1.109.0]: https://github.com/njhoffman/musicman/compare/v1.108.0...v1.109.0
