@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.118.2] - 2026-12-10
+
 ### Fixed
 
 - `musicman musixmatch` stopped at a song whose file holds several ISRCs; it now tries them in turn, and a song
@@ -2158,7 +2160,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.118.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.118.2...HEAD
+[1.118.2]: https://github.com/njhoffman/musicman/compare/v1.118.1...v1.118.2
 [1.118.1]: https://github.com/njhoffman/musicman/compare/v1.118.0...v1.118.1
 [1.118.0]: https://github.com/njhoffman/musicman/compare/v1.117.1...v1.118.0
 [1.117.1]: https://github.com/njhoffman/musicman/compare/v1.117.0...v1.117.1
