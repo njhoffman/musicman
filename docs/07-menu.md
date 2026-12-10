@@ -292,3 +292,17 @@ not bind). `rofi -list-keybindings` prints the current set, a user's `config.ras
 Fork versions to avoid: nh.51 and nh.52 bound `kb-select-all`, `kb-select-none` and `kb-select-invert` to
 `Alt+a`, `Alt+d` and `Alt+i` by default, so pinned keys `a`, `d` or `i` (the first and third of
 `buttonKeys`) kept the tags submenu from opening. nh.53 (2026-12-08) leaves them unbound.
+
+What fork nh.57 and nh.58 (2026-12-10) change for the menu: nothing it has to follow.
+
+- `-persist` with `-multi-select` ends an accept with a line `accepted<TAB>N`. musicman does its own
+  marking (`choiceMarkup`, which shows what Enter will do to a tag; rofi's check boxes cannot) and does not
+  pass `-multi-select`, and `openRofi` skips events it does not know. The socket's `multi on|off` is not
+  used for the same reason.
+- Commands sent while a rofi error dialog covers the menu act on the menu, and a `layout` that lists a
+  widget twice is refused on stderr; both could end rofi before (`rofi exited with code`).
+- A button clicked in a menu without rows, and Super+1 to Super+9 (broken from nh.51), work again.
+- A `-control-socket` path over 107 bytes makes rofi exit with an error; `$XDG_RUNTIME_DIR` is far shorter.
+- On Wayland the window follows the monitor's size (nh.58).
+
+Still so on nh.58: a theme variable set over the socket empties it (see above; a TODO of the fork).

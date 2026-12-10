@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- docs/07-menu.md "rofi contract": what rofi fork nh.57 and nh.58 change for the menu (nothing it has to follow), and
+  why the tags submenu keeps its own marking instead of rofi's `-multi-select`.
+
 ## [1.118.2] - 2026-12-10
 
 ### Fixed
