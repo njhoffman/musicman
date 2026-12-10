@@ -2,6 +2,7 @@ const _ = require('lodash');
 const os = require('os');
 
 const { getMeta, setMeta } = require('../db/database.js');
+const logger = require('../utils/logger.js');
 const { publishBack } = require('./backFile.js');
 const {
   backKey,
@@ -16,7 +17,10 @@ const {
  * `musicman player back` can return there. Stored in the database meta under backKey as
  *   { source: 'mpd' | 'spotify', savedAt, track: { title, artist }, mpd | spotify, side: { source, ids } }
  * where mpd is an mpdPlayer snapshot, spotify what restoreSpotify plays, and side the songs the side trip
- * played (absolute files on MPD, track ids on Spotify). A play while a side trip still plays keeps the
+ * played (absolute files on MPD, track ids on Spotify). A side trip on the other player (Spotify paused
+ * for songs in MPD) adds resume (the Spotify track paused, carried on in place while it still is) and
+ * idleMpd (the queue MPD held, put back stopped); returnWhenDone has the notify daemon go back when MPD
+ * reaches the end of the side trip (notify/backWhenDone.js). A play while a side trip still plays keeps the
  * point, so several side trips in a row return to where the first one started. musicman shuffle (a new
  * main list) and going back clear it.
  */
@@ -127,13 +131,43 @@ const restoreSpotify = async (client, point, { hostname = os.hostname() } = {}) 
   return device.name;
 };
 
+// what tells the Spotify track paused for a side trip on MPD from another one
+const resumeKey = track =>
+  track.trackId || track.localUri || `${track.artist || ''}-${track.title || ''}`;
+
+/**
+ * Before a side trip on player while other ({ player, status }) plays: what other plays is where to
+ * return, unless either player is on the side trip of the saved point already.
+ */
+const captureOther = async ({ db, saved, player, status, other, client }) => {
+  const onSaved =
+    (playingStates.includes(status.state) && onSideTrip(saved, player, status)) ||
+    onSideTrip(saved, other.player, other.status);
+  if (onSaved) {
+    return { keep: true };
+  }
+  const { point } = await captureBack({ db, ...other, client, crossing: true });
+  if (!point) {
+    return { keep: true };
+  }
+  return {
+    point: player.source === 'mpd' ? { ...point, idleMpd: await player.snapshot() } : point
+  };
+};
+
 /**
  * Before a side trip replaces what player plays: resolves to { keep: true } when it plays the side
  * trip of the saved point (or plays nothing), else to { point } with what it plays now. Throws when
- * that cannot be read (the caller warns and keeps the saved point).
+ * that cannot be read (the caller warns and keeps the saved point). other ({ player, status }) is the
+ * other player when it is playing: the side trip pauses it, so it is what to return to. crossing marks
+ * that other player's own capture: Spotify can then be resumed in place, so the Web API failing to say
+ * what plays only leaves out the way back for when it no longer can.
  */
-const captureBack = async ({ db, player, status, client }) => {
+const captureBack = async ({ db, player, status, client, other = null, crossing = false }) => {
   const saved = getMeta(db, backKey);
+  if (other && other.status.track) {
+    return captureOther({ db, saved, player, status, other, client });
+  }
   if (!status.track || !playingStates.includes(status.state) || onSideTrip(saved, player, status)) {
     return { keep: true };
   }
@@ -145,18 +179,28 @@ const captureBack = async ({ db, player, status, client }) => {
   if (player.source === 'mpd') {
     return { point: { ...base, mpd: await player.snapshot() } };
   }
-  const spotify = await captureSpotify(client(), {
-    order: getMeta(db, orderKey),
-    playlistId: getMeta(db, playlistIdKey)
-  });
+  const capture = async () =>
+    captureSpotify(client(), {
+      order: getMeta(db, orderKey),
+      playlistId: getMeta(db, playlistIdKey)
+    });
+  if (crossing) {
+    const spotify = await capture().catch(err => {
+      logger.warn(`Spotify can only be resumed while it stays paused there (${err.message})`);
+      return null;
+    });
+    return { point: { ...base, spotify, resume: resumeKey(status.track) } };
+  }
+  const spotify = await capture();
   return spotify ? { point: { ...base, spotify } } : { keep: true };
 };
 
 /**
  * After the side trip started: stores the captured point (or keeps the saved one) with the songs the
- * side trip plays; a kept point adds them to its side trip. Returns the point stored, or null.
+ * side trip plays; a kept point adds them to its side trip. returnWhenDone is the latest play's.
+ * Returns the point stored, or null.
  */
-const commitBack = (db, captured, side, env = process.env) => {
+const commitBack = (db, captured, side, env = process.env, { returnWhenDone = false } = {}) => {
   const point = captured && captured.point ? captured.point : getMeta(db, backKey);
   if (!point) {
     return null;
@@ -164,39 +208,94 @@ const commitBack = (db, captured, side, env = process.env) => {
   const kept = !(captured && captured.point);
   const sameSide = kept && point.side && point.side.source === side.source;
   const stored = {
-    ...point,
+    ..._.omit(point, 'returnWhenDone'),
+    ...(returnWhenDone ? { returnWhenDone } : {}),
     side: { source: side.source, ids: _.uniq([...(sameSide ? point.side.ids : []), ...side.ids]) }
   };
   storeBack(db, stored, env);
   return stored;
 };
 
+// carries Spotify on where a side trip on MPD paused it; false when it no longer is at that track
+const resumeSpotify = async (spotify, point) => {
+  if (!spotify || !point.resume) {
+    return false;
+  }
+  const { state, track } = await spotify.state();
+  if (!track || !playingStates.includes(state) || resumeKey(track) !== point.resume) {
+    return false;
+  }
+  if (state === 'paused') {
+    await spotify.play();
+  }
+  return true;
+};
+
+// silences the player of the side trip when the back point is on the other one
+const endSideTrip = async (point, { mpd, spotify }) => {
+  const source = point.side && point.side.source;
+  const player = { mpd, spotify }[source];
+  if (!player || source === point.source) {
+    return;
+  }
+  const { state } = await player.state();
+  if (playingStates.includes(state)) {
+    await (source === 'mpd' ? player.stop() : player.pause());
+  }
+};
+
+// plays the back point on its player, resolving to what the restore reports
+const restorePoint = async (point, { db, mpd, spotify, client, hostname }) => {
+  if (point.source === 'mpd') {
+    if (!mpd) {
+      throw new Error('MPD is not available');
+    }
+    await endSideTrip(point, { mpd, spotify });
+    return mpd.restore(point.mpd);
+  }
+  await endSideTrip(point, { mpd, spotify });
+  if (await resumeSpotify(spotify, point)) {
+    return { device: 'Spotify' };
+  }
+  if (!point.spotify) {
+    throw new Error('Spotify is no longer paused where the side trip left it');
+  }
+  const device = await restoreSpotify(client(), point.spotify, { hostname });
+  if (point.spotify.shuffleList) {
+    // the shuffle playlist plays the whole order now, nothing is left for the daemon to hand off
+    setMeta(db, startedKey, null);
+  }
+  return { device };
+};
+
 /**
- * Returns to the back point and clears it: MPD gets its queue, modes, song, and time back; Spotify its
- * context or list, track, progress, shuffle, and repeat. Throws when there is none. Resolves to
- * { source, track, ... } with what the restore reports. Dependencies: mpd (mpdPlayer), client().
+ * Returns to the back point and clears it: MPD gets its queue, modes, song, and time back; Spotify
+ * carries on where it was paused, or gets its context or list, track, progress, shuffle, and repeat. A
+ * side trip on the other player ends, and MPD gets the queue it held back, stopped. Throws when there is
+ * none. Resolves to { source, track, ... } with what the restore reports. Dependencies: mpd (mpdPlayer),
+ * spotify (spotifyPlayer), client().
  */
-const goBack = async ({ db, mpd, client, hostname, env = process.env }) => {
+const goBack = async ({ db, mpd, spotify, client, hostname, env = process.env }) => {
   const point = getMeta(db, backKey);
   if (!point) {
     throw new Error(
       'Nothing to go back to: musicman player play <terms> remembers what played before it'
     );
   }
-  let restored;
-  if (point.source === 'mpd') {
-    if (!mpd) {
-      throw new Error('MPD is not available');
-    }
-    restored = await mpd.restore(point.mpd);
-  } else {
-    restored = { device: await restoreSpotify(client(), point.spotify, { hostname }) };
-    if (point.spotify.shuffleList) {
-      // the shuffle playlist plays the whole order now, nothing is left for the daemon to hand off
-      setMeta(db, startedKey, null);
-    }
-  }
+  // cleared first: MPD stopping wakes the notify daemon, which must not go back a second time
   storeBack(db, null, env);
+  let restored;
+  try {
+    restored = await restorePoint(point, { db, mpd, spotify, client, hostname });
+  } catch (err) {
+    storeBack(db, point, env);
+    throw err;
+  }
+  if (point.source !== 'mpd' && point.idleMpd && mpd) {
+    await mpd
+      .restore(point.idleMpd, { play: false })
+      .catch(err => logger.warn(`Could not put the MPD queue back: ${err.message}`));
+  }
   return { source: point.source, track: point.track, ...restored };
 };
 

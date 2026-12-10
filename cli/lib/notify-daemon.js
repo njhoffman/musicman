@@ -4,6 +4,7 @@ const { loadConfig } = require('musicman-common/config');
 const logger = require('./utils/logger.js');
 const { getFilteredFiles } = require('./commands/common.js');
 const { openLibrary } = require('./db/index.js');
+const { backWhenDone } = require('./notify/backWhenDone.js');
 const { startBar } = require('./notify/barPublisher.js');
 const { likedOnSpotify, localLikes, sharedAnswers } = require('./notify/liked.js');
 const { libraryDb, watchSongs } = require('./notify/notification.js');
@@ -71,6 +72,8 @@ const run = () => {
   const fetchTrackIsrc = fetchIsrc(client);
   const learn = trackId => learnIsrc({ openDb, fetch: fetchTrackIsrc }, trackId);
   bar = startBar(config, { players, openDb, readSong, liked, likes });
+  // returns from a player mpd play --return once MPD has played its songs
+  const returnBack = backWhenDone({ openDb, ...players, client });
   return watchSongs(config, {
     players,
     openDb,
@@ -79,7 +82,14 @@ const run = () => {
     likes,
     learn,
     onTrack: handoff(openDb),
-    onEvent: () => bar && bar.refresh()
+    onEvent: source => {
+      if (bar) {
+        bar.refresh();
+      }
+      if (source === 'mpd') {
+        returnBack();
+      }
+    }
   });
 };
 

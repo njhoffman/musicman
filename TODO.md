@@ -422,9 +422,14 @@ Reviewed: 2026-12-04
       fzx 0.116.0 builds on them: one side trip and back on MPD, one on Spotify (with someone listening, see
       the Connect drop-outs), `smart save` and `smart NAME --shuffle`, a menu tag press on a playlist tag
       (should be about a second now, `~/.local/state/musicman/logs/*-menu.json`).
-- [ ] **Return from a side trip when it ends.** (p3) [feature] (added 2026-11-14) `player back` is manual; the notify daemon
+- [x] **Return from a side trip when it ends.** (p3) [feature] (added 2026-11-14) (done 2026-12-09 19:41) `player back` is manual; the notify daemon
       could restore the back point when the side trip's last song finishes (MPD stops at the end of the
       queue, a Spotify list runs out), like `shuffleHandoff` continues a shuffle. Opt-in, `player.backWhenDone`.
+      Done for MPD side trips, as `player mpd play --return` (a switch per play, not a config key).
+- [x] **Side trips from Spotify to MPD.** (p3) [feature] (added 2026-12-09) (done 2026-12-09 19:41) a YouTube import exists only in MPD, so playing one
+      while Spotify plays takes both players: `player mpd play` (`cli/lib/commands/player.js`) does not pause
+      Spotify, and `captureBack` (`cli/lib/player/back.js`) looks only at MPD, so with MPD stopped there is no
+      back point. Pause the other player, save it as the point, and have `player back` stop MPD and resume it.
 - [x] **fzx: `player play --shuffle` and `--main`.** (p2) [feature] (done 2026-11-14 23:21) `player play` plays search results in
       library order; `--shuffle` randomizes them (MPD and Spotify alike, without `musicman shuffle`, which is
       Spotify only), and `--main` plays them as a new main list: no back point saved, the old one forgotten.

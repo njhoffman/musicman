@@ -389,7 +389,7 @@ const watchSpotify = (
  * Notifies about each new track MPD or the Spotify desktop app plays, starting with the ones playing now.
  * Dependencies: players { mpd, spotify } (player objects with state()), openDb, readSong, liked and likes
  * for the heart and learn for the ISRC of a track the library does not know (songNotice), and the watchers, notify-send runner and cover lookup for tests. onEvent
- * (optional) is told of each player event.
+ * (optional) is told of each player event, with the player it came from (mpd or spotify).
  */
 const watchSongs = async (
   config,
@@ -416,12 +416,12 @@ const watchSongs = async (
     onTrack
   });
   const stopSpotify = spotifyWatcher(() => {
-    onEvent();
+    onEvent('spotify');
     notifier.check(players.spotify);
   });
   notifier.check(players.spotify);
   const stopMpd = await mpdWatcher(config.mpd, () => {
-    onEvent();
+    onEvent('mpd');
     notifier.check(players.mpd);
   });
   return async () => {

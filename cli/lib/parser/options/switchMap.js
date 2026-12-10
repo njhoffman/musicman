@@ -81,6 +81,11 @@ module.exports = {
     alias: '-j',
     func: () => ({ main: true })
   },
+  return: {
+    description: 'With player mpd play, go back by itself to what played before when the songs end',
+    alias: '-t',
+    func: () => ({ return: true })
+  },
   'suggest-moods': {
     description:
       'With analyze, suggest a mood for each analysed song from the moods given by hand, to es_mood_suggested',

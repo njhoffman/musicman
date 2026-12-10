@@ -201,6 +201,13 @@ describe('Menu players', () => {
         expect(lists[lists.length - 1]).to.deep.equal(['play "1"']);
       });
 
+      it('should put the queue and modes back without playing with play: false', async () => {
+        const { lists, connect } = listConnect();
+        const result = await mpdPlayer(config, { connect }).restore(snapshot, { play: false });
+        expect(result).to.deep.equal({ count: 3, skipped: 0, position: null });
+        expect(lists.flat().filter(line => /^(play|seek)/.test(line))).to.be.empty;
+      });
+
       it('should play nothing when every file is gone', async () => {
         const { lists, connect } = listConnect(['a.mp3', 'b.mp3', 'c.mp3']);
         const result = await mpdPlayer(config, { connect }).restore({ ...snapshot, modes: {} });

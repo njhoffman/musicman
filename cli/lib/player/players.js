@@ -180,9 +180,10 @@ const mpdPlayer = (config, { connect = connectMpd } = {}) => {
     /**
      * Replaces the queue with a snapshot's files, sets its modes back, and plays it from its song and
      * time. Files MPD no longer knows (moved or deleted since) are left out; when the song itself is one
-     * of them, the song after it plays from the start. Resolves to { count, skipped, position }.
+     * of them, the song after it plays from the start. With play: false the queue and modes return
+     * stopped. Resolves to { count, skipped, position }.
      */
-    restore: async ({ files, position, elapsed, modes = {} }) => {
+    restore: async ({ files, position, elapsed, modes = {} }, { play = true } = {}) => {
       const client = await connect(config.mpd);
       const list = commands =>
         new Promise((resolve, reject) =>
@@ -219,7 +220,8 @@ const mpdPlayer = (config, { connect = connectMpd } = {}) => {
         }
         const at = _.isNil(position) ? 0 : position;
         const newPosition = _.sortedIndex(added, at);
-        if (newPosition < added.length) {
+        const plays = play && newPosition < added.length;
+        if (plays) {
           const resumes = added[newPosition] === at && elapsed > 0;
           await list([
             resumes ? cmd('seek', [newPosition, Math.floor(elapsed)]) : cmd('play', [newPosition])
@@ -228,7 +230,7 @@ const mpdPlayer = (config, { connect = connectMpd } = {}) => {
         return {
           count: added.length,
           skipped: files.length - added.length,
-          position: newPosition < added.length ? newPosition : null
+          position: plays ? newPosition : null
         };
       } finally {
         client.socket.destroy();

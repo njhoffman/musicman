@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Side trips between Spotify and MPD: `musicman player mpd play <terms>` while Spotify plays pauses it, and
+  `player back` puts MPD's queue back and resumes Spotify in place (the same the other way round).
+- `musicman player mpd play --return <terms>` goes back by itself when the songs end (or MPD is stopped);
+  the notify daemon does it.
+
 ## [1.107.2] - 2026-12-08
 
 ### Changed

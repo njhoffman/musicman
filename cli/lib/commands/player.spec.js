@@ -356,6 +356,141 @@ describe('Player command', () => {
       );
     });
 
+    describe('from Spotify to MPD', () => {
+      const idle = { files: ['old.mp3'], position: null, elapsed: 0, modes: { random: '1' } };
+      // MPD stopped with a queue, and Spotify playing t9, each pausing and resuming for real
+      const both = () => {
+        const log = [];
+        let mpdState = 'stopped';
+        let spotifyState = 'playing';
+        let position = 10;
+        const mpd = Object.assign(fakePlayer('mpd', 'stopped'), {
+          state: async () => ({
+            state: mpdState,
+            repeat: 'off',
+            track: mpdState === 'stopped' ? null : { ...track, file: '/music/a.mp3' }
+          }),
+          snapshot: async () => idle,
+          stop: async () => {
+            mpdState = 'stopped';
+            log.push('mpd stop');
+          },
+          restore: async (point, options) => {
+            log.push(['mpd restore', point, options]);
+            return { count: 1, skipped: 0, position: null };
+          }
+        });
+        const spotify = Object.assign(fakePlayer('spotify', 'playing'), {
+          trackId: 't9',
+          state: async () => {
+            position += 0.06;
+            return {
+              state: spotifyState,
+              track: { ...track, trackId: spotify.trackId, title: 'Main', position }
+            };
+          },
+          pause: async () => {
+            spotifyState = 'paused';
+            log.push('spotify pause');
+          },
+          play: async () => {
+            spotifyState = 'playing';
+            log.push('spotify play');
+          }
+        });
+        const queue = async (mpdConfig, paths) => {
+          mpdState = 'playing';
+          log.push('mpd play');
+          return paths.length;
+        };
+        return { log, mpd, spotify, queue };
+      };
+      const go = (args, { mpd, spotify, queue }, extra = {}) =>
+        runWith(args, [spotify, mpd], { openDb, queue, ...extra });
+
+      it('should pause Spotify, and resume it in place with the MPD queue put back', async () => {
+        const setup = both();
+        await go(['mpd', 'play', 'artist:Radiohead'], setup);
+        expect(setup.log).to.deep.equal(['spotify pause', 'mpd play']);
+        expect(getMeta(db, backKey)).to.include({ source: 'spotify', resume: 't9' });
+        expect(getMeta(db, backKey)).to.not.have.property('returnWhenDone');
+        const { result } = await go(['back'], setup);
+        expect(setup.log.slice(2)).to.deep.equal([
+          'mpd stop',
+          'spotify play',
+          ['mpd restore', idle, { play: false }]
+        ]);
+        expect(result.source).to.equal('spotify');
+        expect(getMeta(db, backKey)).to.equal(null);
+      });
+
+      it('should keep the point when Spotify moved on and the Web API never said what played', async () => {
+        const setup = both();
+        await go(['mpd', 'play', 'artist:Radiohead'], setup);
+        setup.spotify.trackId = 'other';
+        await go(['back'], setup).then(
+          () => expect.fail('should reject'),
+          err => expect(err.message).to.match(/no longer paused/)
+        );
+        expect(getMeta(db, backKey)).to.include({ source: 'spotify' });
+      });
+
+      it('should return to Spotify after several side trips in MPD', async () => {
+        const setup = both();
+        await go(['mpd', 'play', 'artist:Radiohead'], setup);
+        await go(['mpd', 'play', 'artist:Portishead'], setup);
+        expect(getMeta(db, backKey)).to.include({ source: 'spotify', resume: 't9' });
+        expect(getMeta(db, backKey).idleMpd).to.deep.equal(idle);
+      });
+
+      it('should resume Spotify when the songs cannot be played', async () => {
+        const setup = both();
+        setup.queue = async () => {
+          throw new Error('MPD went away');
+        };
+        await go(['mpd', 'play', 'artist:Radiohead'], setup).catch(() => null);
+        expect(setup.log).to.deep.equal(['spotify pause', 'spotify play']);
+        expect(getMeta(db, backKey)).to.equal(null);
+      });
+
+      it('should pause MPD for songs on Spotify, and stop Spotify on the way back', async () => {
+        const setup = both();
+        const mpd = mpdWith('playing', 'main.mp3');
+        const spotify = Object.assign(fakePlayer('spotify', 'paused'), {
+          pause: async () => setup.log.push('spotify pause')
+        });
+        await go(['spotify', 'play', 'artist:Radiohead'], { ...setup, mpd, spotify });
+        const paused = mpd.calls.some(([name]) => name === 'pause');
+        expect(paused).to.equal(true);
+        expect(getMeta(db, backKey)).to.include({ source: 'mpd' });
+        const playing = Object.assign(fakePlayer('spotify', 'playing'), {
+          pause: async () => setup.log.push('spotify pause')
+        });
+        await go(['back'], { ...setup, mpd, spotify: playing });
+        expect(setup.log).to.deep.equal(['spotify pause']);
+        expect(mpd.calls).to.deep.include(['restore', snapshot]);
+      });
+
+      it('should mark the point with --return, refused outside MPD play and with --main', async () => {
+        const setup = both();
+        const withReturn = (terms, switches = {}) =>
+          go(terms, setup, { options: { terms, switches: { return: true, ...switches } } });
+        await withReturn(['mpd', 'play', 'artist:Radiohead']);
+        expect(getMeta(db, backKey)).to.include({ returnWhenDone: true });
+        for (const [terms, switches, message] of [
+          [['spotify', 'play', 'a'], {}, /in MPD/],
+          [['mpd', 'play'], {}, /in MPD/],
+          [['mpd', 'next'], {}, /goes with play/],
+          [['mpd', 'play', 'a'], { main: true }, /--main forgets/]
+        ]) {
+          await withReturn(terms, switches).then(
+            () => expect.fail('should reject'),
+            err => expect(err.message).to.match(message)
+          );
+        }
+      });
+    });
+
     it('should leave the back point alone without a database', async () => {
       setMeta(db, backKey, null);
       const { queued } = await runWith(

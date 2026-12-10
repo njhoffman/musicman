@@ -30,6 +30,7 @@ const usage = [
   '  queue [count]                  play <terms>   add <terms>   (search terms: field:value, text)',
   '  back                           return to what played before the last play <terms>',
   '  play and add: --shuffle (random order), --files (paths on stdin, MPD); play: --main (forget back)',
+  '  play in MPD: --return (go back by itself when the songs end)',
   '  back --peek [--format json]    print the back point; --peek --path: the file it is published to'
 ].join('\n');
 
@@ -321,15 +322,26 @@ const openBackDb = config => () =>
 
 /**
  * Plays search results as a side trip: what the player played before is remembered first (see
- * lib/player/back.js), and stored once the songs play, so player back returns there.
+ * lib/player/back.js), and stored once the songs play, so player back returns there. The other player
+ * ({ player, status }, when it is playing) is paused, and is then what player back returns to.
  */
-const playSideTrip = async ({ player, status, openDb, client, load, main = false, env }) => {
+const playSideTrip = async ({
+  player,
+  status,
+  other = null,
+  openDb,
+  client,
+  load,
+  main = false,
+  returnWhenDone = false,
+  env
+}) => {
   const db = openDb();
   try {
     let captured = null;
     if (db && !main) {
       try {
-        captured = await captureBack({ db, player, status, client });
+        captured = await captureBack({ db, player, status, client, other });
       } catch (err) {
         logger.warn(
           `Could not remember what was playing (${err.message}), player back will not return there`
@@ -337,13 +349,27 @@ const playSideTrip = async ({ player, status, openDb, client, load, main = false
       }
     }
     let side = null;
-    const result = await load(ids => {
-      side = { source: player.source, ids };
-    });
+    if (other) {
+      await other.player.pause();
+    }
+    let result;
+    try {
+      result = await load(ids => {
+        side = { source: player.source, ids };
+      });
+    } catch (err) {
+      if (other) {
+        await other.player.play();
+      }
+      throw err;
+    }
     if (db && main) {
       forgetBack(db, env);
     } else if (db && side) {
-      commitBack(db, captured, side, env);
+      const point = commitBack(db, captured, side, env, { returnWhenDone });
+      if (returnWhenDone && !point) {
+        logger.warn('Nothing was playing, so --return has nothing to go back to');
+      }
     }
     return result;
   } finally {
@@ -363,6 +389,7 @@ const returnBack = async ({ players, openDb, client, hostname, env }) => {
     const result = await goBack({
       db,
       mpd: _.find(players, { source: 'mpd' }),
+      spotify: _.find(players, player => player.source === 'spotify' && !player.remote),
       client,
       hostname,
       env
@@ -401,7 +428,7 @@ const peekBack = ({ switches, openDb, env, out }) => {
 
 /**
  * The switches player takes, checked against the action: --shuffle and --files go with play and add,
- * --main with play, --peek and --path with back. Throws for any other mix, so a typo never plays.
+ * --main and --return with play, --peek and --path with back. Throws for any other mix, so a typo never plays.
  */
 const checkSwitches = (action, args, switches) => {
   const loads = ['play', 'add'].includes(action);
@@ -409,6 +436,8 @@ const checkSwitches = (action, args, switches) => {
     switches.shuffle && !loads && '--shuffle goes with play or add',
     switches.files && !loads && '--files goes with play or add',
     switches.main && action !== 'play' && '--main goes with play',
+    switches.return && action !== 'play' && '--return goes with play',
+    switches.return && switches.main && '--main forgets what --return would go back to',
     switches.peek && action !== 'back' && '--peek goes with back',
     switches.path && !switches.peek && '--path goes with back --peek',
     switches.files &&
@@ -469,7 +498,8 @@ const playerCommand = async ({
     throw new Error('--files plays library files, on MPD only: musicman player mpd play --files -');
   }
   // playing search results with no player named or active goes to MPD
-  const active = loading && !source ? (await choosePlayer(players)).active : null;
+  const chosen = loading ? await choosePlayer(players) : null;
+  const active = loading && !source ? chosen.active : null;
   if (switches.files && active && active.player.source === 'spotify') {
     throw new Error(
       'Spotify is playing and --files plays library files on MPD only: musicman player mpd play --files -'
@@ -479,6 +509,11 @@ const playerCommand = async ({
     players,
     source || (loading && (switches.files || !active) ? 'mpd' : null)
   );
+  if (switches.return && (!loading || player.source !== 'mpd')) {
+    throw new Error(
+      '--return goes with songs played in MPD: musicman player mpd play --return <terms>'
+    );
+  }
   let result = null;
   if (loading) {
     const found = switches.files
@@ -503,7 +538,18 @@ const playerCommand = async ({
         openDb,
         client,
         load,
+        // the other player on this computer, when it plays: two at once would be heard over each other
+        other:
+          _.find(
+            chosen.all,
+            entry =>
+              entry.player.source !== player.source &&
+              !entry.player.remote &&
+              !entry.stalled &&
+              entry.status.state === 'playing'
+          ) || null,
         main: Boolean(switches.main),
+        returnWhenDone: Boolean(switches.return),
         env
       });
       await wait(settle);
@@ -543,7 +589,7 @@ module.exports = {
   description:
     'Control MPD or the Spotify desktop app: play, pause, skip, seek, volume, queue, play search results and go back',
   usage,
-  switches: ['shuffle', 'main', 'files', 'peek', 'path', 'format'],
+  switches: ['shuffle', 'main', 'return', 'files', 'peek', 'path', 'format'],
   switchHelp: {
     files: 'With play or add: the files on stdin (paths under the MPD music directory), MPD only',
     format: 'With back --peek: json'

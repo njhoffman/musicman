@@ -83,6 +83,13 @@ musicman player back                                    # the main list, at the 
 - A `play` while a side trip still plays keeps the point, so several side trips in a row return to
   where the first one started. Once something else plays (you picked a playlist in the app), the next
   `play` remembers that instead.
+- `player mpd play <terms>` while Spotify plays (a song only in the library, e.g. from `musicman youtube`)
+  pauses Spotify; `player back` then stops MPD, puts its old queue back, and resumes Spotify where it was
+  paused (or plays its list again, when Spotify played something else since). `player spotify play` while
+  MPD plays does the same the other way round.
+- `player mpd play --return <terms>` goes back by itself when MPD stops: at the end of the songs, or by
+  hand (a pause does not count). The notify daemon does it, so it has to run; with MPD's repeat on the songs
+  never end.
 - `musicman shuffle` starts a new main list and forgets the point; `player back` forgets it once it
   returns. `player add` never touches it. The point lives in the library database (`player.back`).
 - `player play --main <terms>` plays the songs as a new main list: nothing is remembered, and a back point
