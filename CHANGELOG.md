@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.116.0] - 2026-12-10
+
 ### Added
 
 - Filters take `a|b` for songs with either value (`context:Mellow|Relax`), in every command and in `sync.playlists`.
@@ -2119,7 +2121,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.115.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.116.0...HEAD
+[1.116.0]: https://github.com/njhoffman/musicman/compare/v1.115.0...v1.116.0
 [1.115.0]: https://github.com/njhoffman/musicman/compare/v1.114.0...v1.115.0
 [1.114.0]: https://github.com/njhoffman/musicman/compare/v1.113.0...v1.114.0
 [1.113.0]: https://github.com/njhoffman/musicman/compare/v1.112.0...v1.113.0
