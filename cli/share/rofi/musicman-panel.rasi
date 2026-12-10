@@ -128,6 +128,8 @@ element {
     border-radius:    10px;
     background-color: @background-alt;
     cursor:           pointer;
+    /* a picked button flashes (the rofi fork, from nh.54) */
+    flash-color:      @accent;
 }
 
 element-text {

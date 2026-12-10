@@ -217,6 +217,11 @@ everything they need (`forkSince`), drawing today's menu on an older one:
 | Feature | Fork | Used for |
 | --- | --- | --- |
 | `-persist`, `-control-socket` (nh.10, 11), rows keeping the highlight by `info` (nh.32), `layout` (nh.42), closing when its reader ends (nh.43) | nh.43 | the main menu and the tags submenu staying open (`view.open`, `openRofi`), selecting several tags (`choiceMarkup`) |
+| a picked row flashing, `flash` (nh.54) | nh.54 | a picked button flashing in the accent color (`flashSince`) |
+
+rofi flashes a button picked with Enter or the mouse by itself; for one picked with its own key, and for a
+tag marked with Shift+Enter, musicman sends `flash N`. In the theme, `element { flash-color }` sets the color
+and `listview { flash-duration }` the milliseconds (350, 0 for no flash).
 
 The open main menu's socket is `$XDG_RUNTIME_DIR/musicman-menu-<pid>.sock`; a redraw sends `prompt`,
 `message`, `layout` (status and cover) and `rows`. Rows are lines there, so a button's line break is

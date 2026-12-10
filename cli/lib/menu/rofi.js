@@ -33,6 +33,9 @@ const maxKeys = 19;
 // the rofi fork's build (nh.N) that can keep a menu open, see docs/07-menu.md "rofi contract"
 const liveSince = 43;
 
+// the build that flashes a picked button, and any other with the socket's `flash`
+const flashSince = 54;
+
 // the build number of the rofi fork from `rofi -version` (it ends in +nh.N), 0 for upstream rofi
 const rofiFork = output => Number(_.get(/\+nh\.(\d+)/.exec(output), 1, 0));
 
@@ -406,14 +409,32 @@ const panelView = ({
         socketPath,
         send
       });
+      let shown = menu;
+      // rofi flashes a button picked with Enter or the mouse; one picked with its own key, or marked,
+      // is not the pick rofi knows of, so it is told which
+      const flash = ({ key, index }) => {
+        const own = _.findIndex(shown.entries, { key });
+        const button = own === -1 && key === markKey ? index : own;
+        if (fork >= flashSince && button >= 0) {
+          session.update(`flash ${button}\n`).catch(_.noop);
+        }
+      };
       return {
         ...session,
+        next: async () => {
+          const pick = await session.next();
+          if (_.has(pick, 'key')) {
+            flash(pick);
+          }
+          return pick;
+        },
         // a theme variable cannot change in an open rofi, so another accent (player) needs a new one,
         // as do other keys or a menu that cannot be reached
         update: async next => {
           if (next.accent !== menu.accent || !_.isEqual(menuKeys(next), menuKeys(menu))) {
             return false;
           }
+          shown = next;
           return session.update(updateCommands(next)).then(
             () => true,
             () => false

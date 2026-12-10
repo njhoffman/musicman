@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- A button you pick in a menu that stays open flashes in the accent color, so you see it was taken (needs the
+  rofi fork nh.54).
+
 ## [1.113.0] - 2026-12-09
 
 ### Changed

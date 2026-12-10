@@ -277,6 +277,49 @@ describe('Menu rofi', () => {
       expect(await session.update(song)).to.equal(false);
     });
 
+    it('should flash the button a key picked', async () => {
+      const opened = fork => {
+        const rofi = persistRofi();
+        rofi.sent = [];
+        rofi.session = panelView({
+          fork,
+          socketPath: '/s',
+          spawnProcess: rofi.spawnProcess,
+          send: async (socketPath, text) => {
+            rofi.sent.push(text);
+            throw new Error('gone');
+          }
+        }).open({ ...song, keys: ['q', 'Shift+Return'] });
+        return rofi;
+      };
+      const pick = async (rofi, line) => {
+        rofi.child.stdout.emit('data', `${line}\n`);
+        await rofi.session.next();
+        return rofi.sent.splice(0);
+      };
+      const rofi = opened(54);
+      // its own key, whatever row is highlighted
+      expect(await pick(rofi, 'kb-custom-1\t1')).to.deep.equal(['flash 0\n']);
+      // a marked row
+      expect(await pick(rofi, 'kb-custom-3\t1')).to.deep.equal(['flash 1\n']);
+      // rofi flashes an accepted row itself, and q belongs to no button
+      expect(await pick(rofi, 'accept\t1')).to.deep.equal([]);
+      expect(await pick(rofi, 'kb-custom-2\t1')).to.deep.equal([]);
+      const last = rofi.session.next();
+      rofi.child.emit('close', 1);
+      expect(await last).to.equal(null);
+      // the buttons as last drawn
+      const redrawn = opened(54);
+      await redrawn.session.update({
+        ...song,
+        keys: ['q', 'Shift+Return'],
+        entries: [...song.entries].reverse()
+      });
+      redrawn.sent.length = 0;
+      expect(await pick(redrawn, 'kb-custom-1\t0')).to.deep.equal(['flash 1\n']);
+      expect(await pick(opened(53), 'kb-custom-1\t1')).to.deep.equal([]);
+    });
+
     it('should wait for the socket of a rofi that just started', async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-rofi-'));
       const socketPath = path.join(dir, 's');
