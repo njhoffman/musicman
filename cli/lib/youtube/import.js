@@ -7,7 +7,9 @@ const { execBeet, groupingHintFrame, sortedGroupings } = require('../beets/sort.
 const { importConfigArgs, parseBeetsLog } = require('../sync/import.js');
 const { updateTags } = require('../metadata/write.js');
 const globalTags = require('musicman-common/config/tags.json');
+const { videoIdOf } = require('./links.js');
 const { guessTags } = require('./tags.js');
+const { findVideo, isAudioOnly, videoUrl, videoUrlName } = require('./videos.js');
 const { lookupRelease } = require('./musicbrainz.js');
 
 /**
@@ -26,20 +28,6 @@ const youtubeDirectory = config => path.join(config.sync.downloadDirectory, 'you
 
 const tagFrame = (config, name, fallback) =>
   _.get(_.find(config.tags || [], { name }) || _.find(globalTags, { name }), 'id', fallback);
-
-const videoUrl = id => `https://www.youtube.com/watch?v=${id}`;
-
-// the 11-character id of a watch, youtu.be, shorts, live, embed or music.youtube.com url, or a bare id
-const videoIdOf = text => {
-  const value = _.trim(text);
-  if (/^[A-Za-z0-9_-]{11}$/.test(value)) {
-    return value;
-  }
-  const match = value.match(
-    /(?:[?&]v=|youtu\.be\/|\/shorts\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})(?:[?&#/]|$)/
-  );
-  return match ? match[1] : null;
-};
 
 // video ids already in the library
 const importedVideoIds = db =>
@@ -143,10 +131,11 @@ const downloadArgs = (infoFile, directory) => [
 ];
 
 // the ID3 frames written to a download
-const downloadFrames = (config, { id, tags, hint }) => {
+const downloadFrames = (config, { id, tags, hint, video }) => {
   const text = _.compact([
     { description: videoIdFrame.slice(5), value: id },
     { description: videoUrlFrame.slice(5), value: videoUrl(id) },
+    video && { description: videoUrlName, value: video.url },
     hint && { description: groupingHintFrame.slice(5), value: hint }
   ]);
   return _.omitBy(
@@ -164,7 +153,8 @@ const downloadFrames = (config, { id, tags, hint }) => {
 /**
  * Prepares the videos (ids) for the import: each one's info, tags and grouping hint, and why one is
  * skipped (already imported, or its info could not be read). onVideo(status, item) reports each:
- * looking (before its info is read), skipped, or ready.
+ * looking (before its info is read), skipped, or ready. Its music video or performance (video, for
+ * video_url) is the video itself, or for one of the audio alone the one found (findVideo).
  */
 const prepareVideos = async ({
   db,
@@ -173,6 +163,7 @@ const prepareVideos = async ({
   ids,
   readVideo = readInfo,
   lookup = lookupRelease,
+  find = findVideo,
   version,
   onVideo = _.noop
 }) => {
@@ -203,10 +194,18 @@ const prepareVideos = async ({
           year: guessed.year || _.get(release, 'year') || null,
           musicbrainz: Boolean(release)
         };
+        const song = { ...tags, duration: info.duration };
+        let found = { video: { url: videoUrl(id) }, candidates: [] };
+        if (isAudioOnly(info, song)) {
+          // the video is an extra: a failed search does not stop the import
+          found = await find(song).catch(() => ({ video: null, candidates: [] }));
+        }
         const item = {
           id,
           info,
           tags,
+          video: found.video,
+          videoCandidates: found.candidates,
           hint: artistGrouping(db, tags.artist, beets),
           copies: sameSongs(db, tags),
           lookupError,

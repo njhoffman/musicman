@@ -216,5 +216,15 @@ module.exports = [
     isrc TEXT NOT NULL,
     fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  `,
+  // the YouTube video searches that gave a song no video_url: status review (candidates, JSON, to pick
+  // from), none, or rejected (none of the candidates)
+  `
+  CREATE TABLE video_searches (
+    song_id INTEGER PRIMARY KEY REFERENCES songs (id) ON DELETE CASCADE,
+    status TEXT NOT NULL,
+    candidates TEXT NOT NULL DEFAULT '[]',
+    searched_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
   `
 ];

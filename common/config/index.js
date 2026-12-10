@@ -89,6 +89,14 @@ const analysisTagNames = {
   moodthemes: ['moodthemes', 'moodtheme_scores']
 };
 const multiAnalysisTags = ['styles', 'moodthemes', 'mood_suggested'];
+// the url of a song's music video or live performance (cli/lib/youtube/videos.js), a library tag
+const registerVideoTag = config => {
+  if (!_.some(config.tags, { name: 'video_url' })) {
+    config.tags = (config.tags || []).concat({ id: 'TXXX.video_url', name: 'video_url' });
+  }
+  config.library.tags = _.uniq((config.library.tags || []).concat('video_url'));
+};
+
 const registerAnalysisTags = config => {
   const fields = _.get(config, 'analyze.fields') || [];
   if (fields.length === 0) {
@@ -195,6 +203,7 @@ const buildConfig = ({
   registerSpotifyTags(config);
   registerFeatureTags(config);
   registerAnalysisTags(config);
+  registerVideoTag(config);
   const { tags, missing } = resolveLibraryTags(config);
   config.library.tags = tags;
   errors.push(...validateLibrary(config, missing));

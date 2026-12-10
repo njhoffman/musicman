@@ -113,8 +113,8 @@ describe('Config Tests', () => {
   describe('Library Tags Configuration', () => {
     it('should map library.tags to tag objects from user config first', () => {
       expect(configModule.library.tags).to.be.an('array');
-      // the user config's 7 tags and the 4 Spotify frames every matched song gets
-      expect(configModule.library.tags).to.have.length(11);
+      // the user config's 7 tags, the 4 Spotify frames every matched song gets, and video_url
+      expect(configModule.library.tags).to.have.length(12);
 
       // Check that custom tags are included
       const tagNames = configModule.library.tags.map(tag => tag.name);
@@ -133,7 +133,8 @@ describe('Config Tests', () => {
         'sp_track_id',
         'sp_fetched_at',
         'sp_diff_percent',
-        'sp_diff_details'
+        'sp_diff_details',
+        'video_url'
       ]);
     });
 
@@ -221,7 +222,8 @@ describe('Config Tests', () => {
         { id: 'TXXX.sp_diff_percent', name: 'sp_diff_percent' },
         { id: 'TXXX.sp_diff_details', name: 'sp_diff_details' },
         { id: 'TXXX.sp_popularity', name: 'sp_popularity' },
-        { id: 'TXXX.sp_genres', name: 'sp_genres', multi: true }
+        { id: 'TXXX.sp_genres', name: 'sp_genres', multi: true },
+        { id: 'TXXX.video_url', name: 'video_url' }
       ]);
     });
 
@@ -345,7 +347,8 @@ describe('Config Tests', () => {
         'sp_track_id',
         'sp_fetched_at',
         'sp_diff_percent',
-        'sp_diff_details'
+        'sp_diff_details',
+        'video_url'
       ]);
       expect(config.views.list.tags).to.deep.equal([{ name: 'artist' }]);
     });

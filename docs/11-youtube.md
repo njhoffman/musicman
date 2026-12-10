@@ -44,6 +44,9 @@ as they are), so they land in beets' singleton path (`Unrated/_Singles/$artist -
 updated, MPD rescans that folder, and the songs are inserted after the current song (appended when nothing
 plays); MPD not running only skips that.
 
+6. **Its video.** `video_url`, the music video or live performance: the video itself, or when that is a
+   lyrics, audio-only, visualizer or "Artist - Topic" upload, the one a search finds (below).
+
 ### Then
 
 As each one plays, `musicman menu`: `g` gives it a genre (the grouping; or keep the hint), and a rating
@@ -51,6 +54,31 @@ button files it under `Rated/` right away, as for any song in `Unrated/`. A wron
 while it plays with `musicman edit artist="..." title="..."` (the playing song, without a target), before
 it is sorted, since beets' paths use them. The idle
 analysis (`analyze --idle`) gives it tempo, key, styles and mood suggestions later.
+
+### Videos of the songs you have
+
+```sh
+musicman youtube --videos rating:4.0 --limit 50 --dry-run  # show what it finds, write nothing
+musicman youtube --videos rating:4.0                       # write video_url; run again to go on
+musicman youtube --videos --review                         # pick from the unsure ones in fzf
+musicman youtube --videos --refresh                        # search again for songs without one
+```
+
+`--videos` searches YouTube for the songs matching the terms (the whole library without any) that have no
+`video_url` (`TXXX.video_url`) yet, and `musicman undo` takes a run back. YouTube does not say which videos
+are music videos, so their title, channel, description and length decide:
+
+- **Written** when its title is the song's, and it is on the artist's verified channel, or marked as official
+  or live on the artist's, a verified, or a well watched (10,000 views) channel.
+- **For review** when it is unmarked on another verified channel, or marked but little watched, or when its
+  title only holds the song's. In the review Enter picks, Ctrl-o plays the video in mpv, Esc stops.
+- **Never** a lyrics, audio or visualizer video, an auto-generated upload, a cover or remix (unless the song
+  is one), or one much shorter or longer than the song.
+
+A song imported with `musicman youtube` gets the video it came from. Other YouTube links in a song's tags
+(spotDL's comments) are judged the same way, when the search finds nothing. Songs without a sure video are
+remembered and not searched for again. The run stops by itself when YouTube refuses 4 searches in a row.
+The files change, so the next `sync --backup` copies them again.
 
 Needs yt-dlp, ffmpeg and beets; fzx only for picking. YouTube asks signed-out searches for some terms to
 confirm an age, which shows as no results: reword the search, or pass the url.

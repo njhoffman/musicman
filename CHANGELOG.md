@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `video_url`, a field for the url of a song's music video or live performance (not lyrics or audio-only
+  videos): `musicman youtube` fills it for new imports, `musicman youtube --videos` finds it for the songs
+  in the library, and `--videos --review` picks from the unsure ones in fzf.
+
 ## [1.111.1] - 2026-12-09
 
 ### Fixed

@@ -32,6 +32,8 @@
   field (`TXXX.<description>`), not just `library.tags`, so `stats` accounting and `search` work on any
   field. Multi value fields (`multi: true`, e.g. context, mood) get one row per value so `search mood:Happy`
   is an exact match instead of a substring match.
+- `video_searches`: songs `youtube --videos` found no sure video for: `status` (`review`, `none`, `rejected`)
+  and the `candidates` to review (JSON).
 - `tags`: tag definitions (`frame_id`, `name`, `multi`, `source` = `tags.json` or `config`). Imported from
   tags.json and the user config on startup without overwriting existing rows; a changed definition of an
   existing custom field is a fatal error.

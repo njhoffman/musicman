@@ -164,6 +164,36 @@ describe('YouTube import', () => {
     expect(onVideo.withArgs('looking').callCount).to.equal(4);
   });
 
+  it('should take the video itself as the music video, or search for one when it is the audio alone', async () => {
+    const prepare = async (title, find) => {
+      const db = library();
+      const [item] = await prepareVideos({
+        db,
+        config: {},
+        beets,
+        ids: ['o4m5jQy5A2U'],
+        readVideo: async id => ({ id, title, channel: 'Anyone' }),
+        lookup: async () => null,
+        find
+      });
+      db.close();
+      return item;
+    };
+    const none = async () => expect.fail('no search is needed');
+    const own = 'https://www.youtube.com/watch?v=o4m5jQy5A2U';
+    expect((await prepare('Mazzy Star - Halah', none)).video.url).to.equal(own);
+    const found = { video: { url: 'u' }, candidates: [] };
+    expect((await prepare('Mazzy Star - Halah (Lyrics)', async () => found)).video.url).to.equal(
+      'u'
+    );
+    const failed = await prepare('Mazzy Star - Halah (Audio)', async () => {
+      throw new Error('offline');
+    });
+    expect(failed).to.include({ status: 'ready', video: null });
+    const frames = downloadFrames({}, { id: 'x', tags: {}, video: { url: own } });
+    expect(frames.userDefinedText).to.deep.include({ description: 'video_url', value: own });
+  });
+
   it('should keep the guessed tags when MusicBrainz fails', async () => {
     const db = library();
     const [item] = await prepareVideos({

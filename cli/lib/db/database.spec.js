@@ -41,7 +41,8 @@ describe('Database', () => {
         'spotify_synced',
         'spotify_track_isrcs',
         'tag_changes',
-        'tags'
+        'tags',
+        'video_searches'
       ]);
       expect(db.prepare('PRAGMA user_version').get().user_version).to.equal(migrations.length);
     });

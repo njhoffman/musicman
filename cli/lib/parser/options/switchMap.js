@@ -236,6 +236,12 @@ module.exports = {
     alias: '-G',
     func: () => ({ readmit: true })
   },
+  videos: {
+    description:
+      "With youtube, find the music video or live performance of the library's songs (those matching the terms) and write its url to video_url",
+    alias: '-vd',
+    func: () => ({ videos: true })
+  },
   limit: {
     description: 'With analyze, analyse only the first N songs not analysed yet (a trial)',
     alias: '-M',
