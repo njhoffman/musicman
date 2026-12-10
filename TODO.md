@@ -321,6 +321,11 @@ Reviewed: 2026-12-04
 - [x] **Import songs Spotify does not have from YouTube.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 03:38)
       `musicman youtube` (`docs/11-youtube.md`): picked in fzx's youtube module, tagged from YouTube, the
       video title and MusicBrainz, imported with beets into `Unrated/_Singles` and queued in MPD.
+- [ ] **Find the videos of all songs.** (p2) [chore] (added 2026-12-09) run `musicman youtube --videos` without terms (the
+      whole library, 7,441 songs, a few hours; run it again to go on after a stop), then
+      `musicman youtube --videos --review` for the unsure ones. The dry run of 50 songs on 2026-12-09 found 24, left
+      10 to review and 16 without a video; a few saved ones will be unofficial uploads. The written files are
+      copied again by the next `sync --backup`.
 - [ ] **Check the first real `musicman youtube` imports.** (p2) [test] (added 2026-12-05) the download, tags, square cover and
       MusicBrainz lookup were checked into a scratch folder, the rest with fakes: on the first real videos,
       check beets' path, the database row, the MPD queue position, and sorting from the menu with the hint.
