@@ -277,9 +277,7 @@ const reviewVideos = async ({
         multi: false,
         prompt: 'video',
         header: `${index + 1}/${songs.length}  ${song.artist} - ${song.title}  (${clock(song.duration)})\nEnter picks, Ctrl-o plays, Esc stops`,
-        binds: [
-          'ctrl-o:execute-silent(case {1} in http*) setsid -f mpv {1} >/dev/null 2>&1;; esac)'
-        ]
+        binds: ['ctrl-o:execute-silent:setsid -f mpv {1} >/dev/null 2>&1']
       });
       if (!picked) {
         break;

@@ -71,7 +71,7 @@ const channelName = channel =>
 // titles of the audio alone, and of something other than the artist playing the song
 const audioWords = /\b(lyrics?|letra|audio|visuali[sz]er|full album)\b/;
 const otherWords =
-  /\b(cover(ed)?|karaoke|instrumental|tutorial|lesson|how to|reaction|reacts?|review|remix|mashup|parody|tribute|nightcore|slowed|sped up|reverb|8d|8 bit|teaser|trailer|behind the scenes|making of|interview|loop|\d+ hours?|full (concert|show|set))\b/;
+  /\b(cover(ed)?|unofficial|fan ?made|fan video|karaoke|instrumental|tutorial|lesson|how to|reaction|reacts?|review|remix|mashup|parody|tribute|nightcore|slowed|sped up|reverb|8d|8 bit|teaser|trailer|behind the scenes|making of|interview|loop|\d+ hours?|full (concert|show|set))\b/;
 const officialWords =
   /\bofficial\b.*\b(video|clip)\b|\bmusic video\b|\bvideo ?clip\b|\bvideo oficial\b|\bclip officiel\b|\bmv\b/;
 const liveWords =

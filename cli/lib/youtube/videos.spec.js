@@ -49,6 +49,8 @@ describe('YouTube videos of songs', () => {
       { title: 'Radiohead - Burn the Witch (Someone Remix)' },
       { description: 'Provided to YouTube by XL Recordings' },
       { channel: 'Radiohead - Topic' },
+      { title: 'Radiohead - Burn the Witch (fanmade music video)' },
+      { title: 'Radiohead - Burn the Witch (unofficial music video)' },
       { title: 'Radiohead - Daydreaming' },
       { duration: 5400 },
       { duration: 60 }
