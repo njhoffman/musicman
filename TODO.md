@@ -563,9 +563,9 @@ Reviewed: 2026-12-04
       API. Compare coverage, price, whether they analyze uploaded audio or only catalogue ids, and rate limits.
 - [ ] **Musixmatch metadata.** (p2) [feature] (added 2026-12-10) track, artist, album and chart metadata (no lyrics or
       translations), and `track.lyrics.analysis.get`. sleeve has the API key, the client and the daily call counts
-      (`src/core/providers/musixmatch.ts`), so proposed to its session that it makes the calls and musicman stores
+      (`src/core/providers/musixmatch.ts`), so its session is asking whether sleeve may make the calls; musicman stores
       the results.
-- [ ] **Smart playlist creator.** (p2) [feature] (added 2026-12-10) combine filters into playlists that follow the library, e.g.
+- [x] **Smart playlist creator.** (p2) [feature] (added 2026-12-10) (done 2026-12-10 11:28) combine filters into playlists that follow the library, e.g.
       `rating:4.5`, context includes Mellow or Relax, grouping Indietronica (`smart.yml` presets today).
 - [ ] **Lyrics analysis and sources.** (p3) [feature] (added 2026-11-01) lyric based tags (themes, explicitness, language). Fetching
       lyrics belongs to sleeve, which has LRCLIB and NetEase; build on its lyrics (`sleeve lyrics --json`) rather

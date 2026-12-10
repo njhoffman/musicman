@@ -11,6 +11,7 @@ const { syncPlan } = require('../sync/plan.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { ignorePlaylistId, playlistTargets, songTargets } = require('../sync/targets.js');
 const { reviewActions } = require('../ui/actions.js');
+const { smartService } = require('../smart/service.js');
 const { createHandler, startServer } = require('../ui/server.js');
 const logger = require('../utils/logger.js');
 
@@ -80,6 +81,7 @@ const uiCommand = async ({
         }),
         config
       ),
+    smart: smartService({ config, env, client: userClient }),
     plan: songs => syncPlan(db, config, songs),
     player,
     // the cached Spotify playlists refreshed as sync does first (sync.ignorePlaylist too)

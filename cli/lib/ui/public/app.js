@@ -1,6 +1,8 @@
 // musicman ui: lists from /api, a compare panel with both versions to play, accept and reject, sorting,
 // keyboard review, and a poll of /api/status for changed lists and runs going on in a terminal
 
+import { $, api, h, showMessage } from './dom.js';
+
 const pollMs = 15000;
 // while a download runs, so its progress moves
 const downloadPollMs = 3000;
@@ -38,56 +40,6 @@ const tabs = [
 ];
 
 const sourceOf = tabId => tabs.find(({ id }) => id === tabId).source;
-
-// an element with attributes (on* are listeners) and children (strings become text, never markup)
-const h = (tag, attrs = {}, ...children) => {
-  const el = document.createElement(tag);
-  Object.entries(attrs).forEach(([key, value]) => {
-    if (value === null || value === undefined || value === false) {
-      return;
-    }
-    if (key.startsWith('on')) {
-      el.addEventListener(key.slice(2).toLowerCase(), value);
-    } else if (key === 'className') {
-      el.className = value;
-    } else {
-      el.setAttribute(key, value === true ? '' : value);
-    }
-  });
-  children.flat(Infinity).forEach(child => {
-    if (child !== null && child !== undefined && child !== false) {
-      el.append(child instanceof Node ? child : document.createTextNode(String(child)));
-    }
-  });
-  return el;
-};
-
-const $ = id => document.getElementById(id);
-
-const api = async (url, body) => {
-  const response = await fetch(
-    url,
-    body
-      ? {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        }
-      : {}
-  );
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data.error || `${response.status} ${response.statusText}`);
-  }
-  return data;
-};
-
-const showMessage = (text, error = false) => {
-  const message = $('message');
-  message.hidden = !text;
-  message.textContent = text || '';
-  message.className = error ? 'error' : '';
-};
 
 const announce = text => {
   $('announce').textContent = text;

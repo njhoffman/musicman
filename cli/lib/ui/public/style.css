@@ -447,3 +447,134 @@ pre.download-log {
 input.download-limit {
   width: 4.5em;
 }
+
+nav a {
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--dim);
+  padding: 0.3rem 0.6rem;
+  text-decoration: none;
+}
+
+nav a[aria-current='page'] {
+  color: var(--text);
+  border-color: var(--line);
+  background: var(--row);
+}
+
+main.smart {
+  display: grid;
+  grid-template-columns: 16rem minmax(24rem, 1fr) minmax(20rem, 1fr);
+  gap: 1.5rem;
+  padding: 1rem;
+}
+
+.smart h2 {
+  font-size: 1rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.smart #songs h2 {
+  margin-top: 0;
+}
+
+.smart ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.smart tbody tr {
+  cursor: default;
+}
+
+.smart input,
+.smart select,
+.smart button {
+  font: inherit;
+  background: var(--row);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.3rem 0.5rem;
+}
+
+.smart button {
+  cursor: pointer;
+}
+
+.smart button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.smart :is(input, select, button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+#playlists li button {
+  width: 100%;
+  margin-top: 0.4rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+#playlists li button[aria-current] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.smart label {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.smart label span {
+  color: var(--dim);
+}
+
+.rows li {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-start;
+  margin-bottom: 0.5rem;
+}
+
+.rows .values {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.rows .values input {
+  flex: 1;
+  min-width: 8rem;
+}
+
+.smart button.chip {
+  border-color: var(--accent);
+}
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.2rem;
+  margin: 1rem 0;
+}
+
+.settings input[type='number'] {
+  width: 5rem;
+}
+
+.smart .note.error {
+  color: var(--bad);
+}
+
+@media (max-width: 70rem) {
+  main.smart {
+    grid-template-columns: 1fr;
+  }
+}

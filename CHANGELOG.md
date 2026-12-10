@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Smart playlists can be built step by step, with the songs they find shown on the way: on the Smart playlists page
+  of `musicman ui`, in the menu (`m`), and in the terminal with `musicman smart new` and `musicman smart edit NAME`
+  (`smart browse` lists them all).
+
 ## [1.116.0] - 2026-12-10
 
 ### Added

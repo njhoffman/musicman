@@ -1,7 +1,5 @@
 const _ = require('lodash');
-const path = require('path');
 
-const { filterProblems } = require('musicman-common/config/validator.js');
 const { reportErrors } = require('./common.js');
 const { findSongs } = require('./search.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
@@ -15,6 +13,10 @@ const {
   writePresets
 } = require('../smart/presets.js');
 const { checkLimit, checkOrder, smartSongs } = require('../smart/songs.js');
+const { browseSmart, buildSmart } = require('../smart/builder.js');
+const { fzfUi } = require('../smart/fzfUi.js');
+const { smartService, songRow } = require('../smart/service.js');
+const { checkTerms, describePreset } = require('../smart/terms.js');
 const { describePlan, planSmart, pushSmart } = require('../smart/spotify.js');
 const logger = require('../utils/logger.js');
 
@@ -23,6 +25,7 @@ const usage = [
   '  musicman smart show NAME [--limit N] [--format tsv|json]',
   '  musicman smart save NAME TERMS... [--order ORDER] [--limit N] [--spotify]',
   '                                                add or replace one (search terms: field:value, text)',
+  '  musicman smart new                           build one step by step (fzf); edit NAME changes one',
   '  musicman smart push [NAME...] [--dry-run]     bring their Spotify playlists up to date',
   '  musicman smart unlink NAME                    no longer keep one on Spotify',
   '  musicman smart rm NAME...',
@@ -36,48 +39,6 @@ const tsvField = value => `${_.isNil(value) ? '' : value}`.replace(/[\t\r\n]+/g,
 const tsv = rows => _.map(rows, row => `${_.map(row, tsvField).join('\t')}\n`).join('');
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
-
-/**
- * Refuses terms whose field:value names a field that is not a library tag (or rating): search would
- * take it as free text and the playlist would quietly match something else. Free text words and mpc
- * style pairs pass.
- */
-const checkTerms = (terms, config) => {
-  if (terms.length === 0) {
-    throw new Error('smart save needs search terms after the name, e.g. context:Study rating:4.5');
-  }
-  const fieldNames = new Set(_.map(_.get(config, 'library.tags'), 'name'));
-  const filterLike = _.filter(terms, term => /^~?[\w-]+:/.test(term));
-  const [problem] = filterProblems(filterLike, fieldNames);
-  const fields = _.map(filterLike, term => term.split(':')[0]);
-  const repeated = _.find(fields, (field, i) => fields.indexOf(field) < i);
-  if (repeated) {
-    throw new Error(
-      `${repeated} is there twice: ${repeated}:a,b finds songs with both values, ${repeated}:a|b with either`
-    );
-  }
-  const rating = _.find(
-    filterLike,
-    term => /^~?rating:/.test(term) && !/^~?rating:(\d+(\.\d+)?(-\d+(\.\d+)?)?)?$/.test(term)
-  );
-  if (rating) {
-    throw new Error(`Filter ${rating}: a rating is a number (and up) or a range, rating:4-4.5`);
-  }
-  if (problem) {
-    throw new Error(
-      `Filter ${problem}: fields are rating, ${_.sortBy([...fieldNames]).join(', ')}`
-    );
-  }
-};
-
-// a preset's terms and settings in one line
-const describePreset = ({ terms, order, limit, spotify }) =>
-  _.compact([
-    joinTerms(terms),
-    order && `by ${order}`,
-    limit && `first ${limit}`,
-    spotify && 'kept on Spotify'
-  ]).join(', ');
 
 // the settings smart save was given, over the ones the preset has (none and 0 take one away)
 const savedSettings = (current, { order, limit, spotify }) => {
@@ -147,14 +108,6 @@ const pushPresets = async ({
   return results;
 };
 
-// a song as smart show lists it, its file relative to the MPD music directory
-const songRow = (config, [file, meta = {}]) => ({
-  artist: meta.artist || '',
-  title: meta.title || path.basename(file, path.extname(file)),
-  rating: _.isNil(meta.rating) ? '' : String(meta.rating),
-  file: path.relative(path.resolve(config.mpd.baseDirectory), file)
-});
-
 // the songs of a preset, with how many have a Spotify id
 const presetSongs = async (preset, config, find) => {
   const { songs, found } = await smartSongs(preset, { config, find });
@@ -216,11 +169,36 @@ const showPreset = async ({ preset, config, find, format, limit, out }) => {
   return result;
 };
 
+// plays a preset's songs as player play does (--shuffle, --main, ... as there)
+const playPreset = async ({
+  preset,
+  switches = {},
+  config,
+  find = findSongs,
+  player = playerCommand.run,
+  ...rest
+}) => {
+  const ordered = preset.order && !switches.shuffle;
+  return player({
+    ...rest,
+    find: async () => (await smartSongs(preset, { config, find })).songs,
+    options: {
+      terms: ['play', ...preset.terms],
+      label: preset.name,
+      switches: {
+        ..._.pick(switches, ['shuffle', 'straight', 'repeat', 'stay', 'main']),
+        ...(ordered ? { straight: true } : {})
+      }
+    },
+    config
+  });
+};
+
 /**
  * smart: named sets of search terms kept in smart.yml (lib/smart/presets.js) that play the library's
  * songs matching them now. Lists them with their counts, shows one's songs, saves (adds or replaces)
  * and removes them, and plays one through player play (--shuffle, --main as there). Dependencies
- * push and unlink are for the ones kept on Spotify (pushPresets). Dependencies
+ * new, edit and browse build them step by step (smart/builder.js), push and unlink are for the ones kept on Spotify (pushPresets). Dependencies
  * (tests): client (the Spotify user client), file (smart.yml), find (findSongs), player (the player command's run), out (stdout).
  */
 const smartCommand = async ({
@@ -232,6 +210,8 @@ const smartCommand = async ({
   client = lazyUserClient(config, env),
   player = playerCommand.run,
   out = process.stdout,
+  ui = fzfUi(),
+  terminal = Boolean(process.stdin.isTTY),
   ...rest
 }) => {
   const switches = options.switches || {};
@@ -275,6 +255,17 @@ const smartCommand = async ({
     );
     return { ...added, songs: songs.length, replaced: exists };
   }
+  if (action === 'new' || action === 'edit' || action === 'browse') {
+    if (!terminal) {
+      throw new Error(`smart ${action} needs a terminal`);
+    }
+    const service = smartService({ config, env, file, find, client });
+    if (action === 'browse') {
+      return browseSmart({ ui, service });
+    }
+    const name = action === 'edit' ? findPreset(presets, args[0]).name : null;
+    return { saved: await buildSmart({ ui, service, name }) };
+  }
   if (action === 'push') {
     return pushPresets({
       names: args,
@@ -311,21 +302,14 @@ const smartCommand = async ({
       `smart ${action} takes no more words, did you mean musicman smart save?\n${usage}`
     );
   }
-  const preset = findPreset(presets, action);
-  const ordered = preset.order && !switches.shuffle;
-  return player({
+  return playPreset({
     ...rest,
-    find: async () => (await smartSongs(preset, { config, find })).songs,
-    options: {
-      terms: ['play', ...preset.terms],
-      label: preset.name,
-      switches: {
-        ..._.pick(switches, ['shuffle', 'straight', 'repeat', 'stay', 'main']),
-        ...(ordered ? { straight: true } : {})
-      }
-    },
+    preset: findPreset(presets, action),
+    switches,
     config,
-    env
+    env,
+    find,
+    player
   });
 };
 
@@ -368,11 +352,12 @@ module.exports = {
   completes: ['smart', 'filters'],
   // printed besides the common formats, so the cli lets --format tsv through to smart
   formats: ['tsv'],
-  words: ['list', 'show', 'save', 'rm', 'push', 'unlink'],
+  words: ['list', 'show', 'save', 'rm', 'push', 'unlink', 'new', 'edit', 'browse'],
   func: reportErrors(smartCommand),
   run: smartCommand,
   defaultTarget,
   targetArgs: false,
   checkTerms,
+  playPreset,
   pushPresets
 };

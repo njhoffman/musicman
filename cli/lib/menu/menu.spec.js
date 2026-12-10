@@ -598,6 +598,34 @@ describe('Menu', () => {
     expect(spotify.menus[0].entries.find(({ key }) => key === 's').disabled).to.equal(true);
   });
 
+  it('should close for the smart playlists, then open again', async () => {
+    const opened = [];
+    const smart = {
+      open: async (shownView, tell) => {
+        opened.push(shownView);
+        await tell('Saved best');
+      }
+    };
+    const notes = [];
+    const live = liveView([{ key: 'm' }]);
+    live.view.prompt = async () => null;
+    const deps = {
+      players: [fakePlayer('mpd', 'playing')],
+      smart,
+      notice: async text => notes.push(text)
+    };
+    await menuWith({ ...deps, view: live.view }).open();
+    expect(opened).to.deep.equal([live.view]);
+    expect(notes).to.deep.equal(['Saved best']);
+    expect(live.steps().filter(step => step === 'open')).to.have.length(2);
+    expect(live.steps()[1]).to.equal('close');
+    const { menus, view } = fakeView([{ key: 'm' }, { key: 'q' }]);
+    view.prompt = async () => null;
+    await menuWith({ ...deps, view }).open();
+    expect(menus[0].entries.find(({ key }) => key === 'm').label).to.equal('smart');
+    expect(opened).to.have.length(2);
+  });
+
   describe('choosing several tags', () => {
     const mark = index => ({ key: 'Shift+Return', index });
     // a tags menu that is opened, takes picks, and is left; what it ran, and the tags menus drawn

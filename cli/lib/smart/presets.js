@@ -31,7 +31,7 @@ const smartFile = (env = process.env) =>
   path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'musicman', 'smart.yml');
 
 // words that are smart's own actions, so no playlist can take them as a name
-const reservedNames = ['list', 'show', 'save', 'rm', 'push', 'unlink', 'new', 'edit'];
+const reservedNames = ['list', 'show', 'save', 'rm', 'push', 'unlink', 'new', 'edit', 'browse'];
 
 /**
  * Splits a string of terms on whitespace, keeping quoted parts ("..." or '...') together and dropping

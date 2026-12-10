@@ -427,7 +427,8 @@ const defaultSocketPath = (env = process.env) =>
  * tone, active, disabled }], keys, selected, signal }; aborting signal closes the menu to redraw it.
  * A plain menu (submenus) is text only and shows a filter box, typing filters its buttons; disabled
  * buttons are marked urgent, which the theme fades. height sets lines of text per button, maxLines the
- * rows shown at most (the rest scroll), align 'left' left-aligns the text (lines of details).
+ * rows shown at most (the rest scroll), align 'left' left-aligns the text (lines of details), bare leaves
+ * out the cover and status.
  * fork is the rofi fork's build (readRofiFork), 0 for upstream. On a new enough one the view also has
  * open(menu), a menu that stays open ({ next, update(menu), close }, see openRofi; update resolves to
  * false when the menu has to be opened again). A plain one can mark several choices (choiceMarkup).
@@ -458,6 +459,12 @@ const panelView = ({
       `listview { columns: ${columns}; lines: ${lines}; scrollbar: ${lines < rows}; }`,
       ...(menu.plain
         ? ['-theme-str', 'inputbar { children: [ "prompt", "textbox-sep", "entry" ]; }']
+        : []),
+      // only a live menu's rows say something of themselves: rofi would repeat the row's text
+      ...(live ? [] : ['-theme-str', 'box-song { children: [ "message" ]; }']),
+      // a menu that is not about a song has one line of text there
+      ...(menu.bare
+        ? ['-theme-str', 'info { children: [ "box-song" ]; } message { vertical-align: 0; }']
         : []),
       ...(menu.align === 'left'
         ? [

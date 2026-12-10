@@ -17,7 +17,7 @@ binds it to `$mod+Shift+m`.
 │          │  Study    Drive    Mellow    Nick          │             │
 └──────────┴──────────────────────────────────────────────┴─────────────┘
  prev  pause  next  -30s  +30s  shuffle  repeat  reshuffle  back   , t . < > u r o b
- save  details  genre  tags  4.0  4.5  5.0  like  ignore           s i g e 1 2 3 y x
+ save  smart  details  genre  tags  4.0  4.5  5.0  like  ignore    s m i g e 1 2 3 y x
 ```
 
 `h` `j` `k` `l` move between buttons as the arrows do, in the main menu and the submenus; `H` and `L` step
@@ -90,6 +90,9 @@ After the playback controls:
 - `b` back: `musicman player back`, back to what played before the last `musicman player play <terms>`
   (a side trip, README "Side trips"), on the player it was saved from; the caption names the song it
   returns to, disabled when there is nothing to go back to.
+- `m` smart: the smart playlists (README "Smart playlists"), to play, edit, remove, or make one: each filter is a
+  row, Enter changes it, and the line above counts the songs found. In a list of values Enter adds or removes one
+  and Escape is done. Escape from a playlist asks before it loses changes.
 - `s` save (MPD): saves the queue, such as a side trip's, as a playlist. It asks where (Spotify, MPD or both)
   and for a name, the side trip's terms suggested; the same as `musicman save <name>`. A playlist of that
   name is never changed. Spotify gets the songs that have a Spotify id.

@@ -287,7 +287,10 @@ describe('Completion', () => {
             'save',
             'rm',
             'push',
-            'unlink'
+            'unlink',
+            'new',
+            'edit',
+            'browse'
           ]);
           expect(hits['musicman smart ']).to.deep.include(['study', 'night-drive.2']);
           expect(hits['musicman spotify repeat ']).to.deep.equal([

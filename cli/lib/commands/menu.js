@@ -14,6 +14,9 @@ const shuffleCommand = require('./shuffle.js');
 const { onSideTrip, readBack, setRepeat } = require('../player/back.js');
 const { saveQueue } = require('../player/saveQueue.js');
 const { lyricsReader } = require('../menu/lyrics.js');
+const { browseSmart } = require('../smart/builder.js');
+const { rofiUi } = require('../smart/rofiUi.js');
+const { smartService } = require('../smart/service.js');
 const { spotifyContextOf, withShuffleSource } = require('../status/context.js');
 const { beginJournal, endJournal } = require('../history/journal.js');
 const { finishRun, startRun } = require('../utils/runs.js');
@@ -293,6 +296,13 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
     reshuffle: reshuffle(config, env, { contextOf, readDb }),
     back: backButton(config, env),
     save: saveButton(config, env, { client, mpd, readDb }),
+    smart: {
+      open: (shownView, tell) =>
+        browseSmart({
+          ui: rofiUi({ view: shownView, tell }),
+          service: smartService({ config, env, client })
+        })
+    },
     from: context => playsFrom(context, { contextOf, point: () => readDb() && readBack(readDb()) }),
     lyrics: lyricsReader({ tags: lyricsTags }),
     players: players || [spotifyPlayer(), mpd, spotifyConnectPlayer({ client })],

@@ -7,6 +7,7 @@ const { candidateOf, looseQuery, matchSimilarity, searchQuery } = require('../sp
 const { addToManifest, downloadStatus } = require('../sync/pull.js');
 const { searchTracks, songFields } = require('../sync/match.js');
 const { runningRuns, runsDirectory } = require('../utils/runs.js');
+const { smartRoutes } = require('./smart.js');
 const { downloadJobs, importJobs } = require('./download.js');
 const {
   acceptedList,
@@ -210,7 +211,9 @@ const createHandler = ({
   },
   running = () => runningRuns(runsDirectory(config)),
   downloads = downloadJobs({ config, running }),
-  imports = importJobs({ config, running })
+  imports = importJobs({ config, running }),
+  // the smart playlists (smart/service.js), null to leave their page without data
+  smart = null
 }) => {
   const baseDirectory = path.resolve(config.mpd.baseDirectory);
 
@@ -276,6 +279,9 @@ const createHandler = ({
   };
 
   const routes = [
+    ...(smart
+      ? smartRoutes({ service: smart, readBody, invalid: message => new HttpError(400, message) })
+      : []),
     ['GET', /^\/api\/review$/, async () => reviewLists()],
     [
       'GET',

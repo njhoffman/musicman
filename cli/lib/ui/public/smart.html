@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Smart playlists - musicman</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>musicman</h1>
+      <nav aria-label="Pages">
+        <a href="/">Spotify</a>
+        <a href="/smart.html" aria-current="page">Smart playlists</a>
+      </nav>
+    </header>
+    <p id="message" role="status" hidden></p>
+    <main class="smart">
+      <section id="playlists" aria-label="Smart playlists"></section>
+      <section id="editor" aria-label="Filters"></section>
+      <section id="songs" aria-label="Songs" aria-live="polite"></section>
+    </main>
+    <script type="module" src="/smart.js"></script>
+  </body>
+</html>

@@ -31,6 +31,7 @@ const icons = {
   sideTripBack: '\uf0e2',
   grouping: '\uf07b',
   save: '\uf0c7',
+  smart: '\uf0eb',
   // where the song plays from
   from: '\uf03a'
 };
@@ -74,7 +75,7 @@ const controlKeys = {
   back: 'less',
   forward: 'greater'
 };
-const modeKeys = { shuffle: 'u', repeat: 'r', reshuffle: 'o', back: 'b', save: 's' };
+const modeKeys = { shuffle: 'u', repeat: 'r', reshuffle: 'o', back: 'b', save: 's', smart: 'm' };
 
 // accent colors per source, so which player the menu controls shows at a glance
 const accents = { spotify: '#1db954', mpd: '#e5c07b' };
@@ -178,7 +179,7 @@ const notifyNotice = (message, { exec = execFile } = {}) =>
  * opens a second menu of them (see choose); one with step(by) changes its value with H and L.
  * back (optional) is { point(): the song player back returns to, or null, run(), repeat({ player,
  * status, mode }) }; save (optional) { suggest(): a name, run(to, name): what was saved } saves MPD's
- * queue as a playlist. from(active) and lyrics(active, song) (optional) resolve to where the song plays
+ * queue as a playlist; smart (optional) { open(view, tell) } opens the smart playlists. from(active) and lyrics(active, song) (optional) resolve to where the song plays
  * from and how its lyrics are timed (words, lines, plain, instrumental), or null.
  */
 class Menu {
@@ -189,6 +190,7 @@ class Menu {
     reshuffle = null,
     back = null,
     save = null,
+    smart = null,
     from = async () => null,
     lyrics = async () => null,
     cover = coverFor,
@@ -203,6 +205,7 @@ class Menu {
     this.reshuffle = reshuffle;
     this.back = back;
     this.save = save;
+    this.smart = smart;
     this.from = from;
     this.lyrics = lyrics;
     this.cover = cover;
@@ -445,7 +448,20 @@ class Menu {
             ],
             ([label, to]) => ({ icon: icons.save, label, run: () => this.saveAs(to, active) })
           )
-      }
+      },
+      ...(this.smart && this.view.prompt
+        ? [
+            {
+              icon: icons.smart,
+              label: 'smart',
+              hint: 'smart playlists: play, edit, or make one',
+              key: modeKeys.smart,
+              tone: tones.mode,
+              // menus of its own, with the main one closed
+              opens: () => this.smart.open(this.view, text => this.notice(text))
+            }
+          ]
+        : [])
     ];
   }
 
@@ -753,6 +769,9 @@ class Menu {
     if (entry && entry.choices) {
       return this.openChoices(entry, drawn);
     }
+    if (entry && entry.opens) {
+      return this.attempt(entry.opens);
+    }
     const action = this.pickedAction(drawn, picked);
     return action ? this.attempt(action) : {};
   }
@@ -780,9 +799,9 @@ class Menu {
         }
         if (!picked.redraw) {
           const entry = this.pickedEntry(drawn, picked);
-          if (entry && entry.choices) {
+          if (entry && (entry.choices || entry.opens)) {
             await session.close();
-            return await this.openChoices(entry, drawn);
+            return await (entry.opens ? this.attempt(entry.opens) : this.openChoices(entry, drawn));
           }
           const action = this.pickedAction(drawn, picked);
           if (action) {

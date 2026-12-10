@@ -63,6 +63,37 @@ describe('Smart command', () => {
     expect(listed.result).to.have.length(2);
   });
 
+  it('should build presets in a terminal only', async () => {
+    const builder = (terms, answers, terminal = true) =>
+      run({
+        options: { terms, switches: {} },
+        config,
+        file,
+        find: async () => songs,
+        ui: {
+          choose: async ({ options }) => {
+            const answer = answers.shift();
+            return answer ? options.findIndex(({ label }) => label.startsWith(answer)) : null;
+          },
+          ask: async () => answers.shift(),
+          tell: async () => {}
+        },
+        terminal
+      });
+    const edited = await builder(['edit', 'study'], ['order', 'added', 'save', 'study']);
+    expect(edited).to.deep.equal({ saved: 'study' });
+    expect(readPresets(file)[0]).to.deep.include({ name: 'study', order: 'added' });
+    expect(await builder(['new'], [null])).to.deep.equal({ saved: null });
+    expect(await builder(['browse'], [null])).to.equal(undefined);
+    for (const terms of [['new'], ['edit', 'study']]) {
+      const err = await builder(terms, [], false).then(
+        () => null,
+        error => error
+      );
+      expect(err.message).to.equal(`smart ${terms[0]} needs a terminal`);
+    }
+  });
+
   it("should show a preset's songs, files under the music directory, up to --limit", async () => {
     const { out } = await runSmart(['show', 'study'], { format: 'tsv', limit: '3' });
     expect(out).to.equal('Band\tA\t4.5\tRated/a.mp3\nBand\tB\t5\tRated/b.mp3\n\tC Tab\t\tc.mp3\n');

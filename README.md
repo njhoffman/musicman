@@ -148,6 +148,15 @@ Different fields all have to match. Within one, `a|b` finds songs with either va
 several values (context, mood, picks), `a,b` songs with both; `~` in front leaves songs out. This works
 wherever filters do, `sync.playlists` included; quote the `|` in a shell.
 
+They can also be built step by step, with the count and list of songs they find at each step: on the Smart
+playlists page of `musicman ui` (`/smart.html`), in the menu (`m`), or in the terminal with fzf:
+
+```sh
+musicman smart new                    # a new one
+musicman smart edit study             # change one
+musicman smart browse                 # list them to play, edit or remove
+```
+
 `--order` is `rating`, `added` (newest in the library first), `year`, `popularity`, `artist`, `title`, `album`
 (`-rating` is the other way around), `random`, or `none`; `--limit` keeps the first N songs of that order (0:
 all). Saving a playlist again keeps the settings not given.
