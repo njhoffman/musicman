@@ -185,6 +185,20 @@ describe('Beets Sort', () => {
       ]);
     });
 
+    it('should find where a song without a Spotify id went', async () => {
+      const [result] = await sortReady({
+        db,
+        config: { ...config, sync: { beetsConfig: '/beets.yaml' } },
+        files: ['/music/Unrated/A/a.mp3'],
+        readBeets: () => beets,
+        readItems: () => new Set(),
+        runBeet: async () => {},
+        update: async () =>
+          db.prepare("UPDATE songs SET path = 'Rated/Singles/a.mp3' WHERE id = 1").run()
+      });
+      expect(result.to).to.equal('Rated/Singles/a.mp3');
+    });
+
     it('should do nothing without a beets config or a ready file', async () => {
       const update = async () => expect.fail('the database should not be updated');
       const runBeet = async () => expect.fail('beets should not run');

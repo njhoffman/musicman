@@ -11,6 +11,7 @@ const { isPopulated } = require('../metadata/tags.js');
 const { relinkHistory } = require('../history/relink.js');
 const { trackIdName } = require('../spotify/fields.js');
 const { setMeta, transaction } = require('./database.js');
+const { rememberMoves } = require('./moved.js');
 
 const mbTrackIdFrame = 'TXXX.MusicBrainz Release Track Id';
 
@@ -186,6 +187,7 @@ const updateDatabase = async (
     hashed: 0
   };
   const relinked = new Set();
+  const moves = [];
 
   // the audio hash of a file, or null when it cannot be read (logged; the song is still written)
   const hashOf = async file => {
@@ -283,6 +285,7 @@ const updateDatabase = async (
         baseDirectory
       });
       relinked.add(moved.id);
+      moves.push([moved.path, file.path]);
       songId = moved.id;
       action = 'moved';
     } else {
@@ -317,6 +320,8 @@ const updateDatabase = async (
     const results = await mapLimit(batch, readFile, concurrency);
     transaction(db, () => _.compact(results).forEach(writeSong));
   }
+
+  rememberMoves(db, moves);
 
   // songs in scope whose files were not found and were not moved
   const removed = _.filter(scopeRows, row => !seen.has(row.path) && !relinked.has(row.id));

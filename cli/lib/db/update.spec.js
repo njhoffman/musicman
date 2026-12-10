@@ -5,6 +5,7 @@ const NodeId3 = require('node-id3');
 const { expect } = require('chai');
 
 const { openDatabase } = require('./database.js');
+const { movedTo } = require('./moved.js');
 const { syncTagDefinitions } = require('./tags.js');
 const { frameRows, updateDatabase } = require('./update.js');
 
@@ -158,6 +159,7 @@ describe('Database Update', () => {
       expect(summary).to.include({ moved: 1, added: 0, removed: 0 });
       expect(song('dir1/testFile02.mp3')).to.be.undefined;
       expect(song('moved.mp3')).to.include({ id, mb_track_id: 'mb-1', added_at: addedAt });
+      expect(movedTo(db, path.relative(library, file))).to.equal('moved.mp3');
     });
 
     it('should re-link a moved file without a MusicBrainz id by its Spotify track id', async () => {

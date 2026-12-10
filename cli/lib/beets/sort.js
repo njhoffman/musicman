@@ -142,7 +142,14 @@ const trackIdAt = (db, songPath) =>
     null
   );
 
-// where a song is after the move: the newest other path holding its Spotify track id, else null
+// where a song is after the move: its row's path, which the database update carries over to the moved
+// file (by its audio, so songs without a Spotify id are found too)
+const pathOfSong = (db, songId, oldPath) => {
+  const row = db.prepare('SELECT path FROM songs WHERE id = ?').get(songId);
+  return row && row.path !== oldPath ? row.path : null;
+};
+
+// else the newest other path holding its Spotify track id, else null
 const pathOfTrack = (db, trackId, oldPath) =>
   trackId
     ? _.get(
@@ -162,7 +169,7 @@ const pathOfTrack = (db, trackId, oldPath) =>
  * Sorts the files among files that are ready to leave the unsorted folder (sortCandidates) right away,
  * as edit and the menu do once a change gives a song its rating and grouping: beets moves them, the
  * database is updated, and each is reported as { from, to, grouping, fromHint, status, error } with to
- * its new path (found by Spotify track id, null without one). Files not ready are left alone; without a
+ * its new path (null when it is not found). Files not ready are left alone; without a
  * beets config nothing happens. Resolves to [] when nothing was ready.
  */
 const sortReady = async ({
@@ -189,6 +196,10 @@ const sortReady = async ({
   const trackIds = new Map(
     _.map(candidates, ({ path: songPath }) => [songPath, trackIdAt(db, songPath)])
   );
+  const selectId = db.prepare('SELECT id FROM songs WHERE path = ?');
+  const songIds = new Map(
+    _.map(candidates, ({ path: songPath }) => [songPath, _.get(selectId.get(songPath), 'id', null)])
+  );
   const { results } = await sortSongs(candidates, {
     beetsConfig: _.get(config, 'sync.beetsConfig'),
     runBeet
@@ -196,7 +207,11 @@ const sortReady = async ({
   await update(db, { config, target: config.mpd.baseDirectory });
   return _.map(results, ({ path: songPath, grouping, fromHint, status, error }) => ({
     from: songPath,
-    to: status === 'sorted' ? pathOfTrack(db, trackIds.get(songPath), songPath) : null,
+    to:
+      status === 'sorted'
+        ? pathOfSong(db, songIds.get(songPath), songPath) ||
+          pathOfTrack(db, trackIds.get(songPath), songPath)
+        : null,
     grouping,
     fromHint,
     status,

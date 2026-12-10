@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- The menu no longer fails with "ENOENT: no such file" on a playing song that a rating just filed under
+  `Rated/`: songs without a Spotify id (YouTube imports) are followed too, and so is a song that moved
+  before the menu was opened.
+
 ## [1.111.0] - 2026-12-09
 
 ### Added

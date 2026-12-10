@@ -7,6 +7,7 @@ const { songActions: createSongActions } = require('../menu/actions.js');
 const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('../player/players.js');
 const { panelTheme, panelView, readRofiFork } = require('../menu/rofi.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
+const { movedTo } = require('../db/moved.js');
 const { autoBackup, getMeta, openLibrary } = require('../db/index.js');
 const playerCommand = require('./player.js');
 const shuffleCommand = require('./shuffle.js');
@@ -22,13 +23,33 @@ const {
   updateLibraryFiles
 } = require('./common.js');
 
-// files beets moved during this menu session (old path to new), so the playing song, which MPD still
-// knows by its old path, is read from where it is now
+// files beets moved during this menu session (old path to new)
 const movedFiles = new Map();
-const currentPath = file => movedFiles.get(file) || file;
 
+// where a file is now: MPD knows the playing song by its old path after beets moved it, in this menu or
+// before it opened (the library database remembers)
+const currentPath = config => file => {
+  const known = movedFiles.get(file) || file;
+  const dbPath = _.get(config, 'db.path');
+  if (fs.existsSync(known) || !dbPath || !fs.existsSync(dbPath)) {
+    return known;
+  }
+  const baseDirectory = path.resolve(config.mpd.baseDirectory);
+  const db = openLibrary(config);
+  try {
+    const moved = movedTo(db, path.relative(baseDirectory, known));
+    return moved ? path.join(baseDirectory, moved) : known;
+  } finally {
+    db.close();
+  }
+};
+
+// [file, metadata] of files, without those that are gone
 const readSongs = config => files =>
-  getFilteredFiles({ options: {}, config }, _.map(files, currentPath));
+  getFilteredFiles(
+    { options: {}, config },
+    _.filter(_.map(files, currentPath(config)), file => fs.existsSync(file))
+  );
 
 // writes assignments to one file the way edit does, resolving to the metadata read back; a song in
 // Unrated the change gave a rating and a grouping is filed away by beets right away, and said so
@@ -36,10 +57,13 @@ const writeSong =
   (config, { notice = notifyNotice, sortFiles = sortEditedFiles } = {}) =>
   async (file, assignments) => {
     const [song] = await readSongs(config)([file]);
+    if (!song) {
+      throw new Error(`Not found: ${file}`);
+    }
     saveMetadata([assignMetadata(assignments)(song)], config);
-    await updateLibraryFiles({ files: [currentPath(file)], options: {}, config });
+    await updateLibraryFiles({ files: [currentPath(config)(file)], options: {}, config });
     const [[, after]] = await readSongs(config)([file]);
-    const sorted = await sortFiles({ files: [currentPath(file)], options: {}, config });
+    const sorted = await sortFiles({ files: [currentPath(config)(file)], options: {}, config });
     const baseDirectory = path.resolve(config.mpd.baseDirectory);
     for (const { to, grouping, status } of sorted) {
       if (status === 'sorted' && to) {
@@ -190,7 +214,7 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
         readSongs: readSongs(config),
         writeSong: writeSong(config),
         withRun: withRun(config),
-        currentFile: currentPath
+        currentFile: currentPath(config)
       })
   });
 };
@@ -199,6 +223,7 @@ const defaultTarget = baseDirectory => baseDirectory;
 
 module.exports = {
   backButton,
+  currentPath,
   name: 'menu',
   description:
     'Open a rofi menu for the song playing in MPD or Spotify: playback controls, tag and rating buttons',

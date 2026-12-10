@@ -422,11 +422,13 @@ const songActions = ({
     if (!track) {
       return {};
     }
-    const file =
+    const playing =
       player.source === 'mpd'
         ? track.file
         : await withDb(db => libraryFileForPlaying(db, config, player, track));
-    if (!file) {
+    const file = playing ? currentFile(playing) : null;
+    const [[, meta] = []] = file ? await readSongs([file]) : [];
+    if (!meta) {
       return {
         file: null,
         meta: null,
@@ -434,7 +436,6 @@ const songActions = ({
         status: ['not in library']
       };
     }
-    const [[, meta] = []] = await readSongs([file]);
     const newMoods = await newMoodsOf(meta);
     return {
       file,
