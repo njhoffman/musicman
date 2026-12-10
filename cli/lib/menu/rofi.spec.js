@@ -335,6 +335,31 @@ describe('Menu rofi', () => {
       expect(await session.update(song)).to.equal(false);
     });
 
+    it('should draw another player over the socket of a rofi that can change the accent', async () => {
+      const sent = [];
+      const open = fork =>
+        panelView({
+          fork,
+          socketPath: '/s',
+          spawnProcess: persistRofi().spawnProcess,
+          send: async (socketPath, text) => sent.push(text.split('\n')[2])
+        }).open(song);
+      const mpd = { ...song, title: 'MPD', accent: '#222222' };
+      expect(await open(58).update(mpd)).to.equal(false);
+      expect(sent).to.deep.equal([]);
+      const session = open(59);
+      expect(await session.update(mpd)).to.equal(true);
+      expect(sent[0]).to.match(/^layout \* { accent: #222222; } textbox-status/);
+      // only when it changes, and back again
+      expect(await session.update(mpd)).to.equal(true);
+      expect(sent[1]).to.match(/^layout textbox-status/);
+      expect(await session.update(song)).to.equal(true);
+      expect(sent[2]).to.match(/^layout \* { accent: #111111; } textbox-status/);
+      // other keys still need a new rofi
+      expect(await session.update({ ...mpd, keys: ['z'] })).to.equal(false);
+      expect(await session.update({ ...song, accent: undefined })).to.equal(false);
+    });
+
     it('should say more of a highlighted button, and of one whose caption is cut short', async () => {
       const sent = [];
       const session = panelView({

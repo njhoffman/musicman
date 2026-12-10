@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The menu stays open when the other player takes over, changing its color in place, instead of closing and opening
+  again (needs rofi fork nh.59; an older one reopens it as before).
+
 ## [1.118.3] - 2026-12-10
 
 ### Changed

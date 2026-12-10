@@ -42,6 +42,9 @@ const flashSince = 54;
 // and that has room for maxForkKeys
 const keysSince = 56;
 
+// the build whose open menu follows a change of a theme variable (before it, what uses one goes blank)
+const accentSince = 59;
+
 // the build number of the rofi fork from `rofi -version` (it ends in +nh.N), 0 for upstream rofi
 const rofiFork = output => Number(_.get(/\+nh\.(\d+)/.exec(output), 1, 0));
 
@@ -390,20 +393,21 @@ const liveRows = menu =>
 // theme strings of the panel: the status beside the details, and the cover
 const statusTheme = menu =>
   `textbox-status { content: ${rasiMarkup((menu.status || []).join('\n') || ' ')}; }`;
+const accentTheme = menu => `* { accent: ${menu.accent}; }`;
 const coverTheme = menu => `icon-cover { filename: ${rasiString(menu.cover || '')}; }`;
 
 // control socket commands are lines, and \n in a message is a line break
 const commandText = text => String(text).replace(/\n/g, ' ');
 const messageText = text => String(text).replace(/\\/g, '&#92;').replace(/\n/g, '\\n');
 
-// the control socket commands that draw menu in an open rofi
-const updateCommands = menu => {
+// the control socket commands that draw menu in an open rofi, with its accent when that is another
+const updateCommands = (menu, { accent = false } = {}) => {
   const rows = liveRows(menu);
   return `${[
     `prompt ${commandText(menu.title)}`,
     `message ${messageText(menu.message || ' ')}`,
     // layout rather than theme: the status gets the width its text needs
-    `layout ${statusTheme(menu)} ${coverTheme(menu)}`,
+    `layout ${accent ? `${accentTheme(menu)} ` : ''}${statusTheme(menu)} ${coverTheme(menu)}`,
     `rows ${rows.length}`,
     ...rows
   ].join('\n')}\n`;
@@ -476,7 +480,7 @@ const panelView = ({
         : []),
       '-theme-str',
       statusTheme(menu),
-      ...(menu.accent ? ['-theme-str', `* { accent: ${menu.accent}; }`] : []),
+      ...(menu.accent ? ['-theme-str', accentTheme(menu)] : []),
       ...(menu.cover ? ['-theme-str', coverTheme(menu)] : []),
       '-p',
       menu.title,
@@ -548,14 +552,18 @@ const panelView = ({
           }
           return pick;
         },
-        // a theme variable cannot change in an open rofi, so another accent (player) needs a new one,
-        // as do other keys or a menu that cannot be reached
+        // other keys need a new rofi, as does a menu that cannot be reached, and on an older rofi
+        // another accent (player)
         update: async next => {
-          if (next.accent !== menu.accent || !_.isEqual(menuKeys(next), menuKeys(menu))) {
+          const accent = next.accent !== shown.accent;
+          if (
+            (accent && !(next.accent && fork >= accentSince)) ||
+            !_.isEqual(menuKeys(next), menuKeys(menu))
+          ) {
             return false;
           }
           shown = next;
-          return session.update(updateCommands(next)).then(
+          return session.update(updateCommands(next, { accent })).then(
             () => true,
             () => false
           );

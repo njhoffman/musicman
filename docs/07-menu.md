@@ -102,8 +102,9 @@ Smart Shuffle is shown but cannot be set from here: the Web API only says whethe
 ### Following the song
 
 While the menu is open it checks the players once a second; when another track starts it shows the new
-song in place, and it stays open the same way after a button. It closes and opens again when the other
-player takes over, and on upstream rofi, which cannot change an open menu, for every song and button.
+song in place, and it stays open the same way after a button and when the other player takes over. On a rofi
+before fork nh.59 it closes and opens again for the other player, and on upstream rofi, which cannot change
+an open menu, for every song and button.
 
 ### Submenus
 
@@ -253,6 +254,7 @@ everything they need (`forkSince`), drawing today's menu on an older one:
 | `-persist`, `-control-socket` (nh.10, 11), rows keeping the highlight by `info` (nh.32), `layout` (nh.42), closing when its reader ends (nh.43) | nh.43 | the main menu and the tags submenu staying open (`view.open`, `openRofi`), selecting several tags (`choiceMarkup`) |
 | `-keys-when-empty`, `kb-custom-20` to `30` (nh.56) | nh.56 | letter keys in the submenus, `/` to filter, and more than 19 keys (`keysSince`) |
 | a picked row flashing, `flash` (nh.54) | nh.54 | a picked button flashing in the accent color (`flashSince`) |
+| a theme variable changing on an open menu (nh.59) | nh.59 | the menu staying open when the other player takes over (`accentSince`) |
 
 rofi flashes a button picked with Enter or the mouse by itself; for one picked with its own key, and for a
 tag marked with Shift+Enter, musicman sends `flash N`. In the theme, `element { flash-color }` sets the color
@@ -260,8 +262,8 @@ and `listview { flash-duration }` the milliseconds (350, 0 for no flash).
 
 The open main menu's socket is `$XDG_RUNTIME_DIR/musicman-menu-<pid>.sock`; a redraw sends `prompt`,
 `message`, `layout` (status and cover) and `rows`. Rows are lines there, so a button's line break is
-`&#10;`. Setting a theme variable (`* { accent }`) over the socket empties it on an open menu (nh.53), so
-another player's color takes a new rofi.
+`&#10;`. When the other player takes over, `layout` also sets `* { accent }`, from nh.59 on: before it, a
+theme variable set on an open menu empties what uses it, so that takes a new rofi.
 
 Each menu is one `rofi -dmenu -i -no-custom -format i` with:
 
@@ -293,7 +295,7 @@ Fork versions to avoid: nh.51 and nh.52 bound `kb-select-all`, `kb-select-none` 
 `Alt+a`, `Alt+d` and `Alt+i` by default, so pinned keys `a`, `d` or `i` (the first and third of
 `buttonKeys`) kept the tags submenu from opening. nh.53 (2026-12-08) leaves them unbound.
 
-What fork nh.57 and nh.58 (2026-12-10) change for the menu: nothing it has to follow.
+What else fork nh.57 to nh.59 (2026-12-10) change for the menu: nothing it has to follow.
 
 - `-persist` with `-multi-select` ends an accept with a line `accepted<TAB>N`. musicman does its own
   marking (`choiceMarkup`, which shows what Enter will do to a tag; rofi's check boxes cannot) and does not
@@ -304,5 +306,4 @@ What fork nh.57 and nh.58 (2026-12-10) change for the menu: nothing it has to fo
 - A button clicked in a menu without rows, and Super+1 to Super+9 (broken from nh.51), work again.
 - A `-control-socket` path over 107 bytes makes rofi exit with an error; `$XDG_RUNTIME_DIR` is far shorter.
 - On Wayland the window follows the monitor's size (nh.58).
-
-Still so on nh.58: a theme variable set over the socket empties it (see above; a TODO of the fork).
+- A menu with `-only-match` closes on the socket's `close` (nh.59); musicman uses neither.
