@@ -28,7 +28,8 @@ describe('back when done', () => {
       openDb: () => ({ prepare: sql => db.prepare(sql), close: () => {} }),
       mpd: {
         source: 'mpd',
-        state: async () => ({ state, track: state === 'stopped' ? null : { file } })
+        state: async () => ({ state, track: state === 'stopped' ? null : { file } }),
+        stop: async () => {}
       },
       spotify: {
         state: async () => ({ state: 'paused', track: { trackId: 't9' } }),
@@ -39,6 +40,31 @@ describe('back when done', () => {
     });
   });
   afterEach(() => db.close());
+
+  it('should go back once MPD is past the song to go back after', async () => {
+    const after = at => ({
+      ...point,
+      returnWhenDone: false,
+      returnAfter: { file: '/music/x.mp3', at }
+    });
+    // set before the daemon started: only once that song was seen playing
+    setMeta(db, backKey, after(0));
+    state = 'paused';
+    file = '/music/y.mp3';
+    expect(await check()).to.equal(false);
+    file = '/music/x.mp3';
+    expect(await check()).to.equal(false);
+    file = '/music/y.mp3';
+    expect(await check()).to.equal(true);
+    // set since: the next song is enough, or MPD stopping
+    for (const next of ['playing', 'stopped']) {
+      setMeta(db, backKey, after(Date.now() + 1000));
+      state = next;
+      expect(await check()).to.equal(true);
+      expect(getMeta(db, backKey)).to.equal(null);
+    }
+    expect(played).to.equal(3);
+  });
 
   it('should go back once when MPD stops after the side trip', async () => {
     setMeta(db, backKey, point);

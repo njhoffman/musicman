@@ -21,7 +21,8 @@ const {
  * for songs in MPD) adds resume (the Spotify track paused, carried on in place while it still is) and
  * idleMpd (the queue MPD held, put back stopped); stopped marks a side trip started with nothing playing,
  * whose way back is MPD's queue and modes without playing; returnWhenDone has the notify daemon go back when MPD
- * reaches the end of the side trip (notify/backWhenDone.js). A play while a side trip still plays keeps the
+ * reaches the end of the side trip (notify/backWhenDone.js), returnAfter ({ file, at })
+ * when MPD is past that song (repeat back). side.label names the side trip (its search terms). A play while a side trip still plays keeps the
  * point, so several side trips in a row return to where the first one started. musicman shuffle (a new
  * main list) and going back clear it.
  */
@@ -231,12 +232,51 @@ const commitBack = (db, captured, side, env = process.env, { returnWhenDone = fa
   const kept = !(captured && captured.point);
   const sameSide = kept && point.side && point.side.source === side.source;
   const stored = {
-    ..._.omit(point, 'returnWhenDone'),
+    ..._.omit(point, ['returnWhenDone', 'returnAfter']),
     ...(returnWhenDone ? { returnWhenDone } : {}),
-    side: { source: side.source, ids: _.uniq([...(sameSide ? point.side.ids : []), ...side.ids]) }
+    side: {
+      source: side.source,
+      ids: _.uniq([...(sameSide ? point.side.ids : []), ...side.ids]),
+      ...(side.label ? { label: side.label } : {})
+    }
   };
   storeBack(db, stored, env);
   return stored;
+};
+
+// has the side trip end after the song playing (file; null takes that back); false without a back point
+const returnAfter = (db, file, env = process.env) => {
+  const point = getMeta(db, backKey);
+  if (!point) {
+    return false;
+  }
+  if (file || point.returnAfter) {
+    storeBack(
+      db,
+      file ? { ...point, returnAfter: { file, at: Date.now() } } : _.omit(point, 'returnAfter'),
+      env
+    );
+  }
+  return true;
+};
+
+/**
+ * Sets a repeat mode of player. back (MPD) goes back after the song playing, so it needs a back point,
+ * and takes MPD's queue as the side trip's when nothing else is; any other mode takes it back.
+ */
+const setRepeat = async ({ db, player, status, mode, env = process.env }) => {
+  if (player.source !== 'mpd') {
+    return player.repeat(mode);
+  }
+  const file = mode === 'back' ? _.get(status, 'track.file') : null;
+  if (mode === 'back' && !(file && db && readBack(db))) {
+    throw new Error('Nothing to go back to: musicman play <terms> remembers what played before it');
+  }
+  await player.repeat(mode);
+  if (db) {
+    returnAfter(db, file, env);
+  }
+  return null;
 };
 
 // counts songs added to a side trip in MPD as part of it; false when there is none
@@ -358,6 +398,8 @@ module.exports = {
   forgetBack,
   readBack,
   resumeKey,
+  returnAfter,
+  setRepeat,
   storeBack,
   captureBack,
   captureSpotify,

@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 
 const {
+  askRofi,
   buttonMarkup,
   buttonText,
   choiceMarkup,
@@ -89,6 +90,63 @@ describe('Menu rofi', () => {
       ).to.deep.equal({
         key: 'Tab'
       });
+      // with the row under the highlight, which rofi prints
+      expect(
+        await runRofi([], 'a', { spawnProcess: fakeSpawn(10, '3\n').spawnProcess, keys })
+      ).to.deep.equal({ key: 'p', index: 3 });
+    });
+
+    it('should ask for a line of text', async () => {
+      const ask = (code, output) => askRofi([], 'old', fakeSpawn(code, output));
+      expect(await ask(0, 'new value\n')).to.equal('new value');
+      expect(await ask(0, '\n')).to.equal('');
+      expect(await ask(1)).to.equal(null);
+      await ask(2).then(
+        () => expect.fail('should reject'),
+        err => expect(err.message).to.equal('rofi exited with code 2')
+      );
+      const fake = fakeSpawn(0, 'x\n');
+      const view = panelView({ spawnProcess: fake.spawnProcess, fork: 56, socketPath: null });
+      await view.prompt({ title: 'Edit artist', message: 'm', value: 'Björk' });
+      const [{ args }] = fake.calls;
+      expect(args.slice(0, 3)).to.deep.equal(['-dmenu', '-format', 'f']);
+      expect(args.slice(-2)).to.deep.equal(['-filter', 'Björk']);
+      // letters type
+      expect(args).to.not.include('-keys-when-empty');
+      expect(args).to.not.include('-kb-row-down');
+    });
+
+    it('should move with h j k l, in a menu with a filter only where rofi tells keys from typing', async () => {
+      const argsOf = async (fork, menu) => {
+        const fake = fakeSpawn(1);
+        await panelView({ spawnProcess: fake.spawnProcess, fork, socketPath: null })({
+          title: 't',
+          entries: [{ label: 'a', key: 'a' }],
+          keys: ['e'],
+          ...menu
+        });
+        return fake.calls[0].args;
+      };
+      const main = await argsOf(0, {});
+      expect(main[main.indexOf('-kb-row-left') + 1]).to.match(/^h,/);
+      expect(main).to.not.include('-keys-when-empty');
+      expect(main).to.include('-kb-custom-2');
+      const old = await argsOf(55, { plain: true });
+      expect(old).to.not.include('-kb-row-left');
+      expect(old).to.not.include('-kb-custom-1');
+      const plain = await argsOf(56, { plain: true });
+      expect(plain).to.include('-keys-when-empty').and.to.include('-kb-row-left');
+      expect(plain).to.include('-kb-custom-2');
+    });
+
+    it('should leave out the keys an older rofi has no room for', async () => {
+      const fake = fakeSpawn(1);
+      const entries = [...'abcdefghijklmnopqrst'].map(key => ({ label: key, key }));
+      await panelView({ spawnProcess: fake.spawnProcess, fork: 55, socketPath: null })({
+        title: 't',
+        entries
+      });
+      expect(fake.calls[0].args).to.include('-kb-custom-19').and.to.not.include('-kb-custom-20');
     });
 
     it('should bind keys to custom keybindings and unbind Tab from moving between entries', async () => {
@@ -221,8 +279,8 @@ describe('Menu rofi', () => {
       expect(rofi.args).to.not.include('-u');
       expect(rofi.args[rofi.args.indexOf('-kb-accept-alt') + 1]).to.equal('');
       expect(rofi.input.split('|')).to.deep.equal([
-        '✓&#10;Study\0info\x1fcontext=Study\x1factive\x1ftrue',
-        'Off\0info\x1fmood=Off\x1furgent\x1ftrue'
+        '✓&#10;Study\0info\x1fcontext=Study\x1factive\x1ftrue\x1fdetails\x1f ',
+        'Off\0info\x1fmood=Off\x1furgent\x1ftrue\x1fdetails\x1f '
       ]);
       rofi.child.stdout.emit('data', 'kb-custom-1\t1\n');
       expect(await session.next()).to.deep.equal({ key: 'Shift+Return', index: 1 });
@@ -275,6 +333,34 @@ describe('Menu rofi', () => {
       expect(await session.update({ ...song, accent: '#222222' })).to.equal(false);
       reachable = false;
       expect(await session.update(song)).to.equal(false);
+    });
+
+    it('should say more of a highlighted button, and of one whose caption is cut short', async () => {
+      const sent = [];
+      const session = panelView({
+        fork: 56,
+        socketPath: '/s',
+        spawnProcess: persistRofi().spawnProcess,
+        send: async (socketPath, text) => sent.push(text)
+      }).open(song);
+      await session.update({
+        ...song,
+        entries: [
+          { icon: 'A', label: 'shuffle', key: 'y', hint: 'shuffle <on>\nH/L' },
+          { icon: 'B', label: 'reshuffle', caption: 'reshuffle Daily Mix' },
+          { icon: 'C', label: 'next' }
+        ]
+      });
+      const rows = sent[0].split('\n').slice(4, 7);
+      expect(rows[0].split('\x1fdetails\x1f')[1]).to.equal('shuffle &lt;on&gt; H/L');
+      expect(rows[1].split('\x1fdetails\x1f')[1]).to.equal('reshuffle Daily Mix');
+      expect(rows[2]).to.not.include('details');
+    });
+
+    it('should mark a choice the library does not have yet', () => {
+      const fresh = choiceMarkup({ icon: 'I', label: 'Epic', fresh: true });
+      expect(fresh).to.equal('<span foreground="#f5c542"><i>I ✦\nEpic</i></span>');
+      expect(buttonText({ icon: 'I', label: 'Epic', fresh: true })).to.equal('I ✦\nEpic');
     });
 
     it('should flash the button a key picked', async () => {
@@ -340,13 +426,13 @@ describe('Menu rofi', () => {
   });
 
   it('should refuse more keys than rofi can bind', async () => {
-    const keys = [...'abcdefghijklmnopqrst'];
+    const keys = [...'abcdefghijklmnopqrstuvwxyzABCDE'];
     const { calls, spawnProcess } = fakeSpawn(1);
     await runRofi([], 'a', { spawnProcess, keys: keys.slice(1) });
     expect(calls).to.have.length(1);
     await runRofi([], 'a', { spawnProcess, keys }).then(
       () => expect.fail('should reject'),
-      err => expect(err.message).to.equal('The menu binds 20 keys, rofi has room for 19')
+      err => expect(err.message).to.equal('The menu binds 31 keys, rofi has room for 30')
     );
     expect(calls).to.have.length(1);
   });

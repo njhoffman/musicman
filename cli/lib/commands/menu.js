@@ -5,14 +5,16 @@ const path = require('path');
 const { Menu, notifyError, notifyNotice } = require('../menu/menu.js');
 const { songActions: createSongActions } = require('../menu/actions.js');
 const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('../player/players.js');
-const { panelTheme, panelView, readRofiFork } = require('../menu/rofi.js');
+const { keysSince, panelTheme, panelView, readRofiFork } = require('../menu/rofi.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { movedTo } = require('../db/moved.js');
 const { autoBackup, getMeta, openLibrary } = require('../db/index.js');
 const playerCommand = require('./player.js');
 const shuffleCommand = require('./shuffle.js');
-const { readBack } = require('../player/back.js');
-const { spotifyContextOf } = require('../status/context.js');
+const { onSideTrip, readBack, setRepeat } = require('../player/back.js');
+const { saveQueue } = require('../player/saveQueue.js');
+const { lyricsReader } = require('../menu/lyrics.js');
+const { spotifyContextOf, withShuffleSource } = require('../status/context.js');
 const { beginJournal, endJournal } = require('../history/journal.js');
 const { finishRun, startRun } = require('../utils/runs.js');
 const {
@@ -124,15 +126,13 @@ const reshuffleSource = async ({ track, contextOf, lastSource, shufflePlaylistId
 };
 
 // the menu's reshuffle button: the source reshuffleSource picks when the menu is drawn, shuffled again
-const reshuffle = (config, env) => {
-  let db = null;
+const reshuffle = (config, env, { contextOf, readDb }) => {
   let picked = null;
-  const contextOf = spotifyContextOf(lazyUserClient(config, env));
+  let context = null;
   return {
     source: async track => {
-      if (!db && fs.existsSync(config.db.path)) {
-        db = openLibrary(config);
-      }
+      const db = readDb();
+      context = await contextOf(track).catch(() => null);
       picked = await reshuffleSource({
         track,
         contextOf,
@@ -141,6 +141,9 @@ const reshuffle = (config, env) => {
       });
       return picked ? picked.name : null;
     },
+    // whether the last shuffle's order plays, and whether Spotify's smart shuffle is on
+    playing: () => _.get(context, 'type') === 'shuffle',
+    smart: () => Boolean(_.get(context, 'smartShuffle')),
     run: () => shuffleCommand.run({ options: { terms: picked ? picked.terms : [] }, config, env })
   };
 };
@@ -150,6 +153,17 @@ const reshuffle = (config, env) => {
  * back point), null when there is none; run() goes back (the player command's back, on its player).
  */
 const backButton = (config, env, { player = playerCommand.run } = {}) => ({
+  // a repeat mode, back after this song among them
+  repeat: async ({ player: target, status, mode }) => {
+    const db = fs.existsSync(config.db.path) ? openLibrary(config) : null;
+    try {
+      await setRepeat({ db, player: target, status, mode, env });
+    } finally {
+      if (db) {
+        db.close();
+      }
+    }
+  },
   point: async () => {
     if (!fs.existsSync(config.db.path)) {
       return null;
@@ -165,6 +179,60 @@ const backButton = (config, env, { player = playerCommand.run } = {}) => ({
     }
   },
   run: () => player({ options: { terms: ['back'], switches: {} }, config, env })
+});
+
+// answers kept for a moment: a drawing of the menu asks where the song plays from twice
+const contextKept = 1500;
+const keepAnswer = (ask, keyOf, { ms = contextKept, now = Date.now } = {}) => {
+  let kept = null;
+  return input => {
+    const key = keyOf(input);
+    if (!kept || kept.key !== key || now() - kept.at > ms) {
+      kept = { key, at: now(), answer: ask(input) };
+    }
+    return kept.answer;
+  };
+};
+
+// what a context (status/context.js) is called in the menu
+const contextName = context => {
+  const name = _.get(context, 'name');
+  if (!name) {
+    return null;
+  }
+  return (
+    { album: `${name} (album)`, artist: `${name} (artist)`, shuffle: `${name} (reshuffled)` }[
+      context.type
+    ] || name
+  );
+};
+
+/**
+ * Where the menu's song plays from: the playlist, album or artist of Spotify's (contextOf), the search
+ * or smart playlist of a temporary playlist in MPD, else the MPD playlist its queue was loaded from;
+ * with the song's place in MPD's queue. Null when nothing says.
+ */
+const playsFrom = async ({ player, status, track }, { contextOf, point }) => {
+  if (player.source !== 'mpd') {
+    return contextName(await contextOf(track).catch(() => null));
+  }
+  const { position, length } = status.queue || {};
+  const place = position ? `${position}/${length}` : null;
+  const back = point();
+  let name = status.playlist || null;
+  if (onSideTrip(back, player, status)) {
+    name = `temporary: ${back.side.label || 'picked songs'}`;
+  }
+  return _.compact([name || (place && 'queue'), place]).join('  ') || null;
+};
+
+// the menu's save button: MPD's queue as a playlist, named after what was searched for
+const saveButton = (config, env, { client, mpd, readDb }) => ({
+  suggest: async () => _.get(readBack(readDb()), 'side.label') || '',
+  run: async (to, name) => {
+    const lines = await saveQueue({ name, to, mpd, client, openDb: openDb(config), config });
+    return lines.join('\n');
+  }
 });
 
 // menu: a rofi menu with playback controls and tag buttons for the song playing in MPD or Spotify
@@ -194,10 +262,40 @@ const menuCommand = async ({
 // desktop app nor MPD is playing
 const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
   const client = lazyUserClient(config, env);
+  // one connection to the database for what is read at every drawing, opened when first needed
+  let db = null;
+  const readDb = () => {
+    if (!db && fs.existsSync(config.db.path)) {
+      db = openLibrary(config);
+    }
+    return db;
+  };
+  const meta = key => (readDb() ? getMeta(readDb(), key) : null);
+  const contextOf = keepAnswer(
+    withShuffleSource(spotifyContextOf(client), () => ({
+      source: meta(shuffleCommand.lastSourceKey),
+      playlistId: meta(shuffleCommand.playlistIdKey),
+      order: meta(shuffleCommand.orderKey)
+    })),
+    track => track.trackId || track.localUri || track.title
+  );
+  const lyricsTags = file =>
+    readDb()
+      ? readDb()
+          .prepare(
+            `SELECT t.frame_id, t.value FROM song_tags t JOIN songs s ON s.id = t.song_id
+             WHERE s.path = ? AND t.frame_id IN ('USLT', 'SYLT')`
+          )
+          .all(path.relative(path.resolve(config.mpd.baseDirectory), file))
+      : [];
+  const mpd = mpdPlayer(config);
   return new Menu({
-    reshuffle: reshuffle(config, env),
+    reshuffle: reshuffle(config, env, { contextOf, readDb }),
     back: backButton(config, env),
-    players: players || [spotifyPlayer(), mpdPlayer(config), spotifyConnectPlayer({ client })],
+    save: saveButton(config, env, { client, mpd, readDb }),
+    from: context => playsFrom(context, { contextOf, point: () => readDb() && readBack(readDb()) }),
+    lyrics: lyricsReader({ tags: lyricsTags }),
+    players: players || [spotifyPlayer(), mpd, spotifyConnectPlayer({ client })],
     view:
       view ||
       panelView({
@@ -213,6 +311,7 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
         client,
         readSongs: readSongs(config),
         writeSong: writeSong(config),
+        plainKeys: fork >= keysSince,
         withRun: withRun(config),
         currentFile: currentPath(config)
       })
@@ -233,6 +332,8 @@ module.exports = {
   func: menuCommand,
   defaultTarget,
   targetArgs: false,
+  contextName,
+  playsFrom,
   readSongs,
   reshuffleSource,
   withRun,

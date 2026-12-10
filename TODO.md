@@ -416,6 +416,9 @@ Reviewed: 2026-12-04
       song and time; Spotify context or shuffle playlist at the track; chained side trips return to the main list.
 - [x] **Menu key for `player back`.** (p2) [feature] (done 2026-11-15 02:51) the rofi menu has no way back from a side trip; add a
       button (`b`, next to reshuffle in `cli/lib/menu/menu.js` modes), disabled without a back point.
+- [x] **Menu keys, modes, save, edit and lyrics line.** (p2) [feature] (added 2026-12-10) (done 2026-12-10 11:05) hjkl and H/L, `,` `.` `<` `>`,
+      Spotify and MPD modes, saving a temporary playlist, where the song plays from, lyrics timing, editing details,
+      new suggestions in gold. See `docs/07-menu.md`.
 - [ ] **Menu: queue tag presses, redraw at once.** (p3) [perf] (added 2026-11-15) after the playlist snapshot fix (2026-11-15)
       a press still waits for the tag write, the Spotify push (two requests) and a beets move, about 0.5 to 1
       second. Draw the change from memory at once and run each press (still its own undo run) from a queue
@@ -558,6 +561,12 @@ Reviewed: 2026-12-04
 - [ ] **Mood analysis services.** (p3) [feature] (added 2026-11-01) evaluate APIs that tag songs with moods (to fill or suggest the
       `mood` tag and replace the blocked Spotify audio features): bridge.audio, SonoTeller, Cyanite.ai, Musiio, AIMS
       API. Compare coverage, price, whether they analyze uploaded audio or only catalogue ids, and rate limits.
+- [ ] **Musixmatch metadata.** (p2) [feature] (added 2026-12-10) track, artist, album and chart metadata (no lyrics or
+      translations), and `track.lyrics.analysis.get`. sleeve has the API key, the client and the daily call counts
+      (`src/core/providers/musixmatch.ts`), so proposed to its session that it makes the calls and musicman stores
+      the results.
+- [ ] **Smart playlist creator.** (p2) [feature] (added 2026-12-10) combine filters into playlists that follow the library, e.g.
+      `rating:4.5`, context includes Mellow or Relax, grouping Indietronica (`smart.yml` presets today).
 - [ ] **Lyrics analysis and sources.** (p3) [feature] (added 2026-11-01) lyric based tags (themes, explicitness, language). Fetching
       lyrics belongs to sleeve, which has LRCLIB and NetEase; build on its lyrics (`sleeve lyrics --json`) rather
       than evaluating sources again here.

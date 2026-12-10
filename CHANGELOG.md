@@ -6,6 +6,25 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman save <name> [--spotify] [--mpd]`, and `s` in the menu, save MPD's queue, such as what `player play
+  <terms>` queued, as a playlist.
+- More MPD modes, in the menu and as `player shuffle albums|ratings` and `player repeat consume|back`: whole
+  albums in random order, higher ratings sooner, played songs leaving the queue, and going back after this song.
+- The menu says where the song plays from (the playlist, the album, or the terms of a temporary one), and whether
+  its lyrics are word timed, line timed or plain.
+- In the menu, the panel shows the highlighted button's whole caption when it is cut short, its modes, and the
+  song `back` returns to.
+- In the menu's details, `e` edits a tag.
+- In the menu's tags, suggested ones no song has yet stand out in gold.
+
+### Changed
+
+- Menu keys: `h` `j` `k` `l` move everywhere, `H` and `L` step a button's value, `,` and `.` are previous and next,
+  `<` and `>` seek 30 seconds. In submenus letters are keys too, `/` starts filtering, and pinned tags no longer
+  need Alt (needs the rofi fork nh.56).
+
 ## [1.114.0] - 2026-12-10
 
 ### Added

@@ -109,7 +109,11 @@ describe('Smart command', () => {
   it('should play a preset through player play, passing --shuffle and --main', async () => {
     const { played } = await runSmart(['study'], { shuffle: true, main: true, list: false });
     expect(played).to.deep.equal([
-      { terms: ['play', 'context:Study', 'rating:4.5'], switches: { shuffle: true, main: true } }
+      {
+        terms: ['play', 'context:Study', 'rating:4.5'],
+        label: 'study',
+        switches: { shuffle: true, main: true }
+      }
     ]);
   });
 });

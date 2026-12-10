@@ -9,6 +9,8 @@ const _ = require('lodash');
 const spotifyContextOf = getClient => async track => {
   const client = getClient();
   const playing = await client.get('/me/player');
+  // Spotify's smart shuffle, which only the Web API shows
+  const smart = playing && playing.smart_shuffle ? { smartShuffle: true } : {};
   const context = playing && playing.context;
   if (!context || !context.uri) {
     return null;
@@ -25,7 +27,7 @@ const spotifyContextOf = getClient => async track => {
     collection: async () => 'Liked Songs'
   };
   const name = names[context.type] ? await names[context.type]() : null;
-  return { type: context.type, name: name || null, uri: context.uri };
+  return { type: context.type, name: name || null, uri: context.uri, ...smart };
 };
 
 /**

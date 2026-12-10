@@ -20,6 +20,7 @@ musicman sync --export                      # songs Spotify lacks, as Local File
 musicman shuffle "Nick's Picks"             # play a playlist in a real random order (below)
 musicman player next                        # skip in whichever player is active
 musicman smart study --shuffle              # play a saved smart playlist (named search terms, below)
+musicman save "Rainy day" --spotify --mpd   # save MPD's queue (what `player play` queued) as a playlist
 musicman spotify repeat next                # step Spotify's repeat mode
 musicman check                              # report library problems (below), changes nothing
 musicman ui                                 # the management page at http://127.0.0.1:6660/ (below)
@@ -53,6 +54,7 @@ Spotify when both play, else a paused one, else a stopped MPD), or the one named
 | `seek -30`, `seek +30`, `seek 90`, `seek 1:30`                 | relative, or to a position                                   |
 | `vol -5`, `vol +5`, `vol 40`                                   | relative, or a percent                                       |
 | `shuffle on\|off\|toggle`, `repeat off\|playlist\|track\|next` | the player's modes (MPD: random, repeat, single)             |
+| `shuffle albums\|ratings`, `repeat consume\|back` (MPD)       | whole albums in random order, or higher ratings sooner; played songs leave the queue, or back after this song |
 | `queue [count]`                                                | the next tracks (10): MPD's queue, Spotify's (Web API)       |
 | `play <terms>`, `add <terms>`                                  | play or add the songs `search` finds (below)                 |
 | `back`                                                         | return to what played before the last `play <terms>`         |
@@ -272,6 +274,6 @@ the old order may play first.
 `musicman spotify` shows Spotify's shuffle and repeat; `musicman spotify shuffle on|off|toggle` and
 `musicman spotify repeat off|playlist|track|next` change them (the same as `musicman player spotify
 shuffle ...`, which also works for MPD). In `musicman menu`, `u` toggles shuffle and
-`r` steps repeat through off, playlist, and track. Both control the desktop app through MPRIS
+`r` steps repeat through off, playlist, and track (more modes for MPD, see `docs/07-menu.md`). Both control the desktop app through MPRIS
 (`playerctl`), so they need no Spotify permissions beyond the app itself. Smart Shuffle cannot be turned
 on or off this way: neither MPRIS nor Spotify's Web API exposes it, so switch it off in the app.

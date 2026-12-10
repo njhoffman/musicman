@@ -6,6 +6,8 @@ const { execFile } = require('child_process');
 const { cmd } = require('musicman-common/mpd/MpdClient.js');
 const { parseMpdReply } = require('musicman-common/mpd/utils.js');
 const { connectMpd } = require('../clients/mpd.js');
+const { isSingle, beetsLayouts } = require('../beets/layout.js');
+const { orderAlbums, orderCommands, orderRatings, orderStore } = require('./mpdOrder.js');
 
 // the playback modes an MPD snapshot keeps, and commands per command list when it is restored
 const mpdModes = ['random', 'repeat', 'single', 'consume'];
@@ -47,10 +49,42 @@ const queueEntry = (config, song) => ({
   duration: Number(song.duration || song.Time) || 0
 });
 
-// MPD's repeat and single as off, playlist, or track; null when the status leaves them out
-const mpdRepeat = ({ repeat, single }) => {
+// the ratings of files (relative to the music directory) in the library, as a Map; read only for the
+// ratings shuffle, so the commands' helpers are loaded then
+const libraryRatings = async (config, files) => {
+  const { getFilteredFiles } = require('../commands/common.js');
+  const baseDirectory = path.resolve(config.mpd.baseDirectory);
+  const songs = await getFilteredFiles(
+    { options: {}, config },
+    _.map(files, file => path.join(baseDirectory, file))
+  );
+  return new Map(
+    _.map(songs, ([file, meta]) => [path.relative(baseDirectory, file), meta && meta.rating])
+  );
+};
+
+// MPD's shuffle modes (random, and the queue reordered: mpdOrder.js) and repeat modes: consume takes each
+// song out of the queue once played, back ends the side trip after this song (single oneshot; the
+// notify daemon goes back, see back.js)
+const mpdShuffleModes = ['off', 'on', 'albums', 'ratings'];
+const mpdRepeatModes = {
+  off: { repeat: 0, single: 0, consume: 0 },
+  playlist: { repeat: 1, single: 0, consume: 0 },
+  track: { repeat: 1, single: 1, consume: 0 },
+  consume: { repeat: 0, single: 0, consume: 1 },
+  back: { repeat: 0, single: 'oneshot', consume: 0 }
+};
+
+// MPD's repeat, single and consume as one of mpdRepeatModes; null when the status leaves them out
+const mpdRepeat = ({ repeat, single, consume }) => {
   if (repeat === undefined) {
     return null;
+  }
+  if (single === 'oneshot') {
+    return 'back';
+  }
+  if (consume === '1' && repeat !== '1') {
+    return 'consume';
   }
   if (repeat !== '1') {
     return 'off';
@@ -62,11 +96,57 @@ const mpdRepeat = ({ repeat, single }) => {
  * MPD through its protocol. state() resolves to { state, track, volume } with the track's file (absolute,
  * under mpd.baseDirectory), or to { state: null } when MPD cannot be reached.
  */
-const mpdPlayer = (config, { connect = connectMpd } = {}) => {
+const mpdPlayer = (
+  config,
+  {
+    connect = connectMpd,
+    order = orderStore(),
+    ratings = libraryRatings,
+    random = Math.random
+  } = {}
+) => {
   const send = command => mpdCommand(config.mpd, command, connect);
+  // albums or ratings while the queue is in that order, else null
+  const queueOrder = status => {
+    if (status.random !== '0' || status.songid === undefined) {
+      return null;
+    }
+    const { mode, ids } = order.read() || {};
+    return _.includes(ids, status.songid) ? mode : null;
+  };
+  // puts the queue in the order of mode, the song playing carrying on
+  const reorder = async mode => {
+    const status = await send('status');
+    const songs = parseMpdSongs(
+      await mpdCommand(config.mpd, 'playlistinfo', connect, { raw: true })
+    );
+    if (songs.length === 0) {
+      throw new Error("MPD's queue is empty, there is nothing to shuffle");
+    }
+    const currentId = status.songid || null;
+    let ids;
+    if (mode === 'albums') {
+      const layouts = beetsLayouts(config);
+      ids = orderAlbums(songs, {
+        currentId,
+        random,
+        isSingle: song => isSingle(layouts, song.file)
+      });
+    } else {
+      const rated = await ratings(config, _.map(songs, 'file'));
+      ids = orderRatings(songs, { currentId, random, ratingOf: song => rated.get(song.file) });
+    }
+    const commands = ['random 0', ...orderCommands(ids)];
+    for (const chunk of _.chunk(commands, mpdCommandListSize)) {
+      await send(['command_list_begin', ...chunk, 'command_list_end'].join('\n'));
+    }
+    order.write({ mode, ids });
+  };
   const player = {
     source: 'mpd',
     name: 'MPD',
+    shuffleModes: mpdShuffleModes,
+    repeatModes: _.keys(mpdRepeatModes),
     state: async () => {
       let status;
       let song;
@@ -78,11 +158,15 @@ const mpdPlayer = (config, { connect = connectMpd } = {}) => {
       }
       const volume = Number(status.volume);
       const position = Number(status.song);
+      const ordered = queueOrder(status);
       return {
         state: mpdStates[status.state] || null,
         volume: volume >= 0 ? volume : null,
         // MPD's random and repeat (single makes repeat play one track), reported like Spotify's
-        shuffle: status.random === undefined ? null : status.random === '1',
+        shuffle: status.random === undefined ? null : status.random === '1' || Boolean(ordered),
+        ...(ordered ? { shuffleMode: ordered } : {}),
+        // the stored playlist the queue was loaded from
+        ...(status.lastloadedplaylist ? { playlist: status.lastloadedplaylist } : {}),
         repeat: mpdRepeat(status),
         // the place of the song in the queue, 1-based
         queue:
@@ -144,23 +228,36 @@ const mpdPlayer = (config, { connect = connectMpd } = {}) => {
       }
       return send(`setvol ${_.clamp(volume + delta, 0, 100)}`);
     },
-    // random on, off, or toggle
+    // random on, off, or toggle; albums and ratings put the queue itself in order (mpdOrder.js)
     shuffle: async mode => {
-      if (!['on', 'off', 'toggle'].includes(mode)) {
-        throw new Error(`Unknown shuffle mode '${mode}', use on, off, or toggle`);
+      if (![...mpdShuffleModes, 'toggle'].includes(mode)) {
+        throw new Error(
+          `Unknown shuffle mode '${mode}', use ${[...mpdShuffleModes, 'toggle'].join(', ')}`
+        );
       }
-      const on = mode === 'toggle' ? (await send('status')).random !== '1' : mode === 'on';
+      if (['albums', 'ratings'].includes(mode)) {
+        return reorder(mode);
+      }
+      let on = mode === 'on';
+      if (mode === 'toggle') {
+        const status = await send('status');
+        on = status.random !== '1' && !queueOrder(status);
+      }
+      order.write(null);
       return send(`random ${on ? 1 : 0}`);
     },
-    // repeat off, playlist (the queue), or track (repeat with single)
+    // repeat off, playlist (the queue), track, consume, or back (see mpdRepeatModes)
     repeat: async mode => {
-      const settings = { off: [0, 0], playlist: [1, 0], track: [1, 1] }[mode];
+      const settings = mpdRepeatModes[mode];
       if (!settings) {
-        throw new Error(`Unknown repeat mode '${mode}', use ${repeatCycle.join(', ')}`);
+        throw new Error(`Unknown repeat mode '${mode}', use ${_.keys(mpdRepeatModes).join(', ')}`);
       }
-      await send(`repeat ${settings[0]}`);
-      return send(`single ${settings[1]}`);
+      await send(`repeat ${settings.repeat}`);
+      await send(`consume ${settings.consume}`);
+      return send(`single ${settings.single}`);
     },
+    // stores the queue as an MPD playlist; MPD refuses a name that exists
+    save: name => send(String(cmd('save', [name]))),
     /**
      * The queue and where it plays, for restore: { files (relative to the music directory), position
      * (0-based, null when stopped), elapsed (seconds), modes: { random, repeat, single, consume } } with
@@ -260,8 +357,19 @@ const repeatModes = { None: 'off', Playlist: 'playlist', Track: 'track' };
 const repeatCycle = ['off', 'playlist', 'track'];
 const loopStatus = _.invert(repeatModes);
 
+// the mode step places after mode (before, with -1) in modes, going around; the first (the last) when
+// mode is none of them
+const stepMode = (modes, mode, step = 1) => {
+  const at = modes.indexOf(mode);
+  const from = at === -1 && step < 0 ? 0 : at;
+  return modes[(from + step + modes.length) % modes.length];
+};
+
 // the repeat mode after mode, off again after track
-const nextRepeat = mode => repeatCycle[(repeatCycle.indexOf(mode) + 1) % repeatCycle.length];
+const nextRepeat = (mode, modes = repeatCycle) => stepMode(modes, mode);
+
+// the modes of a Spotify player: smart shuffle can be seen (the Web API) but not set
+const spotifyModes = { shuffleModes: ['off', 'on'], repeatModes: repeatCycle };
 
 // MPRIS shuffle as true or false, null when the player does not report it
 const parseShuffle = value => {
@@ -316,6 +424,7 @@ const spotifyPlayer = ({ run = runFile, names = spotifyMprisNames } = {}) => {
   return {
     source: 'spotify',
     name: 'Spotify',
+    ...spotifyModes,
     state: async () => {
       let output;
       try {
@@ -428,6 +537,7 @@ const spotifyConnectPlayer = ({ client, hostname = os.hostname() }) => {
   return {
     source: 'spotify',
     remote: true,
+    ...spotifyModes,
     get name() {
       return deviceName ? `Spotify · ${deviceName}` : 'Spotify';
     },
@@ -449,6 +559,7 @@ const spotifyConnectPlayer = ({ client, hostname = os.hostname() }) => {
         state: playing.is_playing ? 'playing' : 'paused',
         volume: _.isNumber(volume) ? volume : null,
         shuffle: _.isBoolean(playing.shuffle_state) ? playing.shuffle_state : null,
+        ...(playing.smart_shuffle ? { shuffleMode: 'smart' } : {}),
         repeat: connectRepeatModes[playing.repeat_state] || null,
         // episodes have no track; local files have no track id, marked local as MPRIS ones are
         track:
@@ -561,10 +672,13 @@ module.exports = {
   parseMpdSongs,
   nextRepeat,
   repeatCycle,
+  mpdRepeatModes: _.keys(mpdRepeatModes),
+  mpdShuffleModes,
   seekStep,
   spotifyConnectPlayer,
   spotifyMprisNames,
   spotifyPlayer,
   spotifyTrackId,
+  stepMode,
   volumeStep
 };

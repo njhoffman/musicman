@@ -216,6 +216,76 @@ describe('Menu players', () => {
       });
     });
 
+    it('should set consume and back, and read them back', async () => {
+      const { sent, connect } = fakeConnect({});
+      const player = mpdPlayer(config, { connect });
+      await player.repeat('consume');
+      await player.repeat('back');
+      expect(sent).to.deep.equal([
+        'repeat 0',
+        'consume 1',
+        'single 0',
+        'repeat 0',
+        'consume 0',
+        'single oneshot'
+      ]);
+      const read = async status =>
+        (await mpdPlayer(config, fakeConnect({ status: `state: stop\n${status}` })).state()).repeat;
+      expect(await read('repeat: 0\nsingle: 0\nconsume: 1\n')).to.equal('consume');
+      expect(await read('repeat: 0\nsingle: oneshot\nconsume: 0\n')).to.equal('back');
+      expect(await read('repeat: 1\nsingle: 0\nconsume: 1\n')).to.equal('playlist');
+    });
+
+    it('should put the queue in order of albums or ratings, until shuffle is turned off', async () => {
+      const queue = [
+        'file: a/2.mp3\nAlbum: A\nTrack: 2\nId: 11',
+        'file: b/1.mp3\nAlbum: B\nTrack: 1\nId: 12',
+        'file: a/1.mp3\nAlbum: A\nTrack: 1\nId: 13'
+      ].join('\n');
+      const replies = {
+        status: 'state: play\nrandom: 0\nsongid: 12\nsong: 1\n',
+        playlistinfo: `${queue}\n`
+      };
+      const { sent, connect } = fakeConnect(replies);
+      let stored = null;
+      const order = { read: () => stored, write: value => (stored = value) };
+      const asked = [];
+      const player = mpdPlayer(config, {
+        connect,
+        order,
+        random: () => 0.5,
+        ratings: async (conf, files) => {
+          asked.push(files);
+          return new Map([['a/1.mp3', '5.0']]);
+        }
+      });
+      await player.shuffle('albums');
+      const moves = () => sent.filter(line => line.startsWith('command_list_begin')).pop();
+      expect(moves().split('\n')).to.deep.equal([
+        'command_list_begin',
+        'random 0',
+        'moveid 12 0',
+        'moveid 13 1',
+        'moveid 11 2',
+        'command_list_end'
+      ]);
+      expect(await player.state()).to.include({ shuffle: true, shuffleMode: 'albums' });
+      await player.shuffle('ratings');
+      expect(asked).to.deep.equal([['a/2.mp3', 'b/1.mp3', 'a/1.mp3']]);
+      expect(moves()).to.include('moveid 12 0\nmoveid 13 1\nmoveid 11 2');
+      expect(await player.state()).to.include({ shuffleMode: 'ratings' });
+      // a song queued since is not in that order
+      replies.status = 'state: play\nrandom: 0\nsongid: 99\n';
+      expect(await player.state())
+        .to.include({ shuffle: false })
+        .and.not.have.property('shuffleMode');
+      replies.status = 'state: play\nrandom: 0\nsongid: 12\n';
+      await player.shuffle('toggle');
+      expect(sent[sent.length - 1]).to.equal('random 0');
+      expect(stored).to.equal(null);
+      expect(await player.state()).to.include({ shuffle: false });
+    });
+
     it('should set random and repeat, repeat track through single', async () => {
       const { sent, connect } = fakeConnect({ status: 'state: play\nrandom: 1\n' });
       const player = mpdPlayer(config, { connect });
@@ -229,10 +299,13 @@ describe('Menu players', () => {
         'random 0',
         'random 1',
         'repeat 1',
+        'consume 0',
         'single 1',
         'repeat 1',
+        'consume 0',
         'single 0',
         'repeat 0',
+        'consume 0',
         'single 0'
       ]);
       await player.shuffle('smart').then(

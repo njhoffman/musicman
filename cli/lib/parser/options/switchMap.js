@@ -70,6 +70,16 @@ module.exports = {
     alias: '-p',
     func: () => ({ play: true })
   },
+  spotify: {
+    description: 'With save, save to a new Spotify playlist',
+    alias: '-sp',
+    func: () => ({ spotify: true })
+  },
+  mpd: {
+    description: 'With save, save to a new MPD playlist',
+    alias: '-mp',
+    func: () => ({ mpd: true })
+  },
   shuffle: {
     description: 'With player play or add, play the songs in random order',
     alias: '-s',

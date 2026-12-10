@@ -2,8 +2,8 @@ const _ = require('lodash');
 const { execFile } = require('child_process');
 
 const { coverFor } = require('./cover.js');
-const { choosePlayer, nextRepeat, seekStep } = require('../player/players.js');
-const { escapeMarkup, markKey } = require('./rofi.js');
+const { choosePlayer, repeatCycle, seekStep, stepMode } = require('../player/players.js');
+const { escapeMarkup, markKey, stepKeys } = require('./rofi.js');
 
 // Nerd Font glyphs (Font Awesome code points); the star is the plain Unicode one
 const icons = {
@@ -29,11 +29,52 @@ const icons = {
   reshuffle: '\uf021',
   // player back (the undo arrow); back above is the seek backwards button
   sideTripBack: '\uf0e2',
-  grouping: '\uf07b'
+  grouping: '\uf07b',
+  save: '\uf0c7',
+  // where the song plays from
+  from: '\uf03a'
 };
 
-// keys of the shuffle, repeat, reshuffle, and back buttons
-const modeKeys = { shuffle: 'u', repeat: 'r', reshuffle: 'o', back: 'b' };
+// how the song's lyrics are timed: icon and caption
+const lyricsLabels = {
+  words: ['\uf130', 'word timed lyrics'],
+  lines: ['\uf0c9', 'line timed lyrics'],
+  plain: ['\uf15c', 'plain lyrics'],
+  instrumental: ['\uf1f6', 'instrumental']
+};
+
+// what the shuffle and repeat buttons say of each mode, and the info panel when they are highlighted
+const shuffleLabels = {
+  off: ['shuffle off', 'songs in their order'],
+  on: ['shuffle on', 'songs in random order'],
+  smart: ['smart shuffle', "Spotify's smart shuffle (set in the app only)"],
+  reshuffle: ['reshuffled', "musicman's own random order"],
+  albums: ['albums', 'albums in random order, each in its own'],
+  ratings: ['by rating', 'random, higher rated songs sooner']
+};
+const repeatLabels = {
+  off: ['repeat off', 'stops at the end'],
+  playlist: ['repeat playlist', 'starts over at the end'],
+  track: ['repeat track', 'this song again and again'],
+  consume: ['play once', 'each song leaves the queue once played'],
+  back: ['back after', 'goes back after this song']
+};
+// the modes a step leads to, the one that is on marked
+const modesHint = (labels, modes, mode) =>
+  `${_.get(labels, [mode, 0], mode)}: ${_.get(labels, [mode, 1], '')}   ·   H/L: ${_.map(
+    modes,
+    name => (name === mode ? `[${name}]` : name)
+  ).join(' ')}`;
+
+// keys of the playback buttons, then of the shuffle, repeat, reshuffle, back and save ones
+const controlKeys = {
+  prev: 'comma',
+  toggle: 't',
+  next: 'period',
+  back: 'less',
+  forward: 'greater'
+};
+const modeKeys = { shuffle: 'u', repeat: 'r', reshuffle: 'o', back: 'b', save: 's' };
 
 // accent colors per source, so which player the menu controls shows at a glance
 const accents = { spotify: '#1db954', mpd: '#e5c07b' };
@@ -134,7 +175,11 @@ const notifyNotice = (message, { exec = execFile } = {}) =>
  * context is { player, status, track } and each entry has run().
  * Players with shuffle and repeat (Spotify) get buttons for them; reshuffle (optional) is
  * { source(track): name of the source it would shuffle, or null, run() }. An entry with choices()
- * opens a second menu of them (see choose).
+ * opens a second menu of them (see choose); one with step(by) changes its value with H and L.
+ * back (optional) is { point(): the song player back returns to, or null, run(), repeat({ player,
+ * status, mode }) }; save (optional) { suggest(): a name, run(to, name): what was saved } saves MPD's
+ * queue as a playlist. from(active) and lyrics(active, song) (optional) resolve to where the song plays
+ * from and how its lyrics are timed (words, lines, plain, instrumental), or null.
  */
 class Menu {
   constructor({
@@ -143,6 +188,9 @@ class Menu {
     songActions = null,
     reshuffle = null,
     back = null,
+    save = null,
+    from = async () => null,
+    lyrics = async () => null,
     cover = coverFor,
     notify = notifyError,
     notice = notifyNotice,
@@ -154,6 +202,9 @@ class Menu {
     this.songActions = songActions;
     this.reshuffle = reshuffle;
     this.back = back;
+    this.save = save;
+    this.from = from;
+    this.lyrics = lyrics;
     this.cover = cover;
     this.notify = notify;
     this.notice = notice;
@@ -198,7 +249,7 @@ class Menu {
   }
 
   // title, details (Pango markup), status lines, accent and cover of the playing song
-  async describe({ player, status }, song = {}) {
+  async describe({ player, status }, song = {}, { from = null, lyrics = null } = {}) {
     const { track } = status;
     const badge = `${icons[player.source]}  ${player.name}`;
     if (!track) {
@@ -221,6 +272,7 @@ class Menu {
           `<span alpha="65%">${escapeMarkup(song.album || track.album)}</span>`
       ]).join('  ·  '),
       progress,
+      ...this.describePlaying({ from, lyrics }),
       ...(song.details || [])
     ];
     return {
@@ -236,6 +288,16 @@ class Menu {
     };
   }
 
+  // the line saying where the song plays from and how its lyrics are timed, none without either
+  describePlaying({ from, lyrics }) {
+    const [icon, caption] = lyricsLabels[lyrics] || [];
+    const parts = _.compact([
+      from && `${icons.from}  ${escapeMarkup(from)}`,
+      icon && `${icon}  ${caption}`
+    ]);
+    return parts.length ? [`<span alpha="65%">${parts.join('     ')}</span>`] : [];
+  }
+
   // the playback buttons, the same for MPD and Spotify; settle waits for the player to change songs
   controls({ player, status }) {
     const playing = status.state === 'playing';
@@ -249,30 +311,36 @@ class Menu {
       ...extra
     });
     return [
-      control(icons.prev, 'prev', 'p', async () => {
+      control(icons.prev, 'prev', controlKeys.prev, async () => {
         await player.prev();
         await wait(this.settle);
       }),
-      control(playing ? icons.pause : icons.play, playing ? 'pause' : 'play', 't', async () => {
-        await player.toggle();
-        await wait(this.settle);
-      }),
-      control(icons.next, 'next', 'n', async () => {
+      control(
+        playing ? icons.pause : icons.play,
+        playing ? 'pause' : 'play',
+        controlKeys.toggle,
+        async () => {
+          await player.toggle();
+          await wait(this.settle);
+        }
+      ),
+      control(icons.next, 'next', controlKeys.next, async () => {
         await player.next();
         await wait(this.settle);
       }),
-      control(icons.back, `-${seekStep}s`, 'h', () => player.seek(-seekStep), {
+      control(icons.back, `-${seekStep}s`, controlKeys.back, () => player.seek(-seekStep), {
         disabled: !status.track
       }),
-      control(icons.forward, `+${seekStep}s`, 'l', () => player.seek(seekStep), {
+      control(icons.forward, `+${seekStep}s`, controlKeys.forward, () => player.seek(seekStep), {
         disabled: !status.track
       })
     ];
   }
 
-  // shuffle, repeat, reshuffle, and back; drawn for every player so the layout stays the same, disabled
-  // where the player has no such mode (MPD) or there is nothing to go back to
-  async modes({ player, status }) {
+  // shuffle, repeat, reshuffle, back, and save; drawn for every player so the layout stays the same,
+  // disabled where the player has no such mode or there is nothing to go back to (or to save)
+  async modes(active) {
+    const { player, status } = active;
     const canShuffle = Boolean(player.shuffle) && _.isBoolean(status.shuffle);
     const canRepeat = Boolean(player.repeat) && Boolean(status.repeat);
     const source =
@@ -281,24 +349,60 @@ class Menu {
         : null;
     // what player back returns to (the song before the last player play <terms>), or null
     const backTo = this.back ? await this.back.point() : null;
+    // Spotify's shuffle and musicman's own order are one choice; the reshuffled order plays with
+    // Spotify's shuffle off
+    const shuffleModes = [
+      ...(player.shuffleModes || ['off', 'on']),
+      ...(source ? ['reshuffle'] : [])
+    ];
+    const reshuffled = this.reshuffle && this.reshuffle.playing && this.reshuffle.playing();
+    const smart = this.reshuffle && this.reshuffle.smart && this.reshuffle.smart();
+    let shuffleMode = status.shuffleMode || (status.shuffle ? 'on' : 'off');
+    if (player.source === 'spotify' && shuffleMode === 'on' && smart) {
+      shuffleMode = 'smart';
+    } else if (player.source === 'spotify' && shuffleMode === 'off' && reshuffled) {
+      shuffleMode = 'reshuffle';
+    }
+    const setShuffle = async mode => {
+      if (mode === 'reshuffle') {
+        await this.reshuffle.run();
+        await wait(this.settle);
+      } else {
+        await player.shuffle(mode);
+      }
+    };
+    const repeatModes = _.filter(
+      player.repeatModes || repeatCycle,
+      mode => mode !== 'back' || (backTo && status.track)
+    );
+    const setRepeat = mode =>
+      this.back && this.back.repeat
+        ? this.back.repeat({ player, status, mode })
+        : player.repeat(mode);
+    const canSave =
+      Boolean(this.save) && player.source === 'mpd' && _.get(status, 'queue.length', 0) > 0;
     return [
       {
         icon: icons.shuffle,
-        label: canShuffle ? `shuffle ${status.shuffle ? 'on' : 'off'}` : 'shuffle',
+        label: canShuffle ? shuffleLabels[shuffleMode][0] : 'shuffle',
+        hint: canShuffle ? modesHint(shuffleLabels, shuffleModes, shuffleMode) : null,
         key: modeKeys.shuffle,
         tone: tones.mode,
-        active: canShuffle && status.shuffle,
+        active: canShuffle && shuffleMode !== 'off',
         disabled: !canShuffle,
-        run: () => player.shuffle('toggle')
+        run: () => player.shuffle('toggle'),
+        step: by => setShuffle(stepMode(shuffleModes, shuffleMode, by))
       },
       {
         icon: icons.repeat,
-        label: canRepeat ? `repeat ${status.repeat}` : 'repeat',
+        label: canRepeat ? _.get(repeatLabels, [status.repeat, 0]) : 'repeat',
+        hint: canRepeat ? modesHint(repeatLabels, repeatModes, status.repeat) : null,
         key: modeKeys.repeat,
         tone: tones.mode,
         active: canRepeat && status.repeat !== 'off',
         disabled: !canRepeat,
-        run: () => player.repeat(nextRepeat(status.repeat))
+        run: () => setRepeat(stepMode(repeatModes, status.repeat)),
+        step: by => setRepeat(stepMode(repeatModes, status.repeat, by))
       },
       {
         icon: icons.reshuffle,
@@ -323,8 +427,36 @@ class Menu {
           await this.back.run();
           await wait(this.settle);
         }
+      },
+      {
+        icon: icons.save,
+        label: 'save',
+        hint: canSave ? "save MPD's queue as a playlist" : null,
+        key: modeKeys.save,
+        tone: tones.mode,
+        disabled: !canSave || !this.view.prompt,
+        columns: 3,
+        choices: () =>
+          _.map(
+            [
+              ['Spotify', ['spotify']],
+              ['MPD', ['mpd']],
+              ['both', ['spotify', 'mpd']]
+            ],
+            ([label, to]) => ({ icon: icons.save, label, run: () => this.saveAs(to, active) })
+          )
       }
     ];
+  }
+
+  // asks for a name and saves the queue as a playlist to to (spotify, mpd)
+  async saveAs(to, active) {
+    const name = await this.view.prompt({
+      ...(await this.describe(active)),
+      title: 'Save as',
+      value: (await this.save.suggest()) || ''
+    });
+    return _.trim(name) ? { notice: await this.save.run(to, name) } : {};
   }
 
   // checks every follow ms whether the song changed (another track, or another player taking over):
@@ -387,7 +519,8 @@ class Menu {
    * align ('left' for lines of text) and
    * stay: after a pick the menu is drawn again with the song read anew (refresh() resolves to the fresh
    * { entry, item }), so several tags can be toggled in a row. A choice without run() only goes back.
-   * An entry with apply(choices) keeps its menu open where rofi can (view.open), see chooseSeveral.
+   * An entry's editKey edits the choice under the cursor, one with edit ({ value, save(text) }), and
+   * stays. An entry with apply(choices) keeps its menu open where rofi can (view.open), see chooseSeveral.
    */
   async choose(entry, item, refresh) {
     if (entry.apply && this.view.open) {
@@ -395,13 +528,15 @@ class Menu {
     }
     let current = entry;
     let panel = item;
+    let selected = 0;
     for (;;) {
       const choices = await current.choices();
       const picked = await this.view({
         ...panel,
         title: `${panel.title}  ·  ${current.label}`,
         entries: choices,
-        keys: [],
+        keys: _.compact([current.editKey]),
+        selected,
         plain: true,
         columns: current.columns || choiceColumns,
         height: current.height,
@@ -410,6 +545,15 @@ class Menu {
       });
       if (picked === null || picked.redraw) {
         return {};
+      }
+      if (picked.key && picked.key === current.editKey) {
+        selected = picked.index || 0;
+        await this.edit(choices[selected], panel);
+        ({ entry: current, item: panel } = await refresh());
+        if (!current || !current.choices) {
+          return {};
+        }
+        continue;
       }
       const choice = picked.key ? _.find(choices, { key: picked.key }) : choices[picked];
       if (!choice || !choice.run || (choice.disabled && !current.stay)) {
@@ -423,6 +567,22 @@ class Menu {
       if (!current || !current.choices) {
         return result;
       }
+    }
+  }
+
+  // asks for a new value of a choice with edit ({ value, save(text) }) and saves it
+  async edit(choice, panel) {
+    if (!choice || !choice.edit) {
+      await this.notice(`${(choice && choice.field) || 'This line'} cannot be edited`);
+      return;
+    }
+    const text = await this.view.prompt({
+      ...panel,
+      title: `Edit ${choice.field}`,
+      value: choice.edit.value
+    });
+    if (text !== null && text.trim() && text !== choice.edit.value) {
+      await this.attempt(() => choice.edit.save(text.trim()));
     }
   }
 
@@ -522,8 +682,12 @@ class Menu {
     const context = { player: active.player, status: active.status, track: active.status.track };
     // the song panel and its buttons, built again after a change made from a submenu
     const build = async () => {
-      const song = this.songActions ? await this.songActions.song(context) : {};
-      const item = await this.describe(active, song);
+      const [song, from] = await Promise.all([
+        this.songActions ? this.songActions.song(context) : {},
+        context.track ? this.from(context) : null
+      ]);
+      const lyrics = context.track ? await this.lyrics(context, song) : null;
+      const item = await this.describe(active, song, { from, lyrics });
       const actions = this.songActions ? await this.songActions.entries({ ...context, song }) : [];
       return { item, actions };
     };
@@ -539,7 +703,7 @@ class Menu {
       menu: {
         ...item,
         entries,
-        keys: [quitKey],
+        keys: [quitKey, ..._.keys(stepKeys)],
         columns: Math.ceil(entries.length / mainRows),
         selected: _.findIndex(entries, { label: 'next' })
       }
@@ -550,6 +714,18 @@ class Menu {
   pickedEntry({ entries }, picked) {
     const entry = _.isNumber(picked) ? entries[picked] : _.find(entries, { key: picked.key });
     return entry && !entry.disabled ? entry : null;
+  }
+
+  // what a pick does: steps the value of the button under the cursor (H, L) or runs the picked one;
+  // null for a pick that does nothing
+  pickedAction(drawn, picked) {
+    const by = stepKeys[picked.key];
+    if (!by) {
+      const entry = this.pickedEntry(drawn, picked);
+      return entry ? entry.run : null;
+    }
+    const entry = drawn.entries[picked.index];
+    return entry && entry.step && !entry.disabled ? () => entry.step(by) : null;
   }
 
   // opens the second menu of an entry with choices
@@ -570,11 +746,15 @@ class Menu {
     if (picked === null || picked.key === quitKey) {
       return { quit: true };
     }
-    const entry = picked.redraw ? null : this.pickedEntry(drawn, picked);
-    if (!entry) {
+    if (picked.redraw) {
       return {};
     }
-    return entry.choices ? this.openChoices(entry, drawn) : this.attempt(entry.run);
+    const entry = this.pickedEntry(drawn, picked);
+    if (entry && entry.choices) {
+      return this.openChoices(entry, drawn);
+    }
+    const action = this.pickedAction(drawn, picked);
+    return action ? this.attempt(action) : {};
   }
 
   /**
@@ -604,11 +784,12 @@ class Menu {
             await session.close();
             return await this.openChoices(entry, drawn);
           }
-          if (entry) {
-            await this.attempt(entry.run);
+          const action = this.pickedAction(drawn, picked);
+          if (action) {
+            await this.attempt(action);
           }
           next = session.next();
-          if (!entry) {
+          if (!action) {
             continue;
           }
         }
@@ -628,6 +809,7 @@ module.exports = {
   accents,
   chipColors,
   clock,
+  controlKeys,
   defaultChip,
   icons,
   modeKeys,

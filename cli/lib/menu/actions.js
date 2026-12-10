@@ -2,7 +2,7 @@ const _ = require('lodash');
 const fs = require('fs');
 
 const { chipColors, clock, defaultChip, icons, stars, tones } = require('./menu.js');
-const { escapeMarkup } = require('./rofi.js');
+const { escapeMarkup, reservedKeys } = require('./rofi.js');
 const { labelStats, moodthemeSettings, notableMoods } = require('../analyze/moodthemes.js');
 const { shownAlbum } = require('../status/album.js');
 const parseFilters = require('../parser/options/filters.js');
@@ -25,11 +25,19 @@ const groupingKey = 'g';
 const tagsKey = 'e';
 const detailsKey = 'i';
 
-// pinned tags (menu.buttons) answer Alt+<key> in the tags submenu, where plain letters filter; those
+// pinned tags (menu.buttons) answer their key in the tags submenu where rofi can tell keys from typing
+// (plainKeys), else Alt+<key>, since plain letters filter there; those
 // without a key get the next free one of buttonKeys: letters whose Alt+ form rofi does not bind
 // (rofiAltKeys in common/config/rofiKeys.js), and none once those run out
-const buttonKeys = 'asdjkzcvmwe'.split('');
-const pinnedKey = key => `Alt+${key}`;
+const buttonKeys = 'asdzcvmwe'.split('');
+const pinnedKey = (key, plainKeys) =>
+  plainKeys && !reservedKeys.includes(key) ? String(key) : `Alt+${key}`;
+
+// the key that edits the field under the cursor in the details
+const editKey = 'e';
+
+// library fields the details cannot edit: the ones musicman fills in itself
+const filledIn = /^(sp|es)_|^gain$/;
 
 // the fields of the tags submenu and how many songs a value needs to be listed there, unless set in
 // menu.tagFields and menu.tagMinSongs
@@ -354,6 +362,7 @@ const songActions = ({
   writeSong,
   withRun,
   stat = fs.statSync,
+  plainKeys = false,
   currentFile = file => file,
   copy = copyText
 }) => {
@@ -639,15 +648,19 @@ const songActions = ({
           minSongs
         });
         return _.map(listed, tag =>
-          tagEntry(
-            tag,
-            tag.pinned
+          tagEntry(tag, {
+            ...(tag.pinned
               ? {
-                  key: tag.pinned.key ? pinnedKey(tag.pinned.key) : undefined,
+                  key: tag.pinned.key ? pinnedKey(tag.pinned.key, plainKeys) : undefined,
                   label: tag.pinned.label
                 }
-              : {}
-          )
+              : {}),
+            // a suggestion, or one of menu.extraTags, that no song has yet
+            ...(_.some([...newMoodTags, ...extras], other => sameTag(other, tag)) &&
+            !_.some([...values, ...songTags], other => sameTag(other, tag))
+              ? { fresh: true, hint: `${tag.value}: suggested, no song has this ${tag.field} yet` }
+              : {})
+          })
         );
       }
     };
@@ -693,14 +706,37 @@ const songActions = ({
         })
     };
 
+    // how a line of the details is edited: a tag of the library's, written as musicman edit does
+    const editOf = ({ field }) => {
+      const tag = _.find(_.get(config, 'library.tags'), { name: field });
+      if (
+        !(tag || field === 'rating') ||
+        filledIn.test(field) ||
+        _.isObject(_.get(current.meta, field))
+      ) {
+        return null;
+      }
+      return {
+        value: `${_.get(current.meta, field, '')}`,
+        save: async text => {
+          if (field === 'rating' && !(Number(text) >= 0 && Number(text) <= 5)) {
+            throw new Error(`A rating is a number from 0 to 5, not '${text}'`);
+          }
+          const value = _.get(tag, 'multi') ? _.compact(_.map(text.split(','), _.trim)) : text;
+          return writeLocal(context, { [field]: value });
+        }
+      };
+    };
+
     const detailsEntry = {
       icon: icons.details,
       label: 'details',
       key: detailsKey,
       tone: tones.song,
       disabled: !track,
+      editKey,
       ...detailsLayout,
-      // Enter on a line copies its value and goes back to the main menu
+      // Enter on a line copies its value and goes back to the main menu, e edits it
       choices: async () =>
         _.map(
           songInfo({
@@ -717,6 +753,7 @@ const songActions = ({
           }),
           row => ({
             ...row,
+            edit: local ? editOf(row) : null,
             run: async () => {
               await copy(row.value);
               return { notice: `copied ${row.field}: ${row.value}` };

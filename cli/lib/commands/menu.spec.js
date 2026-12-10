@@ -3,7 +3,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { currentPath, readSongs, writeSong } = require('./menu.js');
+const { currentPath, playsFrom, readSongs, writeSong } = require('./menu.js');
 const { openLibrary } = require('../db/index.js');
 const { rememberMoves } = require('../db/moved.js');
 
@@ -47,5 +47,31 @@ describe('Menu songs that moved', () => {
       error = err;
     });
     expect(error.message).to.equal(`Not found: ${inLibrary('gone.mp3')}`);
+  });
+});
+
+describe('Where the menu song plays from', () => {
+  const track = { file: '/m/a.mp3' };
+  const from = (status, { context = null, back = null, source = 'mpd' } = {}) =>
+    playsFrom(
+      { player: { source }, status: { track, ...status }, track },
+      { contextOf: async () => context, point: () => back }
+    );
+
+  it("should name Spotify's playlist, album, or the shuffled source", async () => {
+    const named = context => from({}, { source: 'spotify', context });
+    expect(await named({ type: 'playlist', name: 'Mix' })).to.equal('Mix');
+    expect(await named({ type: 'album', name: 'LP' })).to.equal('LP (album)');
+    expect(await named({ type: 'shuffle', name: 'Mix' })).to.equal('Mix (reshuffled)');
+    expect(await named(null)).to.equal(null);
+  });
+
+  it("should name MPD's temporary playlist, else the playlist loaded, with the place in it", async () => {
+    const queue = { position: 2, length: 9 };
+    const back = { side: { source: 'mpd', ids: ['/m/a.mp3'], label: 'artist:Low' } };
+    expect(await from({ queue, playlist: 'old' }, { back })).to.equal('temporary: artist:Low  2/9');
+    expect(await from({ queue, playlist: 'road' })).to.equal('road  2/9');
+    expect(await from({ queue })).to.equal('queue  2/9');
+    expect(await from({})).to.equal(null);
   });
 });

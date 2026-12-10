@@ -12,12 +12,30 @@ binds it to `$mod+Shift+m`.
 │          │ Look on Down From the Bridge                 │     Spotify │
 │  cover   │ Mazzy Star  ·  Among My Swan                 │     playing │
 │          │ ▶  1:23  ━━━━━━━━━●──────────────────  3:00  │             │
+│          │ Late Night Folk     word timed lyrics        │             │
 │          │ ★★★★★  5.0      FolkRock.Artists      1996   │  in library │
 │          │  Study    Drive    Mellow    Nick          │             │
 └──────────┴──────────────────────────────────────────────┴─────────────┘
- prev  pause  next  -30s  +30s  shuffle  repeat  reshuffle  back   p t n h l u r o b
- details  genre  tags  4.0  4.5  5.0  like  ignore                 i g e 1 2 3 y x
+ prev  pause  next  -30s  +30s  shuffle  repeat  reshuffle  back   , t . < > u r o b
+ save  details  genre  tags  4.0  4.5  5.0  like  ignore           s i g e 1 2 3 y x
 ```
+
+`h` `j` `k` `l` move between buttons as the arrows do, in the main menu and the submenus; `H` and `L` step
+the value of the highlighted button (shuffle, repeat). None of them is a button's key.
+
+The line under the progress bar says where the song plays from and how its lyrics are timed:
+
+- Spotify: the playlist, album or artist, or the source of a `musicman shuffle` (`reshuffled`).
+- MPD: `temporary:` and the terms for a side trip (`player play <terms>`, or the smart playlist's name), else
+  the playlist its queue was loaded from, else `queue`; with the song's place in it (`3/20`).
+- `word timed lyrics`, `line timed lyrics`, `plain lyrics` or `instrumental`: what
+  [sleeve](https://github.com/njhoffman/sleeve) finds for the song (`sleeve now --once --json`, asked once per
+  song and waited for at most 0.9 s); without sleeve, what the lyrics tags of the file have. Nothing without
+  lyrics.
+
+The last line of the song panel is about the highlighted button (rofi fork nh.43 and later): its whole caption
+when the button cuts it short, the modes of shuffle and repeat with the one that is on in brackets, and the
+song `back` returns to.
 
 The song's tags are shown as chips colored per field (context blue, mood purple, picks red); icons are
 colored per kind of button (playback, modes, song, ratings, like). Under them, a dim `suggested` line
@@ -54,9 +72,16 @@ the same way.
 
 After the playback controls:
 
-- `u` shuffle: toggles Spotify's shuffle, or MPD's random; highlighted when on.
-- `r` repeat: steps through off, playlist, and track (MPD: repeat, then repeat with single); highlighted
-  when not off.
+- `u` shuffle turns it on and off; `H` and `L` on the button step through all the modes:
+  - Spotify: off, on, and `reshuffle` (the same as `o`). `smart shuffle` and `reshuffled` are shown when they
+    are on.
+  - MPD: off, on (random), `albums` (whole albums in random order, their songs in order; singles count one by
+    one) and `ratings` (random, higher ratings sooner). The last two reorder the queue, starting with the
+    song playing; turning shuffle off does not bring the earlier order back.
+- `r` repeat steps through its modes, as `L` does (`H` goes backward):
+  - Spotify: off, playlist, track.
+  - MPD: off, playlist, track, `consume` (played songs leave the queue) and, when there is a song to go back
+    to, `back`: after this song it goes back, as `b` does (the `musicman-notify` service does it).
 - `o` reshuffle (Spotify): runs `musicman shuffle` for the playlist or Liked Songs that is playing (from
   the Web API), else for the last `musicman shuffle` source (albums, artists, the shuffle playlist itself,
   and track lists fall back to it), writing a new random order and playing it with shuffle off. The
@@ -65,8 +90,11 @@ After the playback controls:
 - `b` back: `musicman player back`, back to what played before the last `musicman player play <terms>`
   (a side trip, README "Side trips"), on the player it was saved from; the caption names the song it
   returns to, disabled when there is nothing to go back to.
+- `s` save (MPD): saves the queue, such as a side trip's, as a playlist. It asks where (Spotify, MPD or both)
+  and for a name, the side trip's terms suggested; the same as `musicman save <name>`. A playlist of that
+  name is never changed. Spotify gets the songs that have a Spotify id.
 
-Smart Shuffle cannot be controlled from here: neither MPRIS nor the Web API exposes it.
+Smart Shuffle is shown but cannot be set from here: the Web API only says whether it is on.
 
 ### Following the song
 
@@ -76,9 +104,10 @@ player takes over, and on upstream rofi, which cannot change an open menu, for e
 
 ### Submenus
 
-`i` details, `g` genre, and `e` tags open a second menu over the same song panel. Their buttons are plain
-text, and typing filters them (rofi matches the raw text of a button, so the main menu, drawn with
-markup, has no filter). Escape goes back to the main menu.
+`i` details, `g` genre, and `e` tags open a second menu over the same song panel. Keys work there
+as in the main menu; `/` starts filtering by typing. Escape drops the filter, then goes back to the main
+menu. On a rofi before fork nh.56 typing filters right away, the arrows move, and pinned tags take Alt. (The
+main menu, drawn with markup, has no filter: rofi matches the raw text of a button.)
 
 ### Details
 
@@ -86,7 +115,9 @@ markup, has no filter). Escape goes back to the main menu.
 modified) and every tag with a value, Spotify fields included; for a Spotify song not in the library the
 track as Spotify plays it. Then its Spotify link and URI and the cached Spotify playlists it is in.
 Enter on a line copies its value (the path, the link; not the field name) to the clipboard, with
-`wl-copy` under Wayland, else `xclip`, and goes back to the main menu.
+`wl-copy` under Wayland, else `xclip`, and goes back to the main menu. `e` edits the line's value when it is a
+tag of a library song: Enter saves it (a comma between the values of a multi value tag; empty removes the tag),
+Escape leaves it. The file, the Spotify fields and the fields musicman fills in itself cannot be edited.
 
 ### Genre
 
@@ -101,8 +132,8 @@ playlists; groupings without such a playlist are disabled for it.
 `e` (captioned with how many tags the song has) opens every value of `menu.tagFields` (picks, context and
 mood by default) used on at least `menu.tagMinSongs` songs (5), most used first per field, with the
 song's own values and `menu.extraTags` (values no song has yet) added. `menu.buttons` are pinned first,
-pressed with Alt and their key (`Alt+a`, shown as `M-a`), since plain letters filter. A highlighted tag
-is one the song has. Enter on a tag adds or removes it right away and the menu stays open; so does a pinned
+pressed with their key. A highlighted tag is one the song has; a suggested one no song has yet is gold and
+italic, with a `✦`. Enter on a tag adds or removes it right away and the menu stays open; so does a pinned
 tag's key.
 
 With the rofi fork, Shift+Enter selects several: it marks the tag, boxes appear, and Enter then applies
@@ -111,7 +142,7 @@ marks. A tag the song already has keeps its ✓ and accent color, a marked one h
 what Enter will do: green `+` adds it, red `−` (struck through) removes it.
 
 A pinned tag's `key` cannot be one rofi already uses with Alt (b, f, S, a digit, period, grave, ...);
-musicman says so when it starts. Without a `key` it gets the next free of `asdjkzcvmwe`.
+musicman says so when it starts. Without a `key` it gets the next free of `asdzcvmwe`.
 
 ```yaml
 menu:
@@ -217,6 +248,7 @@ everything they need (`forkSince`), drawing today's menu on an older one:
 | Feature | Fork | Used for |
 | --- | --- | --- |
 | `-persist`, `-control-socket` (nh.10, 11), rows keeping the highlight by `info` (nh.32), `layout` (nh.42), closing when its reader ends (nh.43) | nh.43 | the main menu and the tags submenu staying open (`view.open`, `openRofi`), selecting several tags (`choiceMarkup`) |
+| `-keys-when-empty`, `kb-custom-20` to `30` (nh.56) | nh.56 | letter keys in the submenus, `/` to filter, and more than 19 keys (`keysSince`) |
 | a picked row flashing, `flash` (nh.54) | nh.54 | a picked button flashing in the accent color (`flashSince`) |
 
 rofi flashes a button picked with Enter or the mouse by itself; for one picked with its own key, and for a
@@ -241,12 +273,14 @@ Each menu is one `rofi -dmenu -i -no-custom -format i` with:
 | `-kb-custom-N KEY` | one per key, N from 1; `-kb-element-next ''` first when a key is Tab |
 
 It reads the exit status: 0 with the picked index on stdout, 1 for Escape, `9 + N` for `kb-custom-N`;
-anything else is an error (shown as a notification). rofi has `kb-custom-1` to `kb-custom-19` only: a 20th
-key is ignored without an error, so `runRofi` refuses more than 19 (the main menu binds 18 with three
-ratings).
+anything else is an error (shown as a notification). Upstream rofi has `kb-custom-1` to `kb-custom-19` only (the
+fork to 30 from nh.56) and ignores one past them without an error. The main menu binds 21 with three ratings:
+on an older rofi the last ones, `H` and `L`, are left out.
+
+The edit and name prompts are a `rofi -dmenu -format f` without rows, with `-filter` set to the current value.
 
 Keys must be free in rofi. A key that another rofi binding already has stops rofi before it opens a window,
-exit 65 ("Binding ... is already bound"); `common/config/rofiKeys.js` lists the ones pinned tags cannot have. Plain letters are free. Pinned tag buttons are bound as `Alt+<key>`,
+exit 65 ("Binding ... is already bound"); `common/config/rofiKeys.js` lists the ones pinned tags cannot have. Plain letters are free. Before nh.56 pinned tag buttons are bound as `Alt+<key>`,
 and rofi's defaults take these Alt keys: `Alt+b` and `Alt+f` (word left and right), `Alt+S` (screenshot),
 `Alt+period`, `Alt+grave`, `Control+Alt+h`, `Control+Alt+d`, and `Alt+1` to `Alt+0` and `Alt+exclam` to
 `Alt+parenleft` (the defaults of `kb-custom-1` to `kb-custom-19`, which stay set for every N the menu does

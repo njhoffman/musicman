@@ -85,9 +85,12 @@ describe('Menu song actions', () => {
       const { rofiAltKeys } = require('musicman-common/config/rofiKeys.js');
       const buttons = Array.from({ length: 12 }, () => ({ filter: 'context:Study' }));
       const keys = menuButtons({ ...config, menu: { buttons } }).tags.map(({ key }) => key);
-      expect(new Set(keys.slice(0, 11)).size).to.equal(11);
-      keys.slice(0, 11).forEach(key => expect(rofiAltKeys).to.not.include(key));
-      expect(keys[11]).to.equal(undefined);
+      expect(new Set(keys.slice(0, 9)).size).to.equal(9);
+      // nor the letters that move between buttons
+      keys
+        .slice(0, 9)
+        .forEach(key => expect([...rofiAltKeys, 'h', 'j', 'k', 'l']).to.not.include(key));
+      expect(keys[9]).to.equal(undefined);
     });
 
     it('should reject a button whose filter is not one value of a multi value field', () => {
@@ -644,7 +647,9 @@ describe('Menu song actions', () => {
         expect(song.details.join('\n')).to.match(/new<\/span>.*Melancholic/);
         const { choices } = await tagChoice(mpd, 'Melancholic');
         const choice = choices.find(({ label }) => label === 'Melancholic');
-        expect(choice).to.include({ field: 'context', active: false });
+        expect(choice).to.include({ field: 'context', active: false, fresh: true });
+        expect(choice.hint).to.match(/no song has this context yet/);
+        expect(choices.find(({ label }) => label === 'Study').fresh).to.equal(undefined);
         await choice.run();
         expect(writes[0]).to.deep.equal(['/music/a.mp3', { context: ['+Melancholic'] }]);
       } finally {
@@ -750,6 +755,32 @@ describe('Menu song actions', () => {
         'uri spotify:track:ta',
         `playlists ${study}`
       ]);
+    });
+
+    it('should edit the tags of a library song from the details', async () => {
+      const { entry } = await press(linked, 'i');
+      expect(entry.editKey).to.equal('e');
+      const rows = await entry.choices();
+      const edit = name => rows.find(({ field }) => field === name).edit;
+      expect(['file', 'size', 'spotify', 'uri'].map(edit)).to.deep.equal(Array(4).fill(null));
+      expect(edit('context').value).to.equal('Run,Study');
+      await edit('context').save('Run, Cook');
+      await edit('rating').save('4.5');
+      await edit('grouping').save('Jazz, Rock');
+      expect(writes).to.deep.equal([
+        ['/music/a.mp3', { context: ['Run', 'Cook'] }],
+        ['/music/a.mp3', { rating: '4.5' }],
+        // not a multi value field
+        ['/music/a.mp3', { grouping: 'Jazz, Rock' }]
+      ]);
+      await edit('rating')
+        .save('great')
+        .then(
+          () => expect.fail('should reject'),
+          err => expect(err.message).to.match(/number from 0 to 5/)
+        );
+      const { entry: outside } = await press(remote, 'i');
+      expect((await outside.choices()).every(({ edit: none }) => none === null)).to.equal(true);
     });
 
     it('should copy the value of a details line, not its field name, and go back', async () => {

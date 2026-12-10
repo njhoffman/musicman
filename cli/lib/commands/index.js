@@ -12,6 +12,7 @@ const menuCommand = require('./menu.js');
 const shuffleCommand = require('./shuffle.js');
 const spotifyCommand = require('./spotify.js');
 const playerCommand = require('./player.js');
+const saveCommand = require('./save.js');
 const { play, add, back } = require('./play.js');
 const checkCommand = require('./check.js');
 const statusCommand = require('./status.js');
@@ -39,6 +40,7 @@ module.exports = [
   play,
   add,
   back,
+  saveCommand,
   playerCommand,
   smartCommand,
   checkCommand,

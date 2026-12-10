@@ -73,15 +73,16 @@ describe('Menu', () => {
     }
     expect(layouts[0]).to.deep.equal(layouts[1]);
     expect(layouts[0].map(([key]) => key)).to.deep.equal([
-      'p',
+      'comma',
       't',
-      'n',
-      'h',
-      'l',
+      'period',
+      'less',
+      'greater',
       'u',
       'r',
       'o',
-      'b'
+      'b',
+      's'
     ]);
   });
 
@@ -195,7 +196,7 @@ describe('Menu', () => {
 
   it('should run the control picked by index or key and stay open until q', async () => {
     const player = fakePlayer('spotify', 'playing');
-    const { menus, view } = fakeView([2, { key: 'h' }, { key: 'l' }, { key: 'q' }]);
+    const { menus, view } = fakeView([2, { key: 'less' }, { key: 'greater' }, { key: 'q' }]);
     await menuWith({ players: [player], view }).open();
     expect(player.calls).to.deep.equal([['next'], ['seek', -30], ['seek', 30]]);
     expect(menus).to.have.length(4);
@@ -208,7 +209,7 @@ describe('Menu', () => {
     await menuWith({ players: [spotify, mpd], view }).open();
     expect(menus[0].title).to.include('MPD');
     expect(mpd.calls).to.deep.equal([['toggle']]);
-    expect(menus[0].keys).to.deep.equal(['q']);
+    expect(menus[0].keys).to.deep.equal(['q', 'H', 'L']);
 
     const both = fakeView([]);
     await menuWith({
@@ -224,13 +225,13 @@ describe('Menu', () => {
       throw new Error('MPD went away');
     };
     const notes = [];
-    const { menus, view } = fakeView([{ key: 'h' }, { key: 'n' }]);
+    const { menus, view } = fakeView([{ key: 'less' }, { key: 'period' }]);
     await menuWith({
       players: [player],
       view,
       notify: async message => notes.push(message)
     }).open();
-    expect(menus[0].entries.find(({ key }) => key === 'h').disabled).to.equal(true);
+    expect(menus[0].entries.find(({ key }) => key === 'less').disabled).to.equal(true);
     expect(player.calls).to.be.empty;
     expect(notes).to.deep.equal(['MPD went away']);
     expect(menus).to.have.length(3);
@@ -288,7 +289,7 @@ describe('Menu', () => {
     await menuWith({ players: [fakePlayer('spotify', 'playing')], view, songActions }).open();
     expect(menus[0].message).to.include('★★★★  4.0');
     expect(menus[0].status).to.include('in library');
-    expect(menus[0].entries[9]).to.include({ label: 'tag /m/a.mp3' });
+    expect(menus[0].entries[10]).to.include({ label: 'tag /m/a.mp3' });
     expect(ran).to.deep.equal(['a']);
   });
 
@@ -436,6 +437,166 @@ describe('Menu', () => {
     };
     return { log, view, steps: () => log.map(([step]) => step) };
   };
+
+  it('should step the value of the button under the cursor with H and L', async () => {
+    const calls = [];
+    const player = {
+      ...fakePlayer('mpd', 'playing', { shuffle: false, repeat: 'playlist' }),
+      shuffleModes: ['off', 'on', 'albums'],
+      repeatModes: ['off', 'playlist', 'back'],
+      shuffle: async mode => calls.push(['shuffle', mode]),
+      repeat: async mode => calls.push(['repeat', mode])
+    };
+    const step = (key, index) => ({ key, index });
+    // shuffle is the 6th button, repeat the 7th; next has no value
+    const picks = [step('L', 5), step('H', 5), step('H', 6), step('L', 6), step('L', 2)];
+    const { menus, view } = fakeView([...picks]);
+    await menuWith({ players: [player], view }).open();
+    const expected = [
+      ['shuffle', 'on'],
+      ['shuffle', 'albums'],
+      ['repeat', 'off'],
+      // without a back point there is no back to step to
+      ['repeat', 'off']
+    ];
+    expect(calls).to.deep.equal(expected);
+    expect(player.calls).to.deep.equal([]);
+    expect(menus[0].entries[5].hint).to.include('[off] on albums');
+    expect(menus[0].entries[6].hint).to.include('off [playlist]').and.not.include('back');
+    // the same where the menu stays open
+    calls.length = 0;
+    const live = liveView([...picks]);
+    await menuWith({ players: [player], view: live.view }).open();
+    expect(calls).to.deep.equal(expected);
+  });
+
+  it("should count musicman's reshuffle among Spotify's shuffle modes, and name a smart shuffle", async () => {
+    const calls = [];
+    const opened = async ({ shuffle, smart = false, playing = false }, picks = []) => {
+      const { menus, view } = fakeView(picks);
+      await menuWith({
+        players: [
+          {
+            ...fakePlayer('spotify', 'playing', { shuffle, repeat: 'off' }),
+            shuffle: async mode => calls.push(mode),
+            repeat: async () => {}
+          }
+        ],
+        view,
+        reshuffle: {
+          source: async () => 'Mix',
+          run: async () => calls.push('reshuffled'),
+          playing: () => playing,
+          smart: () => smart
+        }
+      }).open();
+      return menus[0].entries[5];
+    };
+    expect(await opened({ shuffle: true }, [{ key: 'L', index: 5 }])).to.include({
+      label: 'shuffle on'
+    });
+    expect(await opened({ shuffle: true, smart: true }, [{ key: 'L', index: 5 }])).to.include({
+      label: 'smart shuffle',
+      active: true
+    });
+    expect(await opened({ shuffle: false, playing: true }, [{ key: 'L', index: 5 }])).to.include({
+      label: 'reshuffled'
+    });
+    expect(calls).to.deep.equal(['reshuffled', 'off', 'off']);
+  });
+
+  it('should show where the song plays from and how its lyrics are timed', async () => {
+    const line = async answers => {
+      const { menus, view } = fakeView([]);
+      await menuWith({ players: [fakePlayer('mpd', 'playing')], view, ...answers }).open();
+      return menus[0].message.split('\n')[3];
+    };
+    expect(await line({ from: async () => 'R&B', lyrics: async () => 'words' })).to.match(
+      /R&amp;B.*word timed lyrics/
+    );
+    expect(await line({ lyrics: async () => 'lines' })).to.include('line timed lyrics');
+    expect(await line({ lyrics: async () => 'plain' })).to.include('plain lyrics');
+    expect(await line({})).to.equal(undefined);
+  });
+
+  it('should edit a line of the details with its key, and stay there', async () => {
+    const saved = [];
+    const notes = [];
+    const songActions = {
+      song: async () => ({}),
+      entries: async () => [
+        {
+          label: 'details',
+          key: 'i',
+          editKey: 'e',
+          choices: async () => [
+            { label: 'file', field: 'file', run: async () => {} },
+            {
+              label: 'artist',
+              field: 'artist',
+              edit: { value: 'Old', save: async text => saved.push(text) }
+            }
+          ]
+        }
+      ]
+    };
+    const edit = index => ({ key: 'e', index });
+    const { menus, view } = fakeView([
+      { key: 'i' },
+      edit(1),
+      edit(1),
+      edit(1),
+      edit(0),
+      null,
+      { key: 'q' }
+    ]);
+    const prompts = [];
+    const answers = [' New ', 'Old', null];
+    view.prompt = async menu => {
+      prompts.push(menu);
+      return answers.shift();
+    };
+    await menuWith({
+      players: [fakePlayer('mpd', 'playing')],
+      view,
+      songActions,
+      notice: async text => notes.push(text)
+    }).open();
+    expect(prompts).to.have.length(3);
+    expect(prompts[0]).to.include({ title: 'Edit artist', value: 'Old' });
+    // an unchanged value and a dismissed prompt write nothing
+    expect(saved).to.deep.equal(['New']);
+    expect(notes).to.deep.equal(['file cannot be edited']);
+    expect(menus[2]).to.include({ plain: true, selected: 1 });
+  });
+
+  it("should save MPD's queue under a name that is asked for", async () => {
+    const saved = [];
+    const notes = [];
+    const { menus, view } = fakeView([{ key: 's' }, 2, { key: 'q' }]);
+    view.prompt = async ({ value }) => `${value} night`;
+    const open = (player, withView) =>
+      menuWith({
+        players: [player],
+        view: withView,
+        save: {
+          suggest: async () => 'Rainy',
+          run: async (to, name) => {
+            saved.push([to, name]);
+            return 'saved';
+          }
+        },
+        notice: async text => notes.push(text)
+      }).open();
+    await open(fakePlayer('mpd', 'playing', { queue: { position: 1, length: 3 } }), view);
+    expect(menus[1].entries.map(({ label }) => label)).to.deep.equal(['Spotify', 'MPD', 'both']);
+    expect(saved).to.deep.equal([[['spotify', 'mpd'], 'Rainy night']]);
+    expect(notes).to.deep.equal(['saved']);
+    const spotify = fakeView([]);
+    spotify.view.prompt = view.prompt;
+    await open(fakePlayer('spotify', 'playing'), spotify.view);
+    expect(spotify.menus[0].entries.find(({ key }) => key === 's').disabled).to.equal(true);
+  });
 
   describe('choosing several tags', () => {
     const mark = index => ({ key: 'Shift+Return', index });

@@ -127,7 +127,9 @@ describe('Player command', () => {
       expect(() => parseArgs(['skip'])).to.throw("Unknown action 'skip'");
       expect(() => parseArgs(['seek', 'later'])).to.throw('seek takes +seconds');
       expect(() => parseArgs(['vol', '150'])).to.throw('vol takes');
-      expect(() => parseArgs(['shuffle', 'smart'])).to.throw('shuffle takes on, off, or toggle');
+      expect(() => parseArgs(['shuffle', 'smart'])).to.throw(
+        'shuffle takes off, on, albums, ratings, toggle'
+      );
       expect(() => parseArgs(['repeat', 'all'])).to.throw('repeat takes off, playlist, track');
       expect(() => parseArgs(['queue', 'all'])).to.throw('queue takes a count');
       expect(() => parseArgs(['add'])).to.throw('add needs search terms');
@@ -362,7 +364,8 @@ describe('Player command', () => {
       expect(getMeta(db, backKey)).to.include({ source: 'mpd' });
       expect(getMeta(db, backKey).side).to.deep.equal({
         source: 'mpd',
-        ids: ['/music/a.mp3', '/music/b.mp3', '/music/c.mp3']
+        ids: ['/music/a.mp3', '/music/b.mp3', '/music/c.mp3'],
+        label: 'artist:Radiohead'
       });
       const { result } = await runWith(['back'], [mpd], { openDb });
       expect(mpd.calls).to.deep.include(['restore', snapshot]);

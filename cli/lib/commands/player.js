@@ -14,7 +14,8 @@ const {
   forgetBack,
   goBack,
   readBack,
-  resumeKey
+  resumeKey,
+  setRepeat
 } = require('../player/back.js');
 const { backFile, peekData, peekText, publishBack } = require('../player/backFile.js');
 const {
@@ -33,6 +34,8 @@ const { previewCommand } = require('../output/fzf.js');
 const {
   choosePlayer,
   mpdPlayer,
+  mpdRepeatModes,
+  mpdShuffleModes,
   nextRepeat,
   repeatCycle,
   spotifyConnectPlayer,
@@ -46,6 +49,7 @@ const usage = [
   '  status (default) | toggle | play | pause | stop | next | prev',
   '  seek -30 | +30 | 90 | 1:30     vol -5 | +5 | 40',
   '  shuffle on|off|toggle          repeat off|playlist|track|next',
+  '  in MPD also: shuffle albums|ratings, repeat consume|back',
   '  queue [count]                  play <terms>   add <terms>   (search terms: field:value, text)',
   '  back                           return to what played before the last play <terms>',
   '  play and add: --shuffle (random order), --files (paths on stdin); add: --to=PLAYLIST (Spotify)',
@@ -118,13 +122,16 @@ const parseArgs = (terms, switches = {}) => {
     seek: () => parseSeek(args[0]),
     vol: () => parseVolume(args[0]),
     shuffle: () => {
-      if (!['on', 'off', 'toggle'].includes(_.toLower(args[0]))) {
-        throw new Error(`shuffle takes on, off, or toggle, not '${args[0] || ''}'`);
+      const modes = [...mpdShuffleModes, 'toggle'];
+      if (!modes.includes(_.toLower(args[0]))) {
+        throw new Error(`shuffle takes ${modes.join(', ')}, not '${args[0] || ''}'`);
       }
     },
     repeat: () => {
-      if (![...repeatCycle, 'next'].includes(_.toLower(args[0]))) {
-        throw new Error(`repeat takes ${repeatCycle.join(', ')}, or next, not '${args[0] || ''}'`);
+      if (![...mpdRepeatModes, 'next'].includes(_.toLower(args[0]))) {
+        throw new Error(
+          `repeat takes ${mpdRepeatModes.join(', ')}, or next, not '${args[0] || ''}'`
+        );
       }
     },
     queue: () => {
@@ -184,7 +191,9 @@ const describeState = (player, status) => {
     track ? `${_.compact([track.artist, track.title]).join(' - ')}` : null,
     track && track.duration ? `${clock(track.position)} / ${clock(track.duration)}` : null,
     _.isNil(status.volume) ? null : `vol ${status.volume}%`,
-    _.isBoolean(status.shuffle) ? `shuffle ${status.shuffle ? 'on' : 'off'}` : null,
+    _.isBoolean(status.shuffle)
+      ? `shuffle ${status.shuffleMode || (status.shuffle ? 'on' : 'off')}`
+      : null,
     status.repeat ? `repeat ${status.repeat}` : null
   ];
   return _.compact(parts).join('  ·  ');
@@ -491,6 +500,7 @@ const playSideTrip = async ({
   load,
   main = false,
   returnWhenDone = false,
+  label = null,
   env
 }) => {
   const db = openDb();
@@ -513,7 +523,7 @@ const playSideTrip = async ({
     let result;
     try {
       result = await load(ids => {
-        side = { source: player.source, ids };
+        side = { source: player.source, ids, label };
       });
     } catch (err) {
       if (pauses) {
@@ -751,6 +761,7 @@ const playerCommand = async ({
         other,
         main,
         returnWhenDone: onMpd && !main && settings.backWhenDone,
+        label: options.label || args.join(' ') || null,
         env
       });
       await wait(settle);
@@ -779,7 +790,20 @@ const playerCommand = async ({
     await player.shuffle(_.toLower(args[0]));
   } else if (action === 'repeat') {
     const mode = _.toLower(args[0]);
-    await player.repeat(mode === 'next' ? nextRepeat(status.repeat) : mode);
+    const db = openDb();
+    try {
+      await setRepeat({
+        db,
+        player,
+        status,
+        mode: mode === 'next' ? nextRepeat(status.repeat) : mode,
+        env
+      });
+    } finally {
+      if (db) {
+        db.close();
+      }
+    }
   } else if (action !== 'status') {
     await player[action]();
     if (['next', 'prev', 'play', 'toggle'].includes(action)) {

@@ -9,7 +9,8 @@ const {
   commitBack,
   goBack,
   onSideTrip,
-  restoreSpotify
+  restoreSpotify,
+  setRepeat
 } = require('./back.js');
 
 // a Spotify client answering GET from replies (by path), recording every request; requests whose
@@ -285,6 +286,30 @@ describe('Player back', () => {
       expect(result).to.deep.equal({ source: 'spotify', track: { title: 'C' }, device: 'charon' });
       expect(getMeta(db, startedKey)).to.equal(null);
       expect(getMeta(db, backKey)).to.equal(null);
+    });
+
+    it('should have MPD go back after the song playing, until another repeat mode is set', async () => {
+      const modes = [];
+      const set = (source, mode, status = { track: { file: '/m/a.mp3' } }) =>
+        setRepeat({
+          db,
+          player: { source, repeat: async value => modes.push(value) },
+          status,
+          mode
+        });
+      setMeta(db, backKey, null);
+      await set('mpd', 'back').then(
+        () => expect.fail('should reject'),
+        err => expect(err.message).to.match(/^Nothing to go back to/)
+      );
+      setMeta(db, backKey, { source: 'mpd', track: {}, mpd: snapshot });
+      await set('mpd', 'back');
+      expect(getMeta(db, backKey).returnAfter).to.include({ file: '/m/a.mp3' });
+      await set('spotify', 'track');
+      expect(getMeta(db, backKey)).to.have.property('returnAfter');
+      await set('mpd', 'playlist');
+      expect(getMeta(db, backKey)).to.not.have.property('returnAfter');
+      expect(modes).to.deep.equal(['back', 'track', 'playlist']);
     });
 
     it('should keep the point when the restore fails, and fail without one', async () => {

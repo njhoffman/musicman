@@ -197,6 +197,7 @@ const smartCommand = async ({
     ...rest,
     options: {
       terms: ['play', ...preset.terms],
+      label: preset.name,
       switches: _.pick(switches, ['shuffle', 'straight', 'repeat', 'stay', 'main'])
     },
     config,
