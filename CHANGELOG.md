@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.119.0] - 2026-12-10
+
 ### Changed
 
 - The menu stays open when the other player takes over, changing its color in place, instead of closing and opening
@@ -2172,7 +2174,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.118.3...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.119.0...HEAD
+[1.119.0]: https://github.com/njhoffman/musicman/compare/v1.118.3...v1.119.0
 [1.118.3]: https://github.com/njhoffman/musicman/compare/v1.118.2...v1.118.3
 [1.118.2]: https://github.com/njhoffman/musicman/compare/v1.118.1...v1.118.2
 [1.118.1]: https://github.com/njhoffman/musicman/compare/v1.118.0...v1.118.1
