@@ -4,6 +4,7 @@ const { unflatten } = require('flat');
 
 const logger = require('../utils/logger.js');
 const { appendFrames, readTagBuffer, singleFrames, walkFrames } = require('../check/frames.js');
+const { replaceFile } = require('./replace.js');
 const { journaledWrite } = require('../history/journal.js');
 
 const toRating = (newRating, ratingMax) => Math.round((newRating * 255) / ratingMax);
@@ -146,7 +147,7 @@ const keepingFrames = (file, write) => {
   const unknown = _.filter(frames, ({ id }) => !known.has(id));
   const dropped = droppedRepeats(original, frames, raw);
   const kept = _.sortBy([...unknown, ...dropped], 'start');
-  const result = write();
+  const result = write(file);
   if (result instanceof Error || kept.length === 0) {
     return result;
   }
@@ -159,28 +160,30 @@ const keepingFrames = (file, write) => {
       { last: _.uniq(_.map(dropped, 'id')) }
     )
   ) {
-    return new Error(
-      `tags were written, but ${_.uniq(_.map(kept, 'id')).join(', ')} could not be kept`
+    return Object.assign(
+      new Error(`tags were written, but ${_.uniq(_.map(kept, 'id')).join(', ')} could not be kept`),
+      { written: true }
     );
   }
   return result;
 };
 
 /**
- * Runs a node-id3 write of file, keeping the frames node-id3 does not understand and would drop when it
+ * Runs write, a node-id3 write of the path it is given (a copy of file that replaces it once it is whole,
+ * see replaceFile), keeping the frames node-id3 does not understand and would drop when it
  * rewrites the tag (e.g. TCMP, IPLS, TSOC), and the second and later frames of an id it holds only once
  * (droppedRepeats, e.g. a comment next to iTunNORM): their original bytes are appended to the new tag. The frames
  * it changes are recorded for musicman undo when a run is being recorded. Returns what write returned
  * (true or an Error).
  */
 const keepingUnknownFrames = (file, write) =>
-  journaledWrite(file, () => keepingFrames(file, write));
+  journaledWrite(file, () => replaceFile(file, copy => keepingFrames(copy, write)));
 
 /**
  * Tags written to a file with node-id3 update (added or changed, nothing removed), keeping the frames
  * node-id3 does not understand. Returns true, or the Error node-id3 returned.
  */
-const updateTags = (tags, file) => keepingUnknownFrames(file, () => updateNodeId3(tags, file));
+const updateTags = (tags, file) => keepingUnknownFrames(file, copy => updateNodeId3(tags, copy));
 
 /**
  * Rewrites the whole tag of a file from its node-id3 raw frames after change(raw), e.g. to remove TXXX
@@ -188,8 +191,8 @@ const updateTags = (tags, file) => keepingUnknownFrames(file, () => updateNodeId
  * an identifier are written with an empty one. Returns true, or the Error node-id3 returned.
  */
 const rewriteTags = (file, change) =>
-  keepingUnknownFrames(file, () => {
-    const { raw = {} } = NodeId3.read(file) || {};
+  keepingUnknownFrames(file, copy => {
+    const { raw = {} } = NodeId3.read(copy) || {};
     const changed = change(_.cloneDeep(raw)) || raw;
     if (changed.UFID) {
       changed.UFID = _.map([].concat(changed.UFID), frame => ({
@@ -197,7 +200,7 @@ const rewriteTags = (file, change) =>
         identifier: frame.identifier || Buffer.alloc(0)
       }));
     }
-    return NodeId3.write(changed, file);
+    return NodeId3.write(changed, copy);
   });
 
 const writeFile = ([file, id3Tags]) => {

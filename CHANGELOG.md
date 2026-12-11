@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file. The format is b
 - Only Liked Songs and the playlists of `sync.playlists` take part in `sync`. A playlist taken out of
   `sync.playlists` was emptied by `sync --push --prune`, and `sync --pull` queued the songs of the
   recommendation playlists for download.
+- A tag write that is cut off (killed, disk full, power loss) no longer destroys the song: the new file is
+  written beside it and replaces it once it is whole. A song another program changed meanwhile is left
+  alone.
 
 ## [1.131.2] - 2026-12-11
 

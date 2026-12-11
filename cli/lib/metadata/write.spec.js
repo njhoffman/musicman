@@ -10,6 +10,8 @@ describe('Metadata Write', () => {
   beforeEach(() => {
     nodeId3Stub = { update: sinon.stub().returns(true), read: sinon.stub().returns({ raw: {} }) };
     writeModule = proxyquire('./write.js', {
+      // the songs of these specs are no files
+      './replace.js': { replaceFile: (file, change) => change(file) },
       'node-id3': nodeId3Stub,
       '../check/frames.js': {
         readTagBuffer: () => null,

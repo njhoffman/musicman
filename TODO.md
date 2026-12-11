@@ -693,7 +693,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       The same loop takes playlists `recommend` cached (Recommended, 20 tracks, none in the library) for
       sync targets: their tracks go to the manifest and on to spotDL, their library songs show as DECIDE for
       good. Same fix as the item above.
-- [~] **A tag write that is cut off destroys the mp3.** (p1) [bug] (added 2026-12-11) `node-id3` reads the
+- [x] **A tag write that is cut off destroys the mp3.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:12) `node-id3` reads the
       file, then truncates and writes it in place (`cli/lib/metadata/write.js:104`); a kill, full disk or
       power loss in between leaves part of it (reproduced with a file size limit: 129 KB became 40 KB, only
       an Error returned). `keepingFrames` writes twice, holding the unknown frames in memory, and nothing
