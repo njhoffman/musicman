@@ -17,7 +17,8 @@ const {
   readRofiFork,
   rofiFork,
   runRofi,
-  sendCommands
+  sendCommands,
+  waitFrames
 } = require('./rofi.js');
 
 describe('Menu rofi', () => {
@@ -386,6 +387,62 @@ describe('Menu rofi', () => {
       const fresh = choiceMarkup({ icon: 'I', label: 'Epic', fresh: true });
       expect(fresh).to.equal('<span foreground="#f5c542"><i>I ✦\nEpic</i></span>');
       expect(buttonText({ icon: 'I', label: 'Epic', fresh: true })).to.equal('I ✦\nEpic');
+    });
+
+    it('should animate a button that waits, and drop its picks meanwhile', async () => {
+      const sent = [];
+      const rofi = persistRofi();
+      const menu = icon => ({
+        title: 't',
+        keys: ['q', 'H', 'L'],
+        entries: [
+          { icon: 'I', label: 'one', key: '1' },
+          { icon, label: 'two', key: '2' }
+        ]
+      });
+      const session = panelView({
+        fork: 59,
+        socketPath: '/s',
+        spawnProcess: rofi.spawnProcess,
+        send: async (socketPath, text) => sent.push(text)
+      }).open(menu('J'));
+      const done = await session.wait([1]);
+      const rows = sent[0].split('\n');
+      expect(rows[0]).to.equal('rows 2');
+      expect(rows[1]).to.include('>I<');
+      expect(rows[2]).to.include(`>${waitFrames[0]}<`).and.include('two').and.not.include('J');
+      await new Promise(resolve => setTimeout(resolve, 150));
+      expect(sent[1]).to.include(`>${waitFrames[1]}<`);
+      rofi.child.stdout.emit('data', 'accept\t1\nkb-custom-2\t0\nkb-custom-5\t1\naccept\t0\n');
+      expect(await session.update(menu('K'))).to.equal(true);
+      done();
+      // Enter, its key and L on it are gone, the other button's pick is not
+      expect(await session.next()).to.equal(0);
+      const count = sent.length;
+      await new Promise(resolve => setTimeout(resolve, 150));
+      expect(sent).to.have.length(count);
+    });
+
+    it('should not be opened again when it was dismissed while it waited', async () => {
+      const closing = persistRofi();
+      const gone = panelView({
+        fork: 59,
+        socketPath: '/s',
+        spawnProcess: closing.spawnProcess,
+        send: async () => {
+          throw new Error('gone');
+        }
+      }).open(song);
+      await gone.wait([0]);
+      closing.child.emit('close', 1);
+      expect(await gone.update(song)).to.equal(true);
+      expect(await gone.next()).to.equal(null);
+    });
+
+    it('should show a choice that waits', () => {
+      expect(choiceMarkup({ icon: 'I', label: 'R&B', active: true, waiting: 'W' })).to.equal(
+        '<span font_size="large"><b>W</b></span>\nR&amp;B'
+      );
     });
 
     it('should flash the button a key picked', async () => {

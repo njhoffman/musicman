@@ -3,7 +3,12 @@ const fs = require('fs');
 
 const { chipColors, clock, defaultChip, icons, stars, tones } = require('./menu.js');
 const { escapeMarkup, reservedKeys } = require('./rofi.js');
-const { labelStats, moodthemeSettings, notableMoods } = require('../analyze/moodthemes.js');
+const {
+  labelStats,
+  lyricsMoods,
+  moodthemeSettings,
+  notableMoods
+} = require('../analyze/moodthemes.js');
 const { shownAlbum } = require('../status/album.js');
 const parseFilters = require('../parser/options/filters.js');
 const {
@@ -232,7 +237,7 @@ const chip = (field, value) => {
 // the song's rating, grouping and year, then its tags of fields as chips, then the moods suggested for
 // it (es_mood_suggested, from analyze --suggest-moods) that its mood field (moodField) does not have yet,
 // with the tags the library has by another name (newMoods with known), and after `new` the moods no song
-// has yet that its mood and theme labels suggest (newMoods, { field, value }), as chips, as Pango markup
+// has yet that its mood and theme labels or its lyrics' moods suggest (newMoods, { field, value }), as chips, as Pango markup
 // lines
 const songDetails = (meta, fields, { moodField = 'mood', newMoods = [] } = {}) => {
   const rating = meta.rating
@@ -409,7 +414,8 @@ const songActions = ({
   const moodthemes = moodthemeSettings(config);
   let newMoodBasis = null;
   const newMoodsOf = async meta => {
-    if (!moodFrame || !_.get(meta, 'es_moodtheme_scores')) {
+    const lyrics = valuesOf(meta, 'mx_moods');
+    if (!moodFrame || !(_.get(meta, 'es_moodtheme_scores') || lyrics.length)) {
       return [];
     }
     if (!newMoodBasis) {
@@ -419,7 +425,14 @@ const songActions = ({
         used: _.flatMap(libraryTagValues(db, [{ name: moodField, id: moodFrame }]), ({ value }) =>
           _.map(value.split(','), _.trim)
         ),
-        tags: libraryTagValues(db, fields)
+        tags: libraryTagValues(db, fields),
+        // songs with each of Musixmatch's moods
+        lyrics: _.mapValues(
+          _.keyBy(libraryTagValues(db, [{ name: 'mx_moods', id: 'TXXX.mx_moods' }]), ({ value }) =>
+            _.toLower(value)
+          ),
+          'count'
+        )
       }));
     }
     // a label with a synonym is the tag of that name, in whichever field the library has it
@@ -434,13 +447,21 @@ const songActions = ({
     const given = _.filter(_.keys(synonyms), label =>
       _.some([moodField, ...fieldNames], field => hasValue(meta, { ...tagOf(label), field }))
     );
-    const moods = notableMoods(meta.es_moodtheme_scores, newMoodBasis.stats, moodthemes, [
-      ..._.reject(newMoodBasis.used, value => synonyms[_.toLower(value)]),
-      ...valuesOf(meta, moodField),
-      ...valuesOf(meta, 'es_mood_suggested'),
-      ...given
-    ]);
-    return _.uniqBy(_.map(moods, tagOf), ({ field, value }) => `${field}:${value}`);
+    const own = [...valuesOf(meta, moodField), ...valuesOf(meta, 'es_mood_suggested'), ...given];
+    const moods = [
+      ...notableMoods(meta.es_moodtheme_scores, newMoodBasis.stats, moodthemes, [
+        ..._.reject(newMoodBasis.used, value => synonyms[_.toLower(value)]),
+        ...own
+      ]),
+      // a mood of the lyrics the library uses is suggested too, unless the song has that tag
+      ...lyricsMoods(
+        _.reject(lyrics, mood => hasValue(meta, tagOf(mood))),
+        newMoodBasis.lyrics,
+        moodthemes,
+        own
+      )
+    ];
+    return _.uniqBy(_.map(moods, tagOf), ({ field, value }) => `${field}:${_.toLower(value)}`);
   };
 
   // the local file of the playing song (MPD's, the first linked to the Spotify track, or the one a

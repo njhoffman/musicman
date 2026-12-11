@@ -43,7 +43,9 @@ submenu (`e`). After them, `new` shows moods no song has yet, from the song's mo
 (`es_moodtheme_scores`, see the runbook): at most `analyze.moodthemes.count` (2) labels scoring at least
 `minZ` (1.5) standard deviations above their mean over the library, leaving out themes
 (`analyze.moodthemes.ignore`: film, advertising, ...) and every value of the mood field in use. A label that is
-a tag by another name (`analyze.moodthemes.synonyms`: relaxing is Relax) suggests that tag instead. They
+a tag by another name (`analyze.moodthemes.synonyms`: relaxing is Relax) suggests that tag instead. Then come
+at most `count` of the moods Musixmatch gives its lyrics (`mx_moods`), the ones fewest songs have first; one that is a
+tag of the library is under `suggested`. They
 show once `minSongs` (100) songs have scores, and are listed in the tags submenu too, capitalized
 (`Melancholic`), so pressing one gives the song that mood.
 
@@ -254,6 +256,10 @@ everything they need (`forkSince`), drawing today's menu on an older one:
 | `-keys-when-empty`, `kb-custom-20` to `30` (nh.56) | nh.56 | letter keys in the submenus, `/` to filter, and more than 19 keys (`keysSince`) |
 | a picked row flashing, `flash` (nh.54) | nh.54 | a picked button flashing in the accent color (`flashSince`) |
 | a theme variable changing on an open menu (nh.59) | nh.59 | the menu staying open when the other player takes over (`accentSince`) |
+
+A button whose change is going through spins (`wait` of `view.open`, a `rows` command every 100 ms) until the menu is
+drawn with its new value; picks of it meanwhile are dropped, other buttons' wait their turn. The previous, next and seek
+buttons can be pressed again at once.
 
 rofi flashes a button picked with Enter or the mouse by itself; for one picked with its own key, and for a
 tag marked with Shift+Enter, musicman sends `flash N`. In the theme, `element { flash-color }` sets the color

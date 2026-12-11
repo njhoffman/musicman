@@ -6,6 +6,17 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Menu: a button whose change is going through (a tag, a rating, a genre, shuffle) shows a waiting animation until its
+  new value is there, and pressing it again meanwhile does nothing. Needs the rofi fork.
+- Menu: the suggested tags also come from the moods Musixmatch gives a song's lyrics (`mx_moods`), the ones fewest songs
+  have first.
+
+### Fixed
+
+- Menu: Escape while a change was going through opened the menu again.
+
 ## [1.121.0] - 2026-12-10
 
 ### Added

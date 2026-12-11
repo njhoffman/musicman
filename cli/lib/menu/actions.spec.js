@@ -669,6 +669,33 @@ describe('Menu song actions', () => {
       }
     });
 
+    it("should suggest the moods of the song's lyrics too, the rarest first", async () => {
+      const insert = db.prepare(
+        "INSERT INTO song_tags (song_id, frame_id, value) VALUES (1, 'TXXX.mx_moods', ?)"
+      );
+      ['reflection', 'reflection', 'reflection', 'angst', 'angst', 'hope'].forEach(mood =>
+        insert.run(mood)
+      );
+      config.analyze = { moods: { field: 'context' } };
+      const newMoods = async moods => {
+        metas['/music/a.mp3'].mx_moods = moods;
+        return (await actions().song(mpd)).newMoods;
+      };
+      try {
+        expect(await newMoods('reflection,angst,hope')).to.deep.equal([
+          { field: 'context', value: 'Hope' },
+          { field: 'context', value: 'Angst' }
+        ]);
+        // one the library has as a tag is suggested as that, unless the song has it
+        expect(await newMoods('hot,study')).to.deep.equal([
+          { field: 'picks', value: 'Hot', known: true }
+        ]);
+      } finally {
+        delete config.analyze;
+        delete metas['/music/a.mp3'].mx_moods;
+      }
+    });
+
     it('should keep each tag chip on one line, breaking only between chips', () => {
       const [, chips] = songDetails({ context: 'Study', picks: 'Fix Ending' }, [
         'context',

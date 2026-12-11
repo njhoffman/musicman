@@ -241,6 +241,10 @@ const openRofi = (
   });
   child.stdin.end(input);
   return {
+    // takes back the picks no next() had yet that fn is true for
+    drop: fn => _.remove(picks, fn),
+    // whether the menu was closed by the user
+    dismissed: () => Boolean(ended && !ended.error),
     next: () =>
       new Promise((resolve, reject) => {
         waiting = { resolve, reject };
@@ -285,6 +289,10 @@ const flagArgs = (menu, flag, option) => {
   return indexes.length ? [option, indexes.join(',')] : [];
 };
 
+// what a button whose change is going through shows instead of its icon, a frame at a time
+const waitFrames = [...'⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'];
+const waitFrameMs = 100;
+
 // how a key is shown on its button: keysym names as the character they type, Alt+ as M-
 const keySymbols = {
   minus: '-',
@@ -311,7 +319,7 @@ const buttonMarkup = entry => {
     ? `<span alpha="55%" font_size="small">${escapeMarkup(keyLabel(entry.key))}</span>  `
     : '';
   const tone = entry.tone && !entry.disabled ? ` foreground="${entry.tone}"` : '';
-  const text = `<span font_size="x-large"${tone}>${entry.icon || ' '}</span>\n${key}${
+  const text = `<span font_size="x-large"${tone}>${entry.waiting || entry.icon || ' '}</span>\n${key}${
     entry.active ? `<b>${caption}</b>` : caption
   }`;
   return entry.disabled ? `<span alpha="35%">${text}</span>` : text;
@@ -358,6 +366,9 @@ const choiceMarkup = (entry, { marking = false } = {}) => {
     entry.fresh && freshIcon,
     entry.active && '✓'
   ]).join(' ');
+  if (entry.waiting) {
+    return `<span font_size="large"><b>${entry.waiting}</b></span>\n${caption}${key}`;
+  }
   if (!entry.marked) {
     const text = _.compact([icons, `${caption}${key}`]).join('\n');
     return entry.fresh ? `<span foreground="${freshColor}"><i>${text}</i></span>` : text;
@@ -434,8 +445,9 @@ const defaultSocketPath = (env = process.env) =>
  * rows shown at most (the rest scroll), align 'left' left-aligns the text (lines of details), bare leaves
  * out the cover and status.
  * fork is the rofi fork's build (readRofiFork), 0 for upstream. On a new enough one the view also has
- * open(menu), a menu that stays open ({ next, update(menu), close }, see openRofi; update resolves to
- * false when the menu has to be opened again). A plain one can mark several choices (choiceMarkup).
+ * open(menu), a menu that stays open ({ next, update(menu), wait(indexes), close }, see openRofi; update
+ * resolves to false when the menu has to be opened again). wait animates the buttons at indexes until the
+ * next update, and resolves to a function that drops their picks made since. A plain one can mark several choices (choiceMarkup).
  */
 const panelView = ({
   args = [],
@@ -534,17 +546,70 @@ const panelView = ({
         send
       });
       let shown = menu;
+      // the button a pick is of: the one with its key, else the one under the cursor for a key that acts there
+      const buttonOf = (pick, { entries }) => {
+        if (_.isNumber(pick)) {
+          return pick;
+        }
+        const own = _.findIndex(entries, { key: pick.key });
+        return own === -1 && (pick.key === markKey || stepKeys[pick.key]) ? pick.index : own;
+      };
+      // the animation of the buttons that wait: its timer and the frame being sent
+      let timer = null;
+      let sending = Promise.resolve();
+      const stopWaiting = () => {
+        clearInterval(timer);
+        return sending;
+      };
+      const wait = async indexes => {
+        await stopWaiting();
+        const waited = shown;
+        let busy = false;
+        let frame = 0;
+        const draw = () => {
+          if (busy) {
+            return;
+          }
+          busy = true;
+          const waiting = waitFrames[frame % waitFrames.length];
+          frame += 1;
+          const rows = liveRows({
+            ...waited,
+            entries: _.map(waited.entries, (entry, index) =>
+              indexes.includes(index) ? { ...entry, waiting } : entry
+            )
+          });
+          sending = send(socketPath, `${[`rows ${rows.length}`, ...rows].join('\n')}\n`, {
+            tries: 1
+          })
+            .catch(_.noop)
+            .then(() => {
+              busy = false;
+            });
+        };
+        draw();
+        timer = setInterval(draw, waitFrameMs);
+        // shown before the change starts, which can keep node busy
+        await sending;
+        return () => {
+          session.drop(pick => indexes.includes(buttonOf(pick, waited)));
+        };
+      };
       // rofi flashes a button picked with Enter or the mouse; one picked with its own key, or marked,
       // is not the pick rofi knows of, so it is told which
-      const flash = ({ key, index }) => {
-        const own = _.findIndex(shown.entries, { key });
-        const button = own === -1 && (key === markKey || stepKeys[key]) ? index : own;
+      const flash = pick => {
+        const button = buttonOf(pick, shown);
         if (fork >= flashSince && button >= 0) {
           session.update(`flash ${button}\n`).catch(_.noop);
         }
       };
       return {
         ...session,
+        wait,
+        close: async () => {
+          await stopWaiting();
+          return session.close();
+        },
         next: async () => {
           const pick = await session.next();
           if (_.has(pick, 'key')) {
@@ -563,9 +628,11 @@ const panelView = ({
             return false;
           }
           shown = next;
+          await stopWaiting();
           return session.update(updateCommands(next, { accent })).then(
             () => true,
-            () => false
+            // closed by the user meanwhile: next() says so
+            () => session.dismissed()
           );
         }
       };
@@ -596,5 +663,6 @@ module.exports = {
   runRofi,
   sendCommands,
   keysSince,
-  stepKeys
+  stepKeys,
+  waitFrames
 };

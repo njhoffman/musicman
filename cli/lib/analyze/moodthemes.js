@@ -104,9 +104,28 @@ const notableMoods = (scoresText, stats, settings = defaultMoodthemeSettings, ex
   );
 };
 
+/**
+ * The moods Musixmatch gives a song's lyrics (mx_moods) as mood values: at most count of them, the ones the
+ * fewest songs have first (counts, songs by lower case mood), since the common ones (reflection: most songs)
+ * say little; without the ignored and excluded ones (any case).
+ */
+const lyricsMoods = (moods, counts, settings = defaultMoodthemeSettings, exclude = []) => {
+  const { count, ignore = [] } = { ...defaultMoodthemeSettings, ...settings };
+  const left = new Set([..._.map(ignore, _.toLower), ..._.map(exclude, _.toLower)]);
+  const usable = _.reject(moods, mood => left.has(_.toLower(mood)));
+  return _.map(
+    _.take(
+      _.sortBy(usable, mood => counts[_.toLower(mood)] || 0),
+      count
+    ),
+    moodName
+  );
+};
+
 module.exports = {
   defaultMoodthemeSettings,
   labelStats,
+  lyricsMoods,
   moodName,
   moodthemeSettings,
   notableMoods

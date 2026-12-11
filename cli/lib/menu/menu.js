@@ -326,7 +326,8 @@ class Menu {
     ]);
   }
 
-  // the playback buttons, the same for MPD and Spotify; settle waits for the player to change songs
+  // the playback buttons, the same for MPD and Spotify; settle waits for the player to change songs. The ones
+  // with repeats can be pressed again while a press is going through
   controls({ player, status }) {
     const playing = status.state === 'playing';
     const tone = accents[player.source];
@@ -339,10 +340,16 @@ class Menu {
       ...extra
     });
     return [
-      control(icons.prev, 'prev', controlKeys.prev, async () => {
-        await player.prev();
-        await wait(this.settle);
-      }),
+      control(
+        icons.prev,
+        'prev',
+        controlKeys.prev,
+        async () => {
+          await player.prev();
+          await wait(this.settle);
+        },
+        { repeats: true }
+      ),
       control(
         playing ? icons.pause : icons.play,
         playing ? 'pause' : 'play',
@@ -352,14 +359,22 @@ class Menu {
           await wait(this.settle);
         }
       ),
-      control(icons.next, 'next', controlKeys.next, async () => {
-        await player.next();
-        await wait(this.settle);
-      }),
+      control(
+        icons.next,
+        'next',
+        controlKeys.next,
+        async () => {
+          await player.next();
+          await wait(this.settle);
+        },
+        { repeats: true }
+      ),
       control(icons.back, `-${seekStep}s`, controlKeys.back, () => player.seek(-seekStep), {
+        repeats: true,
         disabled: !status.track
       }),
       control(icons.forward, `+${seekStep}s`, controlKeys.forward, () => player.seek(seekStep), {
+        repeats: true,
         disabled: !status.track
       })
     ];
@@ -494,6 +509,8 @@ class Menu {
         tone: tones.mode,
         disabled: !canSave || !this.view.prompt,
         columns: 3,
+        // its choices open a rofi of their own
+        asks: true,
         choices: () =>
           _.map(
             [
@@ -591,11 +608,15 @@ class Menu {
    * stay: after a pick the menu is drawn again with the song read anew (refresh() resolves to the fresh
    * { entry, item }), so several tags can be toggled in a row. A choice without run() only goes back.
    * An entry's editKey edits the choice under the cursor, one with edit ({ value, save(text) }), and
-   * stays. An entry with apply(choices) keeps its menu open where rofi can (view.open), see chooseSeveral.
+   * stays. Where rofi can stay open (view.open) a picked choice shows that it waits until it is done, unless
+   * the entry has an editKey or asks (its choices open a rofi). An entry with apply(choices) keeps its menu open where rofi can (view.open), see chooseSeveral.
    */
   async choose(entry, item, refresh) {
     if (entry.apply && this.view.open) {
       return this.chooseSeveral(entry, item, refresh);
+    }
+    if (this.view.open && !entry.editKey && !entry.asks && !entry.stay) {
+      return this.chooseOne(entry, item);
     }
     let current = entry;
     let panel = item;
@@ -603,16 +624,9 @@ class Menu {
     for (;;) {
       const choices = await current.choices();
       const picked = await this.view({
-        ...panel,
-        title: `${panel.title}  ·  ${current.label}`,
-        entries: choices,
+        ...this.choicesMenu(current, panel, choices),
         keys: _.compact([current.editKey]),
-        selected,
-        plain: true,
-        columns: current.columns || choiceColumns,
-        height: current.height,
-        maxLines: current.maxLines,
-        align: current.align
+        selected
       });
       if (picked === null || picked.redraw) {
         return {};
@@ -638,6 +652,40 @@ class Menu {
       if (!current || !current.choices) {
         return result;
       }
+    }
+  }
+
+  // the second menu of an entry's choices
+  choicesMenu(entry, panel, choices) {
+    return {
+      ...panel,
+      title: `${panel.title}  ·  ${entry.label}`,
+      entries: choices,
+      plain: true,
+      columns: entry.columns || choiceColumns,
+      height: entry.height,
+      maxLines: entry.maxLines,
+      align: entry.align
+    };
+  }
+
+  // the second menu of an entry of which one choice is taken, open until that is done
+  async chooseOne(entry, item) {
+    const choices = await entry.choices();
+    const session = this.view.open(this.choicesMenu(entry, item, choices));
+    try {
+      const picked = await session.next();
+      const index = _.isNumber(picked)
+        ? picked
+        : _.findIndex(choices, { key: _.get(picked, 'key', null) });
+      const choice = choices[index];
+      if (!choice || !choice.run || choice.disabled) {
+        return {};
+      }
+      await session.wait([index]);
+      return await this.attempt(choice.run);
+    } finally {
+      await session.close();
     }
   }
 
@@ -679,16 +727,11 @@ class Menu {
     };
     const draw = async choices => {
       const menu = {
-        ...panel,
+        ...this.choicesMenu(current, panel, choices),
         title: `${panel.title}  ·  ${current.label}  ·  ${marked.size ? markingHelp(marked.size) : markHelp}`,
         entries: _.map(choices, choice => ({ ...choice, marked: marked.has(choice.id) })),
         keys: [markKey],
-        marking: marked.size > 0,
-        plain: true,
-        columns: current.columns || choiceColumns,
-        height: current.height,
-        maxLines: current.maxLines,
-        align: current.align
+        marking: marked.size > 0
       };
       if (session && !(await session.update(menu))) {
         await session.close();
@@ -698,8 +741,11 @@ class Menu {
     };
     try {
       let choices = await read();
+      let done = _.noop;
       for (;;) {
         await draw(choices);
+        done();
+        done = _.noop;
         const picked = await session.next();
         if (picked === null) {
           if (marked.size === 0) {
@@ -724,9 +770,11 @@ class Menu {
         if (marked.size > 0) {
           const flipped = _.filter(choices, ({ id, disabled }) => marked.has(id) && !disabled);
           const applying = current;
+          done = await session.wait(_.map(flipped, choice => choices.indexOf(choice)));
           await this.attempt(() => applying.apply(flipped));
           marked.clear();
         } else if (usable && choice.run) {
+          done = await session.wait([choices.indexOf(choice)]);
           await this.attempt(choice.run);
         } else {
           continue;
@@ -865,13 +913,23 @@ class Menu {
             return await (entry.opens ? this.attempt(entry.opens) : this.openChoices(entry, drawn));
           }
           const action = this.pickedAction(drawn, picked);
-          if (action) {
-            await this.attempt(action);
-          }
-          next = session.next();
           if (!action) {
+            next = session.next();
             continue;
           }
+          // the button shows that its change is going through, and its picks meanwhile are dropped
+          const button = stepKeys[picked.key] ? drawn.entries[picked.index] : entry;
+          const done = button.repeats
+            ? _.noop
+            : await session.wait([drawn.entries.indexOf(button)]);
+          await this.attempt(action);
+          drawn = await this.draw();
+          if (!(await session.update(drawn.menu))) {
+            return {};
+          }
+          done();
+          next = session.next();
+          continue;
         }
         drawn = await this.draw();
         if (!(await session.update(drawn.menu))) {

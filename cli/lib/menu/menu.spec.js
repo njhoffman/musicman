@@ -429,6 +429,10 @@ describe('Menu', () => {
           log.push(['update', next]);
           return update(next);
         },
+        wait: async indexes => {
+          log.push(['wait', indexes]);
+          return () => log.push(['done']);
+        },
         close: async () => log.push(['close'])
       };
     };
@@ -747,20 +751,73 @@ describe('Menu', () => {
         { label: 'genre', key: 'g', choices: async () => [{ label: 'Rock' }] }
       ]
     };
-    const { view, steps } = liveView([{ key: '1' }, { key: '2' }, 2, { key: 'g' }, null, null]);
+    const { log, view, steps } = liveView([
+      { key: '1' },
+      { key: '2' },
+      2,
+      { key: 'g' },
+      null,
+      null
+    ]);
     await menuWith({ players: [player], view, songActions }).open();
     expect(ran).to.deep.equal(['one']);
     expect(player.calls).to.deep.equal([['next']]);
     expect(steps()).to.deep.equal([
       'open',
+      // a change waits until it is drawn; next can be pressed again meanwhile
+      'wait',
       'update',
+      'done',
       'update',
       'close',
-      'choices',
+      'open',
+      'close',
       'close',
       'open',
       'close'
     ]);
+    expect(log.find(([step]) => step === 'wait')[1]).to.deep.equal([10]);
+  });
+
+  it('should show that a choice waits, and that several marked ones do', async () => {
+    const ran = [];
+    const songActions = {
+      song: async () => ({}),
+      entries: async () => [
+        {
+          label: 'genre',
+          key: 'g',
+          choices: async () => [
+            { label: 'Rock', disabled: true, run: async () => ran.push('Rock') },
+            { label: 'Jazz', run: async () => ran.push('Jazz') }
+          ]
+        },
+        {
+          label: 'tags',
+          key: 'e',
+          stay: true,
+          apply: async () => ran.push('apply'),
+          choices: async () =>
+            ['A', 'B', 'C'].map(label => ({ label, run: async () => ran.push(label) }))
+        }
+      ]
+    };
+    const mark = index => ({ key: 'Shift+Return', index });
+    const picks = [{ key: 'g' }, 1, { key: 'e' }, 2, mark(0), mark(1), 0, null, null];
+    const { log, view } = liveView(picks);
+    await menuWith({ players: [fakePlayer('mpd', 'playing')], view, songActions }).open();
+    expect(ran).to.deep.equal(['Jazz', 'C', 'apply']);
+    const waits = log.filter(([step]) => step === 'wait').map(([, indexes]) => indexes);
+    expect(waits).to.deep.equal([[1], [2], [0, 1]]);
+    // a disabled choice runs nothing
+    const disabled = liveView([{ key: 'g' }, 0, null]);
+    await menuWith({
+      players: [fakePlayer('mpd', 'playing')],
+      view: disabled.view,
+      songActions
+    }).open();
+    expect(ran).to.have.length(3);
+    expect(disabled.steps()).to.not.include('wait');
   });
 
   it('should draw another song in the open menu, and open a new one when it cannot', async () => {
