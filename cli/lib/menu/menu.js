@@ -860,6 +860,8 @@ class Menu {
             return {};
           }
           marked.clear();
+          // its animation of the busy tags ends with it
+          await session.close();
           session = null;
           await redraw();
           done = await showBusy();

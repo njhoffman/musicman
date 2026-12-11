@@ -710,7 +710,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       mistyped one is a search term. Refuse a switch the command does not list and any other `--word`
       (before a `--`); `youtube --videos --review` must honor the dry run; give `edit` a real one that shows
       its table of differences.
-- [~] **Tags menu: Escape with marks while a tag is busy leaves the spinner running.** (p1) [bug] (added 2026-12-11)
+- [x] **Tags menu: Escape with marks while a tag is busy leaves the spinner running.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:17)
       `chooseSeveral` (`cli/lib/menu/menu.js:863`) drops the session without closing it, so its timer goes
       on sending the old tag rows to the menus opened after it and keeps the process alive. New in 1.130.0.
       `await session.close()` there, and a spec with the real `panelView`.

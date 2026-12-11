@@ -24,6 +24,8 @@ All notable changes to this project are documented in this file. The format is b
 - A switch a command does not have, or a mistyped one such as `--dryrun`, is refused. It was ignored, so a
   run meant to be dry wrote files. Words that start with `--` go after a `--`. `youtube --videos --review
   --dry-run` only lists the songs to review.
+- Menu: Escape with tags marked while another tag is being changed no longer leaves its spinner running,
+  which drew the old tags over the next menu and kept the process alive.
 
 ## [1.131.2] - 2026-12-11
 

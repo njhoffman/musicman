@@ -1,6 +1,9 @@
+const _ = require('lodash');
+const { EventEmitter } = require('events');
 const { expect } = require('chai');
 
 const { Menu, clock, progressBar } = require('./menu.js');
+const { panelView } = require('./rofi.js');
 
 describe('Menu', () => {
   const track = { title: 'Song', artist: 'Artist', album: 'Album', position: 61, duration: 200 };
@@ -917,6 +920,57 @@ describe('Menu', () => {
       await pick(null);
       await pick({ key: 'q' });
       await opened;
+    });
+
+    it('should end the animation when Escape drops the marks', async () => {
+      const { on, menu, release, tick } = slow();
+      const rofis = [];
+      let sent = 0;
+      const spawnProcess = (bin, args) => {
+        const child = new EventEmitter();
+        child.stdout = new EventEmitter();
+        child.stdin = { end: () => {} };
+        child.kill = () => setImmediate(() => child.emit('close', 143));
+        const custom = key => /\d+$/.exec(args[args.indexOf(key) - 1])[0];
+        rofis.push({
+          press: async (key, row = 0) => {
+            const event = key === 'Return' ? 'accept' : `kb-custom-${custom(key)}`;
+            child.stdout.emit('data', `${event}\t${row}\n`);
+            await tick();
+            await tick();
+          },
+          escape: async () => {
+            child.emit('close', 1);
+            await tick();
+            await tick();
+          }
+        });
+        return child;
+      };
+      menu.view = panelView({
+        fork: 59,
+        socketPath: '/s',
+        spawnProcess,
+        send: async () => {
+          sent += 1;
+        }
+      });
+      const opened = menu.open();
+      await tick();
+      await _.last(rofis).press('e');
+      const tags = _.last(rofis);
+      await tags.press('Return', 0);
+      await tags.press('Shift+Return', 1);
+      await tags.escape();
+      expect(_.last(rofis)).to.not.equal(tags);
+      await release();
+      await _.last(rofis).escape();
+      await _.last(rofis).press('q');
+      await opened;
+      expect([...on]).to.deep.equal(['A']);
+      const before = sent;
+      await new Promise(resolve => setTimeout(resolve, 250));
+      expect(sent).to.equal(before);
     });
 
     it('should finish them all before Escape goes back', async () => {
