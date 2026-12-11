@@ -1,6 +1,6 @@
 const { expect } = require('chai');
 
-const { lyricsReader, sleeveKind, tagKind } = require('./lyrics.js');
+const { lyricsReader, sleeveInstrumental, sleeveKind, tagKind } = require('./lyrics.js');
 
 describe('Menu lyrics', () => {
   const line = { time: 1, text: 'la' };
@@ -73,6 +73,33 @@ describe('Menu lyrics', () => {
       expect(await read({ track })).to.equal(null);
       best = { lyrics: words, provider: 'lrclib', wordsFrom: { provider: 'musixmatch' } };
       expect(await read({ track })).to.eql({ kind: 'words', source: 'musixmatch' });
+    });
+
+    it("should go by the file's tags for an instrumental, then by sleeve", async () => {
+      let rows = [{ frame_id: 'TXXX.instrumental', value: 'yes' }];
+      let best = { lyrics: words, provider: 'lrclib' };
+      let marked = null;
+      const ask = async () => ({ track: { spotifyId: 't1' }, lyrics: { best, marked } });
+      const kindOf = async () => {
+        const found = await lyricsReader({ ask, tags: () => rows })({ track }, { file: '/a.mp3' });
+        return found && found.kind;
+      };
+      expect(await kindOf()).to.equal('instrumental');
+      expect(await sleeveInstrumental(track, { ask })).to.equal(false);
+      best = { lyrics: { instrumental: true, lines: [] }, provider: 'lrclib' };
+      rows = [{ frame_id: 'TXXX.instrumental', value: 'no' }];
+      expect(await kindOf()).to.equal(null);
+      rows = [];
+      expect(await kindOf()).to.equal('instrumental');
+      expect(await sleeveInstrumental(track, { ask })).to.equal(true);
+      expect(await sleeveInstrumental({ trackId: 'other' }, { ask })).to.equal(null);
+      // nothing found is not an instrumental, until it is marked as one
+      best = null;
+      expect(await kindOf()).to.equal(null);
+      expect(await sleeveInstrumental(track, { ask })).to.equal(null);
+      marked = 'instrumental';
+      expect(await kindOf()).to.equal('instrumental');
+      expect(await sleeveInstrumental(track, { ask: async () => null })).to.equal(null);
     });
 
     it('should not wait long for sleeve', async () => {

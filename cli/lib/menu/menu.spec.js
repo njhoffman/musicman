@@ -545,6 +545,7 @@ describe('Menu', () => {
     ]);
     expect(await lines({ lyrics: lyrics('lines', 'lrclib') })).to.eql(['\uf001  lrclib']);
     expect(await lines({ lyrics: lyrics('plain', 'file') })).to.eql([]);
+    expect(await lines({ lyrics: lyrics('instrumental', 'file') })).to.eql(['\u{f067d}']);
     expect(await lines({})).to.eql([]);
     expect((await lines({ from: async () => 'x'.repeat(50) }))[0]).to.have.length(32);
   });

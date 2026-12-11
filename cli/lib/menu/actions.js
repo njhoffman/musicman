@@ -286,9 +286,9 @@ const fileSize = bytes => `${(bytes / 1048576).toFixed(1)} MB`;
 /**
  * The details screen of a song: the file (path, size, modified) and every tag with a value, or the
  * track as Spotify plays it when the song is not in the library; then its Spotify link and the cached
- * Spotify playlists it is in.
+ * Spotify playlists it is in. unset fields are listed also without a value, to be given one.
  */
-const songInfo = ({ track, file, meta, playlists, stat = fs.statSync }) => {
+const songInfo = ({ track, file, meta, playlists, unset = [], stat = fs.statSync }) => {
   const rows = [];
   if (file) {
     rows.push(detailRow('file', file));
@@ -305,6 +305,11 @@ const songInfo = ({ track, file, meta, playlists, stat = fs.statSync }) => {
       );
       if (text.length) {
         rows.push(detailRow(field, text.join(', ')));
+      }
+    });
+    _.each(unset, field => {
+      if (!_.trim(_.get(meta, field))) {
+        rows.push(detailRow(field, 'not set'));
       }
     });
   } else {
@@ -761,6 +766,9 @@ const songActions = ({
           if (field === 'rating' && !(Number(text) >= 0 && Number(text) <= 5)) {
             throw new Error(`A rating is a number from 0 to 5, not '${text}'`);
           }
+          if (field === 'instrumental' && !['yes', 'no'].includes(text)) {
+            throw new Error(`instrumental is yes or no, not '${text}'`);
+          }
           const value = _.get(tag, 'multi') ? _.compact(_.map(text.split(','), _.trim)) : text;
           return writeLocal(context, { [field]: value });
         }
@@ -782,6 +790,9 @@ const songActions = ({
             track,
             file: local ? current.file : null,
             meta: local ? current.meta : null,
+            unset: _.some(_.get(config, 'library.tags'), { name: 'instrumental' })
+              ? ['instrumental']
+              : [],
             playlists: await withDb(db =>
               _.uniq([
                 ...playlistNames(db, track.trackId || _.get(current, 'meta.sp_track_id')),

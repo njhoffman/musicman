@@ -57,7 +57,8 @@ describe('Bar publisher', () => {
   const setup = ({
     liked = async () => null,
     likedCached = false,
-    meta = { rating: '4.5' }
+    meta = { rating: '4.5' },
+    instrumental = async () => null
   } = {}) => {
     const context = {
       clock: 1000000,
@@ -103,6 +104,7 @@ describe('Bar publisher', () => {
         write: (source, text) => context.written.push({ source, text }),
         remove: () => {}
       },
+      instrumental,
       now: () => context.clock,
       mtime: file => (file in context.times ? context.times[file] : 1)
     });
@@ -322,6 +324,49 @@ describe('Bar publisher', () => {
     await context.publisher.refresh();
     await settle();
     expect(context.asks).to.equal(0);
+  });
+
+  it('should show an instrumental, by its tags or else by sleeve', async () => {
+    const piano = glyphs.instrumental;
+    let asks = 0;
+    let answer = null;
+    const instrumental = async () => {
+      asks += 1;
+      return answer;
+    };
+    const tagged = setup({ instrumental, meta: { instrumental: 'yes' } });
+    tagged.players.mpd.current = playing(mpdTrack);
+    await tagged.publisher.refresh();
+    expect(tagged.last().text).to.contain(piano);
+    expect(asks).to.equal(0);
+
+    const unknown = setup({ instrumental });
+    unknown.players.spotify.current = playing(spotifyTrack);
+    await unknown.publisher.refresh();
+    await settle();
+    expect(unknown.last().text).to.not.contain(piano);
+    await unknown.publisher.refresh();
+    expect(asks).to.equal(1);
+    // sleeve has found it by then
+    answer = true;
+    unknown.clock += 15000;
+    await unknown.publisher.refresh();
+    await settle();
+    expect(asks).to.equal(2);
+    expect(unknown.last().text).to.contain(piano);
+    unknown.clock += 15000;
+    await unknown.publisher.refresh();
+    expect(asks).to.equal(2);
+    // the next track starts over, and gives up after a while
+    answer = null;
+    unknown.players.spotify.current = playing({ ...spotifyTrack, trackId: 'sp2' });
+    for (let i = 0; i < 6; i += 1) {
+      unknown.clock += 15000;
+      await unknown.publisher.refresh();
+      await settle();
+    }
+    expect(asks).to.equal(6);
+    expect(unknown.last().text).to.not.contain(piano);
   });
 
   it('should drop an answer about a track no longer playing', async () => {

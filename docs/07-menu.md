@@ -30,6 +30,10 @@ The right side says where the song plays from and, when its lyrics are timed, wh
 - Lyrics: a microphone for word timed ones, a note for line timed ones, and the source (`musixmatch`, `lrclib`),
   as [sleeve](https://github.com/njhoffman/sleeve) has them (`sleeve now --once --json`, waited for at most
   0.9 s); without sleeve, the lyrics tags of the file (`file`). Nothing for lyrics without times.
+- A piano for an instrumental, in polybar's song segment too (`bar.colors.instrumental`). That is not a song whose
+  lyrics are missing: the song's `instrumental` field says so (`yes` or `no`; `musicman edit instrumental=yes`, or `e`
+  on its line in the details), which `musicman musixmatch` fills with what Musixmatch knows, else lyrics in the file
+  that are only the word Instrumental, else sleeve. `musicman search instrumental:yes` lists them.
 
 The last line of the song panel is about the highlighted button (rofi fork nh.43 and later): its whole caption
 when the button cuts it short, the modes of shuffle and repeat with the one that is on in brackets, and the

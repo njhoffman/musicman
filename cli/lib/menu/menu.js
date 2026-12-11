@@ -3,6 +3,7 @@ const { execFile } = require('child_process');
 
 const { coverFor } = require('./cover.js');
 const { choosePlayer, repeatCycle, seekStep, stepMode } = require('../player/players.js');
+const { glyphs } = require('../status/bar.js');
 const { escapeMarkup, markKey, stepKeys } = require('./rofi.js');
 
 // Nerd Font glyphs (Font Awesome code points); the star is the plain Unicode one
@@ -36,8 +37,8 @@ const icons = {
   from: '\uf03a'
 };
 
-// the icon of lyrics timed by word and by line; others are not shown
-const lyricsIcons = { words: '\uf130', lines: '\uf001' };
+// the icon of lyrics timed by word and by line, and of an instrumental; others are not shown
+const lyricsIcons = { words: '\uf130', lines: '\uf001', instrumental: glyphs.instrumental };
 
 // characters of where the song plays from in the status, beside the song
 const fromLength = 32;
@@ -317,12 +318,14 @@ class Menu {
     };
   }
 
-  // the status lines of where the song plays from and of timed lyrics: their icon and where they are from
+  // the status lines of where the song plays from and of timed lyrics: their icon and where they are from; an
+  // instrumental only has an icon
   describePlaying({ from, lyrics }) {
-    const icon = lyricsIcons[_.get(lyrics, 'kind')];
+    const kind = _.get(lyrics, 'kind');
+    const icon = lyricsIcons[kind];
     return _.compact([
       from && escapeMarkup(_.truncate(from, { length: fromLength, omission: '…' })),
-      icon && escapeMarkup(_.compact([icon, lyrics.source]).join('  '))
+      icon && escapeMarkup(_.compact([icon, kind !== 'instrumental' && lyrics.source]).join('  '))
     ]);
   }
 

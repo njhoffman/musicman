@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Instrumentals are told apart from songs whose lyrics are missing: a new `instrumental` field (yes or no) that
+  `musicman musixmatch` fills and you can set (`musicman edit instrumental=yes`, or in the menu's details). Without it,
+  lyrics that only say Instrumental, then sleeve, decide. They show a piano in the polybar segment and in the menu.
+
 ## [1.122.0] - 2026-12-10
 
 ### Added

@@ -287,7 +287,7 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
       ? readDb()
           .prepare(
             `SELECT t.frame_id, t.value FROM song_tags t JOIN songs s ON s.id = t.song_id
-             WHERE s.path = ? AND t.frame_id IN ('USLT', 'SYLT')`
+             WHERE s.path = ? AND t.frame_id IN ('USLT', 'SYLT', 'TXXX.instrumental')`
           )
           .all(path.relative(path.resolve(config.mpd.baseDirectory), file))
       : [];

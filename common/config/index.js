@@ -89,12 +89,16 @@ const analysisTagNames = {
   moodthemes: ['moodthemes', 'moodtheme_scores']
 };
 const multiAnalysisTags = ['styles', 'moodthemes', 'mood_suggested'];
-// the url of a song's music video or live performance (cli/lib/youtube/videos.js), a library tag
-const registerVideoTag = config => {
-  if (!_.some(config.tags, { name: 'video_url' })) {
-    config.tags = (config.tags || []).concat({ id: 'TXXX.video_url', name: 'video_url' });
-  }
-  config.library.tags = _.uniq((config.library.tags || []).concat('video_url'));
+// library tags of musicman's own: the url of a song's music video or live performance (video_url,
+// cli/lib/youtube/videos.js), and whether it is an instrumental (yes or no, cli/lib/status/instrumental.js)
+const ownTagNames = ['video_url', 'instrumental'];
+const registerOwnTags = config => {
+  _.each(ownTagNames, name => {
+    if (!_.some(config.tags, { name })) {
+      config.tags = (config.tags || []).concat({ id: `TXXX.${name}`, name });
+    }
+  });
+  config.library.tags = _.uniq((config.library.tags || []).concat(ownTagNames));
 };
 
 // the fields musicman musixmatch fills (cli/lib/musixmatch/songs.js), library tags
@@ -219,7 +223,7 @@ const buildConfig = ({
   registerSpotifyTags(config);
   registerFeatureTags(config);
   registerAnalysisTags(config);
-  registerVideoTag(config);
+  registerOwnTags(config);
   registerMusixmatchTags(config);
   const { tags, missing } = resolveLibraryTags(config);
   config.library.tags = tags;

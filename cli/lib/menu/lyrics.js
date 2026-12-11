@@ -1,6 +1,8 @@
 const _ = require('lodash');
 const { execFile } = require('child_process');
 
+const { instrumentalFrame, instrumentalOf } = require('../status/instrumental.js');
+
 // how long a drawing of the menu waits for sleeve; its answer is there for the next one
 const sleeveWait = 900;
 const sleeveTimeout = 5000;
@@ -31,18 +33,21 @@ const sleeveKind = lyrics => {
 
 // the same of the lyrics tags of a file, as the library database has them ([{ frame_id, value }])
 const tagKind = rows => {
-  const texts = _.map(rows, ({ frame_id: frame, value }) => {
-    let data = value;
-    try {
-      data = JSON.parse(value);
-    } catch {
-      // the text itself
+  const texts = _.map(
+    _.reject(rows, { frame_id: instrumentalFrame }),
+    ({ frame_id: frame, value }) => {
+      let data = value;
+      try {
+        data = JSON.parse(value);
+      } catch {
+        // the text itself
+      }
+      if (frame === 'SYLT') {
+        return _.isEmpty(_.get(data, 'synchronisedText')) ? '' : '[0:00]';
+      }
+      return `${_.get(data, 'text', _.isString(data) ? data : '')}`;
     }
-    if (frame === 'SYLT') {
-      return _.isEmpty(_.get(data, 'synchronisedText')) ? '' : '[0:00]';
-    }
-    return `${_.get(data, 'text', _.isString(data) ? data : '')}`;
-  });
+  );
   const text = texts.join('\n');
   if (wordTimes.test(text)) {
     return 'words';
@@ -52,6 +57,12 @@ const tagKind = rows => {
   }
   return text.trim() ? 'plain' : null;
 };
+
+// what sleeve's answer says of a track's lyrics: the ones it shows, or that the user marked it as an instrumental
+const bestOf = answer =>
+  _.get(answer, 'lyrics.marked') === 'instrumental'
+    ? { lyrics: { instrumental: true }, provider: 'sleeve' }
+    : _.get(answer, 'lyrics.best') || null;
 
 // the lyrics of sleeve's answer: how they are timed, and who they, or their word times, are from
 const sleeveLyrics = best => {
@@ -91,21 +102,37 @@ const aboutTrack = (answer, track) => {
 };
 
 /**
+ * Whether a playing track is an instrumental as far as sleeve knows: true, false (it has lyrics), or null when
+ * it found nothing (yet), or cannot be asked.
+ */
+const sleeveInstrumental = async (track, { ask = askSleeve } = {}) => {
+  const answer = await ask();
+  const kind = sleeveKind(_.get(aboutTrack(answer, track) ? bestOf(answer) : null, 'lyrics'));
+  return kind && kind === 'instrumental';
+};
+
+/**
  * A lyricsOf({ track }, { file }) for the menu: the playing song's lyrics, { kind, source } or null: how
  * they are timed and where they are from, as sleeve
  * (https://github.com/njhoffman/sleeve) shows them, word times it found online included; without
- * sleeve's answer, by the lyrics tags of the song's file (tags(file): their database rows).
+ * sleeve's answer, by the lyrics tags of the song's file (tags(file): their database rows). A file whose tags say
+ * it is an instrumental (status/instrumental.js) is one whatever sleeve has, and the other way around.
  */
 const lyricsReader = ({ ask = askSleeve, tags = () => [], waitMs = sleeveWait } = {}) => {
   let asked = { key: null, answer: null };
   return async ({ track }, { file = null } = {}) => {
+    const rows = file ? tags(file) : [];
+    const instrumental = instrumentalOf(rows);
+    if (instrumental) {
+      return { kind: 'instrumental', source: 'file' };
+    }
     const key = track.trackId || track.file || `${track.artist}-${track.title}`;
     if (asked.key !== key) {
       const mine = { key, answer: null };
       asked = mine;
       mine.pending = ask().then(answer => {
         mine.answer = aboutTrack(answer, track) ? answer : null;
-        if (!_.get(mine.answer, 'lyrics.best') && asked === mine) {
+        if (!bestOf(mine.answer) && asked === mine) {
           // asked again at the next drawing, sleeve may still be looking
           asked = { key: null, answer: null };
         }
@@ -122,11 +149,12 @@ const lyricsReader = ({ ask = askSleeve, tags = () => [], waitMs = sleeveWait } 
     ]);
     clearTimeout(timer);
     if (mine.answer) {
-      return sleeveLyrics(_.get(mine.answer, 'lyrics.best'));
+      const lyrics = sleeveLyrics(bestOf(mine.answer));
+      return instrumental === false && _.get(lyrics, 'kind') === 'instrumental' ? null : lyrics;
     }
-    const kind = tagKind(file ? tags(file) : []);
+    const kind = tagKind(rows);
     return kind && { kind, source: 'file' };
   };
 };
 
-module.exports = { lyricsReader, sleeveKind, tagKind };
+module.exports = { lyricsReader, sleeveInstrumental, sleeveKind, tagKind };

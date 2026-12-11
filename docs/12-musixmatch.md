@@ -22,6 +22,7 @@ Each song's fields are written to its file, recorded for `musicman undo`:
 | `mx_audience`   | G, PG, PG-13 or R                                                                        |
 | `mx_explicit`   | yes or no                                                                                |
 | `mx_genre`      | broad genres, several                                                                    |
+| `instrumental`  | yes for a song without words; one that has a value keeps it                             |
 | `mx_popularity` | 1 to 100, of the release that was found                                                  |
 
 They are library fields, so filters and smart playlists take them: `musicman smart save blue

@@ -111,6 +111,14 @@ describe('Bar line', () => {
       ).to.be.true;
     });
 
+    it('should show a piano for an instrumental', () => {
+      const line = renderBar({ ...view, instrumental: true, liked: true }, {});
+      expect(line).to.contain(
+        `${star(colors.instrumental, '\u{f067d}')} ${star(colors.heart, glyphs.heart)}`
+      );
+      expect(renderBar({ ...view, instrumental: null }, {})).to.not.contain('\u{f067d}');
+    });
+
     it('should dim a paused song and show the pause glyph before it', () => {
       expect(renderBar({ ...view, state: 'paused' }, {})).to.contain(
         `${star(colors.paused, glyphs.pause)} %{F${colors.paused}}Fade`

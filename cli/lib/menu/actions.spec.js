@@ -842,13 +842,15 @@ describe('Menu song actions', () => {
         file: '/m/a.mp3',
         meta: { title: 'A', picks: ',' },
         playlists: [],
+        unset: ['title', 'instrumental'],
         stat: () => ({ size: 3145728, mtime: new Date('2026-01-02T03:04:00Z') })
       }).map(({ label }) => label.replace(/\s+/, ' '));
       expect(rows).to.deep.equal([
         'file /m/a.mp3',
         'size 3.0 MB',
         'modified 2026-01-02 03:04',
-        'title A'
+        'title A',
+        'instrumental not set'
       ]);
     });
 

@@ -3,7 +3,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
+const { sleeveInstrumental } = require('../menu/lyrics.js');
 const { barSettings, renderBar } = require('../status/bar.js');
+const {
+  instrumentalFrame,
+  instrumentalOf,
+  instrumentalTags
+} = require('../status/instrumental.js');
 const { choosePlayer } = require('../player/players.js');
 const logger = require('../utils/logger.js');
 const { trackKey } = require('./notification.js');
@@ -16,6 +22,10 @@ const tickMs = 1000;
 const resyncMs = 5000;
 // how often Spotify is asked whether the playing track is in Liked Songs
 const likedMs = 30000;
+// how often, and how many times a track, sleeve is asked whether a track nothing else says it of is an
+// instrumental: it may still be looking for lyrics
+const instrumentalMs = 15000;
+const instrumentalAsks = 4;
 
 // $XDG_RUNTIME_DIR/musicman/now-playing, /run/user/<uid> without XDG_RUNTIME_DIR
 const barFile = (env = process.env) =>
@@ -50,6 +60,7 @@ const fileMtime = file => {
  * while a track plays; when Spotify cannot be asked the last answer stays. A track without its own Spotify
  * id (a local file, or MPD's) also has the heart when it is among the local likes (localLikes), or while
  * those are unknown, when its file was confirmed in Liked Songs (sync --export --confirm).
+ * Whether a track is an instrumental comes from its file's tags, else from sleeve (instrumental(track)).
  * Dependencies: players { mpd, spotify }, openDb() the library database or null, readSong(file) its tags,
  * liked(trackId) Spotify's answer, likes (optional) localLikes, writer { write, remove }, and for tests
  * confirmedLiked(file), now(), and mtime(file).
@@ -62,6 +73,7 @@ const createBarPublisher = ({
   liked,
   likes = null,
   writer,
+  instrumental = sleeveInstrumental,
   confirmedLiked = confirmedLikedFile(config),
   now = Date.now,
   mtime = fileMtime
@@ -73,6 +85,8 @@ const createBarPublisher = ({
   let writeFailed = false;
   let likedAt = 0;
   let asking = false;
+  // sleeve's answer about the current track, how often it was asked and when
+  let heard = { key: null };
   let queue = Promise.resolve();
   let queued = false;
 
@@ -89,6 +103,7 @@ const createBarPublisher = ({
             ...current,
             inLibrary: song.inLibrary,
             rating: song.rating,
+            instrumental: _.isBoolean(song.instrumental) ? song.instrumental : heard.answer,
             liked: hearted(),
             remaining: current.duration ? current.duration - position : null
           }
@@ -116,11 +131,13 @@ const createBarPublisher = ({
   const loadSong = async active => {
     const { track } = active.status;
     let facts = likeFacts(null, config, { player: active.player, track }, { confirmedLiked });
+    let tags = [];
     try {
       const db = openDb();
       if (db) {
         try {
           facts = likeFacts(db, config, { player: active.player, track }, { confirmedLiked });
+          tags = facts.file ? instrumentalTags(db, config, facts.file) : [];
         } finally {
           db.close();
         }
@@ -139,6 +156,13 @@ const createBarPublisher = ({
     return {
       ...facts,
       mtime: file ? mtime(file) : null,
+      // the file's own tag first: the database may be a moment behind
+      instrumental: instrumentalOf([
+        ...(_.get(meta, 'instrumental')
+          ? [{ frame_id: instrumentalFrame, value: meta.instrumental }]
+          : []),
+        ...tags
+      ]),
       inLibrary: Boolean(meta),
       rating: meta ? meta.rating : null
     };
@@ -179,6 +203,34 @@ const createBarPublisher = ({
     });
   };
 
+  // asks sleeve whether the track is an instrumental, when its tags do not say
+  const askInstrumental = (key, track) => {
+    if (heard.key !== key) {
+      heard = { key, answer: null, asks: 0, at: -Infinity };
+    }
+    const mine = heard;
+    if (
+      !song ||
+      _.isBoolean(song.instrumental) ||
+      _.isBoolean(mine.answer) ||
+      mine.asks >= instrumentalAsks ||
+      now() - mine.at < instrumentalMs
+    ) {
+      return;
+    }
+    mine.asks += 1;
+    mine.at = now();
+    Promise.resolve()
+      .then(() => instrumental(track))
+      .then(answer => {
+        mine.answer = answer;
+        if (heard === mine && answer) {
+          publish();
+        }
+      })
+      .catch(err => logger.debug(`Bar: no answer from sleeve: ${err.message}`));
+  };
+
   const read = async () => {
     const { active } = await choosePlayer(list);
     const status = active ? active.status : null;
@@ -213,6 +265,7 @@ const createBarPublisher = ({
     publish();
     if (status.state === 'playing') {
       askLiked(key);
+      askInstrumental(key, status.track);
     }
   };
 

@@ -141,6 +141,17 @@ describe('Musixmatch', () => {
     expect(written).to.not.have.property('/music/b.mp3');
   });
 
+  it('should write that a song is an instrumental, unless the file says whether it is', async () => {
+    const silent = { instrumental: 1, has_lyrics_analysis: 0 };
+    answers['track.get isrc:USAAA0000001'] = track(1, 'A', silent);
+    answers['track.get isrc:USBBB0000002'] = track(2, 'B', silent);
+    const given = [songs[0], [songs[1][0], { ...songs[1][1], instrumental: 'no' }]];
+    await runMusixmatch([], {}, { find: async () => given });
+    expect(written['/music/a.mp3']).to.include({ instrumental: 'yes' });
+    expect(written['/music/b.mp3']).to.not.have.property('instrumental');
+    expect(row(1)).to.include({ status: 'track' });
+  });
+
   it('should take a 400 for an ISRC it does not know', async () => {
     answers['track.get isrc:USAAA0000001'] = Object.assign(new Error('400'), { status: 400 });
     answers['track.get Low'] = track(3, 'A');

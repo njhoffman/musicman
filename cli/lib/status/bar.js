@@ -7,6 +7,8 @@ const glyphs = {
   heart: '\uf004',
   starFilled: '',
   starOutline: '',
+  // nf-md-piano
+  instrumental: '\u{f067d}',
   pause: ''
 };
 
@@ -21,6 +23,7 @@ const barDefaults = {
     text: '#9aa5ce',
     paused: '#666666',
     time: '#777777',
+    instrumental: '#7dcfff',
     heart: '#ff8fc7',
     unrated: '#555555',
     low: '#666666',
@@ -86,8 +89,8 @@ const barText = (text, length) =>
 
 /**
  * The polybar line of a track: its player, a pause glyph when paused, the title and artist, the time
- * left, the heart when in Liked Songs, and the library star.
- * view: { source, state, title, artist, remaining, liked, inLibrary, rating }; null renders nothing.
+ * left, a piano for an instrumental, the heart when in Liked Songs, and the library star.
+ * view: { source, state, title, artist, remaining, instrumental, liked, inLibrary, rating }; null renders nothing.
  */
 const renderBar = (view, config) => {
   if (!view) {
@@ -104,6 +107,7 @@ const renderBar = (view, config) => {
     paused ? paint(colors.paused, glyphs.pause) : '',
     paint(paused ? colors.paused : colors.text, barText(name, maxLength)),
     time ? paint(colors.time, time) : '',
+    view.instrumental ? paint(colors.instrumental, glyphs.instrumental) : '',
     view.liked ? paint(colors.heart, glyphs.heart) : '',
     starOf(view, colors)
   ]).join(' ');

@@ -146,7 +146,11 @@ const musixmatchCommand = async ({
         const lookup = await lookUp(client, song);
         failures = 0;
         left -= lookup.asked ? 1 : 0;
-        const fields = lookup.track ? songFields(lookup.track, lookup.analysis) : {};
+        // whether it is an instrumental stays as it was given
+        const fields = _.omit(
+          lookup.track ? songFields(lookup.track, lookup.analysis) : {},
+          _.get(song, 'meta.instrumental') ? ['instrumental'] : []
+        );
         const relative = pathOf(db, song.id);
         const file = relative && path.join(baseDirectory, relative);
         if (!file || !exists(file)) {

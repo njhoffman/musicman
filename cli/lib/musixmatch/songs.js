@@ -5,7 +5,7 @@ const { artistNames, songTitle } = require('../youtube/videos.js');
 /**
  * What Musixmatch knows about a song, as the mx_ fields: moods and themes of its lyrics (mx_moods,
  * mx_themes), who they suit (mx_audience: G, PG, PG-13, R), mx_explicit (yes or no), mx_genre and
- * mx_popularity (0 to 100). The moods are of the words, not of the sound.
+ * mx_popularity (0 to 100), and instrumental (yes) for a song without words. The moods are of the words, not of the sound.
  */
 
 // the ISRCs in a tag, as Musixmatch has them: one holding several has ; or nothing between them
@@ -53,7 +53,8 @@ const songFields = (track, analysis) =>
       mx_genre: multiValue(
         _.map(_.get(track, 'primary_genres.music_genre_list'), 'music_genre.music_genre_name')
       ),
-      mx_popularity: track.track_rating ? `${track.track_rating}` : ''
+      mx_popularity: track.track_rating ? `${track.track_rating}` : '',
+      instrumental: track.instrumental && !analysis ? 'yes' : ''
     },
     value => value === ''
   );
