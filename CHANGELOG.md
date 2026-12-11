@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Permission settings of one computer are no longer part of the repository.
+
 ### Fixed
 
 - `musicman logs` lists the runs at once: it read 1.5 GB of reports, which took a minute. A report now keeps

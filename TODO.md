@@ -777,16 +777,16 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **playerctl ended by a signal is never started again.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:27) `cli/lib/notify/notification.js:419`
       takes `code === null` for a stop, so Spotify notifications and scrobbles end until the daemon
       restarts. Return only when `stopped`.
-- [ ] **The menu waits for Spotify's Web API before it opens.** (p2) [perf] (added 2026-12-11) `draw` awaits
+- [~] **The menu waits for Spotify's Web API before it opens.** (p2) [perf] (added 2026-12-11) `draw` awaits
       where the song plays from, the reshuffle source and the like, each with its retries: 24.4 s to the
       first drawing with a client whose requests fail, and an answer slower than 1.5 s is asked for again
       (`keepAnswer`, `cli/lib/commands/menu.js:188`). Cap them at about a second, date an answer from when
       it came, and keep playlist names.
-- [ ] **A key pressed as the song changes rates the next song.** (p2) [bug] (added 2026-12-11) While
+- [~] **A key pressed as the song changes rates the next song.** (p2) [bug] (added 2026-12-11) While
       `liveMenu` redraws, rofi shows the old song but the pick is looked up in the new drawing
       (`cli/lib/menu/menu.js`). Drop the picks of song buttons made before the new drawing is up; keep
       playback keys.
-- [ ] **The smart playlist builder loses its draft on a colon in free text.** (p2) [bug] (added 2026-12-11)
+- [~] **The smart playlist builder loses its draft on a colon in free text.** (p2) [bug] (added 2026-12-11)
       `re:stacks` as a word throws from `service.preview` outside the loop's `try`
       (`cli/lib/smart/builder.js:186`). Tell the error and go back to the draft.
 - [x] **`GET //` ends `musicman ui`.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:27) `new URL(req.url, ...)` is outside the
@@ -803,15 +803,15 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `getTarget` (`cli/lib/parser/target.js:15`) looks through the raw arguments: where a folder `a`
       exists, `playlist title:E -w a` writes over `default.m3u`. Parse the switches first. Also make the
       folder of a `-w "Folder/Name"` that does not exist, as documented.
-- [ ] **Publishing a build has no lock.** (p2) [bug] (added 2026-12-11) Each commit starts
+- [~] **Publishing a build has no lock.** (p2) [bug] (added 2026-12-11) Each commit starts
       `scripts/publish-local.sh` in the background, so of two close commits the slower one wins `current`,
       maybe the older; it also publishes from any branch. Pruning keeps 30 builds (16 hours' worth on
       2026-12-11) and can delete one a running `ui` or `analyze` still loads files from. Use `flock`, move
       `current` only forward on master, and keep builds that are in use.
-- [ ] **A personal permission file is tracked.** (p2) [chore] (added 2026-12-11) `cli/.claude/settings.local.json`
+- [x] **A personal permission file is tracked.** (p2) [chore] (added 2026-12-11) (done 2026-12-11 12:39) `cli/.claude/settings.local.json`
       (from 2025-07) allows `rm:*` and `node:*`, and `cli/.claude/preferences.json` is boilerplate for other
       tools. Remove both from git and ignore `.claude/settings.local.json`.
-- [ ] **`pnpm test` runs the real sleeve and beets.** (p2) [test] (added 2026-12-11) `notify/barPublisher.spec.js`
+- [~] **`pnpm test` runs the real sleeve and beets.** (p2) [test] (added 2026-12-11) `notify/barPublisher.spec.js`
       does not inject `instrumental` (11 calls of `sleeve now`), and `beets/lyrics.spec.js` runs `beet
       version` with the user's config. Inject the first, give the second a temporary `BEETSDIR`.
 - [ ] **Cover the risky commands.** (p2) [test] (added 2026-12-11) 93.5% of statements are covered, but

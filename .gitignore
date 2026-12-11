@@ -6,6 +6,7 @@ node_modules
 
 # local tooling
 .vectorcode
+.claude/settings.local.json
 # the user config lives in ~/.musicmanrc.yml, tracked by dotbare; never a copy here
 /.musicmanrc.yml
 __pycache__/
