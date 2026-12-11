@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- The title and artist in polybar's song segment are cut when they would push the bar's center, keeping the time left and
+  the icons (polybar fork 3.7.2-nh.54 or later; an older one logs an error for each line).
+
 ## [1.127.0] - 2026-12-10
 
 ### Added

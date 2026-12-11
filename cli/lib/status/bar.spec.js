@@ -94,7 +94,7 @@ describe('Bar line', () => {
 
     it('should show the player, text and time left, leaving no gaps for a missing heart and star', () => {
       expect(renderBar(view, {})).to.equal(
-        `${icon('spotify')} %{F${colors.text}}Fade Into You - Mazzy Star%{F-} %{F${colors.time}}-2:17%{F-}`
+        `${icon('spotify')} %{F${colors.text}}%{S}Fade Into You - Mazzy Star%{S-}%{F-} %{F${colors.time}}-2:17%{F-}`
       );
     });
 
@@ -103,7 +103,7 @@ describe('Bar line', () => {
         { ...view, source: 'mpd', liked: true, inLibrary: true, rating: '5.0' },
         {}
       );
-      expect(line.startsWith(`${icon('mpd')} %{F${colors.text}}Fade`)).to.be.true;
+      expect(line.startsWith(`${icon('mpd')} %{F${colors.text}}%{S}Fade`)).to.be.true;
       expect(
         line.endsWith(
           `%{F${colors.time}}-2:17%{F-} ${star(colors.heart, glyphs.heart)} ${star(colors.gold, glyphs.starFilled)}`
@@ -119,21 +119,29 @@ describe('Bar line', () => {
       expect(renderBar({ ...view, instrumental: null }, {})).to.not.contain('\u{f067d}');
     });
 
+    it('should let polybar cut only the title and artist', () => {
+      const line = renderBar({ ...view, liked: true }, {});
+      expect(line.match(/%\{S\}(.*)%\{S-\}/)[1]).to.equal('Fade Into You - Mazzy Star');
+      expect(renderBar({ ...view, title: '', artist: '' }, {})).to.not.contain('%{S');
+    });
+
     it('should dim a paused song and show the pause glyph before it', () => {
       expect(renderBar({ ...view, state: 'paused' }, {})).to.contain(
-        `${star(colors.paused, glyphs.pause)} %{F${colors.paused}}Fade`
+        `${star(colors.paused, glyphs.pause)} %{F${colors.paused}}%{S}Fade`
       );
     });
 
     it('should leave out the time for an unknown length, and the dash without an artist', () => {
       const line = renderBar({ ...view, artist: '', remaining: null }, {});
-      expect(line).to.equal(`${icon('spotify')} %{F${colors.text}}Fade Into You%{F-}`);
+      expect(line).to.equal(`${icon('spotify')} %{F${colors.text}}%{S}Fade Into You%{S-}%{F-}`);
     });
 
     it('should cut a title over bar.titleLength (40) and keep the artist after it', () => {
       const title = 'A Very Long Song Title That Goes On and On Forever';
       const line = renderBar({ ...view, title }, {});
-      expect(line).to.contain(`%{F${colors.text}}${title.slice(0, 39)}… - Mazzy Star%{F-}`);
+      expect(line).to.contain(
+        `%{F${colors.text}}%{S}${title.slice(0, 39)}… - Mazzy Star%{S-}%{F-}`
+      );
       expect(renderBar({ ...view, title }, { bar: { titleLength: 10 } })).to.contain(
         'A Very Lo… - Mazzy Star'
       );
@@ -146,7 +154,7 @@ describe('Bar line', () => {
     it('should take colors and length from config.bar over the defaults', () => {
       const line = renderBar(view, { bar: { maxLength: 5, colors: { spotify: '#123456' } } });
       expect(line).to.contain('%{F#123456}');
-      expect(line).to.contain(`%{F${colors.text}}Fade…%{F-}`);
+      expect(line).to.contain(`%{F${colors.text}}%{S}Fade…%{S-}%{F-}`);
     });
   });
 });

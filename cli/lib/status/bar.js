@@ -91,9 +91,13 @@ const barText = (text, length) =>
     .replace(/\s+…$/, '…')
     .replace(/%\{/g, '% {');
 
+// text polybar may cut when the bar is short of room (the polybar fork, 3.7.2-nh.54 or later)
+const shrinkable = text => (text ? `%{S}${text}%{S-}` : '');
+
 /**
  * The polybar line of a track: its player, a pause glyph when paused, the title and artist, the time
- * left, a piano for an instrumental, the heart when in Liked Songs, and the library star.
+ * left, a piano for an instrumental, the heart when in Liked Songs, and the library star. Only the title and artist
+ * are cut by a bar short of room.
  * view: { source, state, title, artist, remaining, instrumental, liked, inLibrary, rating }; null renders nothing.
  */
 const renderBar = (view, config) => {
@@ -109,7 +113,7 @@ const renderBar = (view, config) => {
   return _.compact([
     paint(colors[view.source], glyphs[view.source]),
     paused ? paint(colors.paused, glyphs.pause) : '',
-    paint(paused ? colors.paused : colors.text, barText(name, maxLength)),
+    paint(paused ? colors.paused : colors.text, shrinkable(barText(name, maxLength))),
     time ? paint(colors.time, time) : '',
     view.instrumental ? paint(colors.instrumental, glyphs.instrumental) : '',
     view.liked ? paint(colors.heart, glyphs.heart) : '',
