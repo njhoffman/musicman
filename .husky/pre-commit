@@ -1,12 +1,34 @@
-# staged .js files under the paths pnpm format covers must be formatted: the commit stops and lists them
-# (run pnpm format, stage them again). Checks only, never rewrites what was staged.
+# staged .js files under the paths pnpm format covers must be formatted and pass eslint: the commit stops
+# and lists them (fix them, stage them again). What is staged is checked, never rewritten.
 files=$(git diff --cached --name-only --diff-filter=ACMR |
   grep -E '^((cli/(lib|test|scripts)|common/(config|mpd)|scripts)/.+|eslint\.config)\.js$' |
   grep -v '^cli/test/data/' || true)
 [ -z "$files" ] && exit 0
+bin="$(git rev-parse --show-toplevel)/node_modules/.bin"
+failed=""
+for file in $files; do
+  # the staged version, which can differ from the one in the working tree
+  if ! git show ":$file" | "$bin/prettier" --stdin-filepath "$file" --check >/dev/null 2>&1; then
+    failed="$failed $file"
+  fi
+done
+if [ -n "$failed" ]; then
+  echo "pre-commit: these staged files are not formatted (pnpm format, then stage them again):" >&2
+  # shellcheck disable=SC2086
+  printf '  %s\n' $failed >&2
+  exit 1
+fi
+# eslint reads the working tree: a file with unstaged changes is checked as it will be committed
 # shellcheck disable=SC2086
-pnpm exec prettier --check $files >/dev/null 2>&1 && exit 0
-echo "pre-commit: these staged files are not formatted (pnpm format, then stage them again):" >&2
+unstaged=$(git diff --name-only -- $files)
+whole=""
+for file in $files; do
+  if printf '%s\n' "$unstaged" | grep -qxF "$file"; then
+    git show ":$file" | "$bin/eslint" --stdin --stdin-filename "$file" || exit 1
+  else
+    whole="$whole $file"
+  fi
+done
+[ -z "$whole" ] && exit 0
 # shellcheck disable=SC2086
-pnpm exec prettier --list-different $files >&2
-exit 1
+"$bin/eslint" $whole

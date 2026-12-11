@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The pre-commit hook checks what is staged, with prettier and eslint; unused tooling files are gone.
+
 ## [1.132.2] - 2026-12-11
 
 ### Fixed

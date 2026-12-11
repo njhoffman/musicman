@@ -875,14 +875,14 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       as it was just before a change").
 - [ ] **Push snapshots are never deleted.** (p3) [chore] (added 2026-12-11) 138 MB in `.musicman/spotify`,
       9.5 MB per push, copied by `sync --backup`. Compress them, or keep those of the runs in the history.
-- [ ] **Slow and timing based tests.** (p3) [test] (added 2026-12-11) `commands/sync.spec.js:175` waits 7.5
+- [~] **Slow and timing based tests.** (p3) [test] (added 2026-12-11) `commands/sync.spec.js:175` waits 7.5
       s for real retries, `notify/notification.spec.js:482` asserts under 150 ms, `ui/app.spec.js` waits for
       real debounces. Pass the delays in.
-- [ ] **Dead tooling files, and hooks that check too little.** (p3) [chore] (added 2026-12-11) `.huskyrc.js`,
+- [x] **Dead tooling files, and hooks that check too little.** (p3) [chore] (added 2026-12-11) (done 2026-12-11 12:51) `.huskyrc.js`,
       `.bin/prePushVersion.sh` (bumps and pushes by itself), `common/config/.eslintrc` and `.eslintignore`
       are read by nothing. The pre-commit hook formats the working copy rather than what is staged, and
       nothing runs eslint.
-- [ ] **The last 7 security alerts (moderate).** (p3) [chore] (added 2026-12-11) `rimraf` and `copy-dir`
+- [~] **The last 7 security alerts (moderate).** (p3) [chore] (added 2026-12-11) `rimraf` and `copy-dir`
       (`cli/test/utils.js`) can be `fs.rmSync` and `fs.cpSync`; `pretty-error` can be Node's own error
       output; c8's wait for a release. None is reachable (checked 2026-12-11).
 - [ ] **Smaller errors in the docs.** (p3) [docs] (added 2026-12-11) README and the manpage say bare
