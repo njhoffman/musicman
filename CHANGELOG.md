@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.121.0] - 2026-12-10
+
 ### Added
 
 - `analyze.moodthemes.synonyms`: mood labels that are a tag of the library by another name; the menu suggests that
@@ -2198,7 +2200,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.120.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.121.0...HEAD
+[1.121.0]: https://github.com/njhoffman/musicman/compare/v1.120.0...v1.121.0
 [1.120.0]: https://github.com/njhoffman/musicman/compare/v1.119.0...v1.120.0
 [1.119.0]: https://github.com/njhoffman/musicman/compare/v1.118.3...v1.119.0
 [1.118.3]: https://github.com/njhoffman/musicman/compare/v1.118.2...v1.118.3
