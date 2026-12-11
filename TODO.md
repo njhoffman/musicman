@@ -753,7 +753,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       (`cli/lib/history/undo.js:433`) does not look at what failed or was held back, and tags of a trashed
       copy are planned as missing before its file moves back. Plan the tags after the moves, mark the run
       undone only when all of it was, and let `--force` retry.
-- [~] **`check --fix` can trash a numbered copy without keeping its rating.** (p2) [bug] (added 2026-12-11)
+- [x] **`check --fix` can trash a numbered copy without keeping its rating.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:35)
       An unrated `Song.mp3` and a rated `Song.1.mp3` with the same audio in an Unrated album give no copy to
       keep (`planGroup`, `cli/lib/check/duplicates.js`), and the rating is merged only into one. Keep the
       original.

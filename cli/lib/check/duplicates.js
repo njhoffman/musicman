@@ -192,7 +192,9 @@ const planGroup = (files, { audio = item => item.audio || null } = {}) => {
     top = rated;
   }
   if (top.length < 2) {
-    return plan(_.get(top, [0, 'path'], null));
+    // without one in a Singles folder, the only copy left is the one kept
+    const [only] = top.length > 0 ? top : members.length === 1 ? members : [];
+    return plan(_.get(only, 'path', null));
   }
   // closest to its own title, then (when those tie) to the Spotify artist and title
   const named = _.orderBy(

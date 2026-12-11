@@ -284,6 +284,14 @@ describe('Duplicates repair', () => {
         .empty;
     });
 
+    it('should keep the original of a numbered copy in an Unrated album, for its rating', () => {
+      const original = 'Unrated/A/2000 - Album/01 - Song.mp3';
+      const numbered = 'Unrated/A/2000 - Album/01 - Song.1.mp3';
+      expect(
+        planGroup([song(original, 1, 'aa'), { ...song(numbered, 9, 'aa'), rating: 4 }])
+      ).to.deep.include({ keep: original, trash: [numbered] });
+    });
+
     it('should read audio hashes only where a rule needs them, and keep them on the files', () => {
       const read = [];
       const hash = file => {
@@ -526,6 +534,28 @@ describe('Duplicates repair', () => {
       ).to.deep.equal([kept]);
       // listed for its Spotify track, which sync removes from the playlists
       expect([...excludedTracks(db)]).to.deep.equal([['track1', copy]]);
+    });
+
+    it('should restore the tags of a trashed copy with its file', async () => {
+      beginJournal({
+        run: { id: 'r0', command: 'edit', args: ['edit'], startedAt: new Date() },
+        config,
+        db
+      });
+      const before = NodeId3.read(abs(copy)).raw.TIT2;
+      rewriteTags(abs(copy), raw => ({ ...raw, TIT2: 'In the run' }));
+      await applyDuplicates({ db, config, groups: plan(), runId: 'r0', beet });
+      endJournal();
+      expect(fs.existsSync(abs(copy))).to.be.false;
+      beginJournal({
+        run: { id: 'r1', command: 'undo', args: ['undo'], startedAt: new Date() },
+        config,
+        db
+      });
+      const { complete } = await applyUndo({ db, config, plan: undoPlan('r0'), beet });
+      endJournal();
+      expect(complete).to.be.true;
+      expect(NodeId3.read(abs(copy)).raw.TIT2).to.equal(before);
     });
 
     it('should drop a copy not picked from the library and keep its file, until undone', async () => {
