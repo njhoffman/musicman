@@ -14,6 +14,12 @@ const connectMpd = ({ port, host }, { timeout = 2000 } = {}) =>
       reject(new Error(`timed out connecting to ${host}:${port}`));
     }, timeout);
 
+    // MPD may hang up without greeting
+    mpdClient.on('end', () => {
+      clearTimeout(timer);
+      reject(new Error(`${host}:${port} closed the connection`));
+    });
+
     mpdClient.on('error', err => {
       clearTimeout(timer);
       reject(err);

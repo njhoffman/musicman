@@ -415,8 +415,9 @@ const watchSpotify = (
           : `playerctl failed: ${err.message}`
       );
     });
-    child.on('close', code => {
-      if (stopped || code === null) {
+    child.on('close', () => {
+      // started again however it ended, also by a signal (code null)
+      if (stopped) {
         return;
       }
       setTimeout(() => !stopped && start(), restart);

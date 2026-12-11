@@ -667,8 +667,13 @@ describe('Notify Daemon', () => {
       children[0].emit('close', 0);
       await new Promise(resolve => setTimeout(resolve, 10));
       expect(children).to.have.length(2);
+      // ended by a signal, too
+      children[1].emit('close', null);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(children).to.have.length(3);
       stop();
-      expect(children).to.have.length(2);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(children).to.have.length(3);
     });
   });
 

@@ -31,6 +31,7 @@ class MpdClient extends BaseClient {
       client.receive(data);
     });
     client.socket.on('close', () => {
+      client.handleClose();
       client.emit('end');
     });
     client.socket.on('error', err => {

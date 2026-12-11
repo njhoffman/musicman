@@ -22,6 +22,8 @@ All notable changes to this project are documented in this file. The format is b
 - `musicman youtube` takes words that look like a video id (`bruce springsteen`) for a search.
 - `musicman ui` no longer stops on a malformed address or a file it cannot read, and closes the files of
   requests the browser gives up.
+- The notify daemon no longer freezes when MPD drops its connection or stops answering.
+- Spotify notifications and scrobbles go on when playerctl is ended by a signal.
 
 ## [1.132.0] - 2026-12-11
 

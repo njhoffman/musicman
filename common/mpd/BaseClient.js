@@ -10,6 +10,9 @@ class BaseClient extends EventEmitter {
     this.buffer = '';
     this.msgHandlerQueue = [];
     this.idling = false;
+    this.closed = false;
+    // how long MPD may take to answer a command
+    this.commandTimeout = 30000;
   }
 
   noop(err) {
@@ -21,15 +24,42 @@ class BaseClient extends EventEmitter {
   sendCommand(command, callback) {
     const self = this;
     assert.ok(self.idling);
-    self.send('noidle\n');
-    self.sendWithCallback(command, callback || this.noop);
-    self.sendWithCallback('idle', (err, msg) => {
-      self.handleIdleResultsLoop(err, msg);
+    if (!self.closed) {
+      self.send('noidle\n');
+    }
+    const done = callback || (err => self.noop(err));
+    // a silent MPD would keep the caller waiting forever: the connection is given up, which fails it
+    const timer = setTimeout(() => self.socket.destroy(), self.commandTimeout);
+    self.sendWithCallback(command, (err, msg) => {
+      clearTimeout(timer);
+      done(err, msg);
     });
+    self.sendIdle();
+  }
+
+  // asks to be told of changes; no one waits for the answer, so it does not fail with the connection
+  sendIdle() {
+    const told = (err, msg) => this.handleIdleResultsLoop(err, msg);
+    told.idle = true;
+    this.sendWithCallback('idle', told);
+  }
+
+  // fails the commands a connection that closed will not answer any more
+  handleClose() {
+    this.closed = true;
+    const waiting = this.msgHandlerQueue.filter(({ idle }) => !idle);
+    this.msgHandlerQueue = [];
+    waiting.forEach(handler => handler(new Error('MPD closed the connection')));
   }
 
   sendWithCallback(cmd, cb) {
-    this.msgHandlerQueue.push(cb || this.noop);
+    if (this.closed) {
+      if (!cb.idle) {
+        process.nextTick(() => cb(new Error('MPD closed the connection')));
+      }
+      return;
+    }
+    this.msgHandlerQueue.push(cb);
     this.send(`${cmd}\n`);
   }
 
@@ -45,9 +75,7 @@ class BaseClient extends EventEmitter {
     }
     self.handleIdleResults(msg);
     if (self.msgHandlerQueue.length === 0) {
-      self.sendWithCallback('idle', (cbErr, cbMsg) => {
-        self.handleIdleResultsLoop(cbErr, cbMsg);
-      });
+      self.sendIdle();
     }
   }
 
@@ -86,14 +114,15 @@ class BaseClient extends EventEmitter {
 
   handleMessage(err, msg) {
     const handler = this.msgHandlerQueue.shift();
-    handler(err, msg);
+    // an answer after the connection was given up
+    if (handler) {
+      handler(err, msg);
+    }
   }
 
   setupIdling() {
     const self = this;
-    self.sendWithCallback('idle', (err, msg) => {
-      self.handleIdleResultsLoop(err, msg);
-    });
+    self.sendIdle();
     self.idling = true;
     self.emit('ready');
   }

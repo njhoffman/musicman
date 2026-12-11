@@ -54,6 +54,61 @@ describe('MPD Client', () => {
     });
   });
 
+  describe('a connection MPD drops', () => {
+    const net = require('net');
+    const { connectMpd } = require('./mpd.js');
+    // an MPD that does what answer says with each connection once it got a command
+    const serve = async (greeting, answer) => {
+      const server = net.createServer(socket => {
+        socket.on('error', () => {});
+        if (greeting === null) {
+          socket.destroy();
+          return;
+        }
+        socket.write(greeting);
+        socket.on('data', data => String(data).includes('status') && answer(socket));
+      });
+      await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+      return { config: { host: '127.0.0.1', port: server.address().port }, server };
+    };
+    const failure = promise =>
+      promise.then(
+        () => null,
+        err => err.message
+      );
+
+    it('should fail the command that waits, and the ones after it', async () => {
+      const { config, server } = await serve('OK MPD 0.23.5\n', socket => socket.destroy());
+      const waiting = await connectMpd(config);
+      expect(await failure(waiting.sendCommandAsync('status'))).to.equal(
+        'MPD closed the connection'
+      );
+      const client = await connectMpd(config);
+      client.socket.destroy();
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(await failure(client.sendCommandAsync('status'))).to.equal(
+        'MPD closed the connection'
+      );
+      server.close();
+    });
+
+    it('should give up on a command MPD does not answer', async () => {
+      const { config, server } = await serve('OK MPD 0.23.5\n', () => {});
+      const client = await connectMpd(config);
+      client.commandTimeout = 10;
+      expect(await failure(client.sendCommandAsync('status'))).to.equal(
+        'MPD closed the connection'
+      );
+      server.close();
+    });
+
+    it('should fail to connect when MPD hangs up at once', async () => {
+      const { config, server } = await serve(null);
+      expect(await failure(connectMpd(config))).to.match(/closed the connection|ECONNRESET/);
+      server.close();
+    });
+  });
+
   describe('connectMpd timeout', () => {
     it('should reject and close the socket when MPD does not respond', async () => {
       const clock = sinon.useFakeTimers();

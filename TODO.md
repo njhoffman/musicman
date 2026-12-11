@@ -769,12 +769,12 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `pushSong` (`cli/lib/sync/song.js:131`) asks `cachedIn` for the library's track id only, so another
       release (same ISRC) in the playlist is not seen; `syncPlan` does see it. 383 such pairs on 2026-12-11,
       from whatever cause. Compare by ISRC.
-- [~] **MPD closing a connection mid command freezes the notify daemon.** (p2) [bug] (added 2026-12-11)
+- [x] **MPD closing a connection mid command freezes the notify daemon.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:27)
       Nothing rejects a pending command when the socket ends, and only the connect has a time limit
       (`mpdCommand`, `cli/lib/player/players.js`), so the bar, notification or scrobble queue waiting for it
       stops until a restart, with nothing logged. Reject the queued handlers on close, and time each command
       out.
-- [~] **playerctl ended by a signal is never started again.** (p2) [bug] (added 2026-12-11) `cli/lib/notify/notification.js:419`
+- [x] **playerctl ended by a signal is never started again.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:27) `cli/lib/notify/notification.js:419`
       takes `code === null` for a stop, so Spotify notifications and scrobbles end until the daemon
       restarts. Return only when `stopped`.
 - [ ] **The menu waits for Spotify's Web API before it opens.** (p2) [perf] (added 2026-12-11) `draw` awaits
