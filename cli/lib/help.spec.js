@@ -190,6 +190,12 @@ describe('Help and Version', () => {
       });
     });
 
+    it('should list every check in the description of check', () => {
+      const { checkNames } = require('./check/index.js');
+      const check = all.find(({ name }) => name === 'check');
+      expect(check.details).to.include(`Checks: ${checkNames.join(', ')}.`);
+    });
+
     it('should wrap a description in its column and lose no words', () => {
       const lines = help(['sync', '--help'], { env: { COLUMNS: '70' } }).split('\n');
       const first = lines.find(line => line.startsWith('  -N, --reject'));

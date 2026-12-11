@@ -106,11 +106,29 @@ const artistFolders = beets => {
   return _.uniq(_.compact(folders));
 };
 
+/**
+ * The album the singles of each grouping are filed under: the genre folder before Singles in the path
+ * rule of a grouping:*.Singles (Rated/Electronica/Downbeat & Chillout/Singles/...), with Singles after
+ * it: { 'Downbeat.Singles': 'Downbeat & Chillout Singles' }.
+ */
+const singlesAlbums = beets =>
+  _.fromPairs(
+    _.compact(
+      _.map(_.get(beets, 'paths', {}), (template, key) => {
+        const grouping = (/^grouping:(.+\.Singles)$/.exec(key) || [])[1];
+        const segments = `${template}`.split('/');
+        const at = segments.indexOf('Singles');
+        return grouping && at > 0 ? [grouping, `${segments[at - 1]} Singles`] : null;
+      })
+    )
+  );
+
 module.exports = {
   artistFolders,
   beetsLayouts,
   isSingle,
   pathLayouts,
+  singlesAlbums,
   songLayout,
   templatePattern
 };

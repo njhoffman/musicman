@@ -27,6 +27,7 @@ something. The command exits 1 when any did, so it can run from cron or a hook.
 | `duplicates` | database | the same song in more than one file (below)                                                    |
 | `rare`       | database | context, mood, and picks values at most `check.rareCount` (3) songs use, with a close spelling |
 | `artwork`    | database | songs without an embedded cover, with the Spotify album image when matched; singles still on the default image (`library.defaultCover`); songs whose embedded cover is broken (not a JPEG or PNG any program can show, read from the file's tag); covers of their own under `check.coverMinSize` (500) pixels on the shortest side, when a larger one is known |
+| `singles`    | database | singles (a `*.Singles` grouping) whose album is a collection name off the `<Genre> Singles` scheme |
 | `exclusive`  | database | songs and Spotify tracks in more than one rating or grouping playlist (below)                  |
 
 Database checks query `song_tags`, which holds every populated frame of every file, so they are as current
@@ -82,6 +83,7 @@ understand, and the database is updated after. The run is archived like other ch
 | `multi`      | writes the field without empty or padded items, each item once                                    |
 | `case`       | writes each value in its most used casing                                                         |
 | `artwork`    | embeds the Spotify album cover (`sp_album_image`, downloaded once per album) as the front cover, also over the default image of a matched single; an unmatched single without a cover gets the default image; a broken cover is replaced by the folder's cover image (`cover.jpg`, `folder.jpg`, ...) or the Spotify album image, whichever has more pixels (the folder's when they tie or the download fails); a low resolution cover the same way, only when the replacement is larger. A song in an album folder gets the Spotify image most of the folder's songs are matched to, so one matched to a single or a compilation keeps the album's cover |
+| `singles`    | writes the album named after the grouping's genre folder in the beets layout: `grouping:Downbeat.Singles` files under `Rated/Electronica/Downbeat & Chillout/Singles/`, so its singles get `Downbeat & Chillout Singles`. Only collection names are renamed (none, `Unsorted Singles`, `Handpicked ...`, another `... Singles`, a genre folder's name); a single keeping the title of its own album is left alone. The beets rule `album:Unsorted Singles` still files unrated singles, since the grouping rules come first |
 | `drift`      | updates the database for the target (`db --update`)                                               |
 
 What a repair cannot decide is listed as left for you and not changed: two spellings of a name with

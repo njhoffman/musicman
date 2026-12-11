@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `check --only=singles` reports singles whose album is a collection name off the `<Genre> Singles` scheme
+  (`Handpicked Indie Rock`, `Unsorted Singles`, ...), named after the genre folder of the grouping in the
+  beets layout (`Downbeat & Chillout Singles`); `check --fix` writes it. Singles keeping the title of their
+  own album are left alone.
+
 ### Changed
 
 - Faster start: a command loads only its own code (and help, manpage and completion only when asked for),

@@ -668,6 +668,45 @@ describe('check --fix', () => {
     });
   });
 
+  describe('singles', () => {
+    it('should plan and write the album the singles check names', async () => {
+      const db = openDatabase(':memory:');
+      const { lastInsertRowid: id } = db
+        .prepare("INSERT INTO songs (path, mtime, size) VALUES ('a.mp3', 1, 1)")
+        .run();
+      const plan = await planFixes({
+        db,
+        config: { mpd: { baseDirectory: '/music' } },
+        results: [
+          { name: 'singles', findings: [{ file: 'a.mp3', album: 'Downbeat & Chillout Singles' }] }
+        ],
+        songs: [{ id, path: 'a.mp3' }],
+        readRaw: () => ({ TALB: 'Unsorted Singles' })
+      });
+      db.close();
+      expect(plan.files).to.deep.equal([
+        {
+          file: 'a.mp3',
+          changes: [{ check: 'singles', text: "album to 'Downbeat & Chillout Singles'" }]
+        }
+      ]);
+      const tags = {};
+      const { written } = await applyFixes({
+        config: { mpd: { baseDirectory: '/music' } },
+        plan,
+        write: (file, change) => {
+          tags[file] = change({ TALB: 'Unsorted Singles', TIT2: 'Song' });
+          return true;
+        }
+      });
+      expect(written).to.deep.equal(['/music/a.mp3']);
+      expect(tags['/music/a.mp3']).to.include({
+        TALB: 'Downbeat & Chillout Singles',
+        TIT2: 'Song'
+      });
+    });
+  });
+
   describe('planFixes', () => {
     it('should read only the checked songs holding a frame some repair is about', async () => {
       const db = openDatabase(':memory:');

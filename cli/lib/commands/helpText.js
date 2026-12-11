@@ -502,7 +502,7 @@ module.exports = {
   check: {
     description: 'Report library problems: drift, duplicates, names, ratings, encoding',
     details:
-      'Checks: drift, unreadable, frames, names, standard, spotify-id, multi, case, rare, rating, encoding, duplicates, artwork, exclusive.',
+      'Checks: drift, unreadable, frames, names, standard, spotify-id, multi, case, rare, rating, encoding, duplicates, artwork, singles, exclusive.',
     usage: [
       'musicman check [TARGET] [switches]',
       'musicman check --fix [--dry-run | --yes] [--trash-only]',
@@ -512,7 +512,7 @@ module.exports = {
     switchHelp: {
       only: 'Run only these checks, comma-separated (see Description)',
       format: 'Output format (default, json; default: default)',
-      fix: 'Repair field names, duplicated standard frames, leftover Spotify ids, multi values, case and drift, after asking',
+      fix: 'Repair field names, duplicated standard frames, leftover Spotify ids, multi values, case, drift, covers and singles albums, after asking',
       'dry-run': 'With --fix or --pick, show the plan without changing anything',
       yes: 'With --fix, repair without asking first, also without a terminal',
       'trash-only': 'With --fix, repair only the duplicates that go to the trash',

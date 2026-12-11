@@ -189,7 +189,7 @@ Reviewed: 2026-12-11
       artwork a file came with is kept; rejecting a linked single puts the default image back; `check --fix`
       does the backlog and gives unmatched singles without a cover the default image; status, notifications
       and the menu show `sp_album` for singles played from MPD. The album tag stays the genre group.
-- [~] **Name the singles albums `<Genre> Singles`.** (p3) [chore] (added 2026-11-22) the album tag of singles groups them by genre
+- [x] **Name the singles albums `<Genre> Singles`.** (p3) [chore] (added 2026-11-22) (done 2026-12-11 17:44) the album tag of singles groups them by genre
       but is named inconsistently: "Handpicked Indie-Rock", "Handpicked Indie Rock", "Indietronica &
       Trip-Hop" (69 files), "Unsorted Singles". Rename to one scheme, e.g. "Pop-Rock Singles", from the
       grouping (`grouping:PopRock.Singles`), with a `check` that reports singles off the scheme and a fix

@@ -5,6 +5,13 @@ const { excludedPaths } = require('../db/exclusions.js');
 const library = require('./library.js');
 const { exclusive } = require('./playlists.js');
 const { fileChecks } = require('./files.js');
+const { singles } = require('./singles.js');
+
+// the beets config of sync.beetsConfig (null without one); spotify/beets.js loads on use
+const beetsConfig = config => {
+  const file = _.get(config, 'sync.beetsConfig');
+  return file ? require('../spotify/beets.js').readBeetsConfig(file) : null;
+};
 
 /**
  * The checks of musicman check, in report order. db checks query the library database, files checks
@@ -93,6 +100,13 @@ const checks = [
     description:
       'songs without an embedded cover or with a broken one, singles still on the default image',
     run: library.artwork
+  },
+  {
+    name: 'singles',
+    source: 'db',
+    unit: 'file',
+    description: 'singles whose album is not named <Genre> Singles',
+    run: ({ db, config, songs }) => singles({ db, config, songs, beets: beetsConfig(config) })
   },
   {
     name: 'exclusive',

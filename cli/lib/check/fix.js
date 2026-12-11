@@ -16,7 +16,16 @@ const fixableCover = finding =>
     ? Boolean(finding.replace.folder || finding.replace.image)
     : Boolean(finding.image || finding.cover === 'default');
 
-const fixableChecks = ['drift', 'names', 'standard', 'spotify-id', 'multi', 'case', 'artwork'];
+const fixableChecks = [
+  'drift',
+  'names',
+  'standard',
+  'spotify-id',
+  'multi',
+  'case',
+  'artwork',
+  'singles'
+];
 
 const leftoverDescription = leftoverSpotifyFrame.slice(5);
 const sameText = (a, b) => `${a}`.trim() === `${b}`.trim();
@@ -244,8 +253,16 @@ const planFixes = async ({
       _.compact(_.map(select.all(frame), ({ song_id: id }) => checked.get(id)))
     ),
     ..._.map(_.get(_.find(results, { name: 'multi' }), 'findings', []), 'file'),
-    ..._.map(_.filter(artworkFindings, fixableCover), 'file')
+    ..._.map(_.filter(artworkFindings, fixableCover), 'file'),
+    ..._.map(_.get(_.find(results, { name: 'singles' }), 'findings', []), 'file')
   ]).sort();
+  // the album each single is renamed to (the singles check)
+  const albums = _.fromPairs(
+    _.map(_.get(_.find(results, { name: 'singles' }), 'findings', []), ({ file, album }) => [
+      file,
+      album
+    ])
+  );
   // the cover each song gets, by file: the Spotify album image URL, 'default' (library.defaultCover), or
   // for a broken cover { folder, image }, the larger of the two
   const covers = _.fromPairs(
@@ -279,6 +296,9 @@ const planFixes = async ({
             : 'embed the Spotify album cover'
       });
     }
+    if (albums[file]) {
+      planned.changes.push({ check: 'singles', text: `album to '${albums[file]}'` });
+    }
     if (planned.changes.length > 0) {
       files.push({ file, changes: planned.changes });
     }
@@ -297,7 +317,7 @@ const planFixes = async ({
         : 'no Spotify album image (not matched on Spotify)'
     })
   );
-  return { context, files, skipped, covers };
+  return { context, files, skipped, covers, albums };
 };
 
 /**
@@ -345,9 +365,10 @@ const applyFixes = async ({
             : 'no readable cover to replace the broken one'
         );
       }
+      const album = _.get(plan, ['albums', plan.files[i].file]);
       const result = write(file, raw => {
         const fixed = fixRaw(raw, plan.context).raw;
-        return apic ? { ...fixed, APIC: apic } : fixed;
+        return { ...fixed, ...(apic ? { APIC: apic } : {}), ...(album ? { TALB: album } : {}) };
       });
       if (result instanceof Error) {
         failed.push({ file: plan.files[i].file, error: result.message });
