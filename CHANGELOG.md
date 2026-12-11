@@ -43,6 +43,8 @@ All notable changes to this project are documented in this file. The format is b
 - The menu no longer waits more than a second or two for Spotify to answer before it opens.
 - A rating or tag key pressed in the menu as the song changes is dropped. It changed the next song.
 - The smart playlist builder keeps the draft when a filter cannot be searched for (`re:stacks`).
+- Local builds are published one at a time, from master only, never back to an older commit, and one still
+  running is kept.
 
 ## [1.132.0] - 2026-12-11
 

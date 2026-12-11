@@ -803,7 +803,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `getTarget` (`cli/lib/parser/target.js:15`) looks through the raw arguments: where a folder `a`
       exists, `playlist title:E -w a` writes over `default.m3u`. Parse the switches first. Also make the
       folder of a `-w "Folder/Name"` that does not exist, as documented.
-- [~] **Publishing a build has no lock.** (p2) [bug] (added 2026-12-11) Each commit starts
+- [x] **Publishing a build has no lock.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:40) Each commit starts
       `scripts/publish-local.sh` in the background, so of two close commits the slower one wins `current`,
       maybe the older; it also publishes from any branch. Pruning keeps 30 builds (16 hours' worth on
       2026-12-11) and can delete one a running `ui` or `analyze` still loads files from. Use `flock`, move
