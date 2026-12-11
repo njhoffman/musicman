@@ -258,6 +258,8 @@ musicman view -i rating,mood -x album       # --include and --exclude pick the c
 musicman view --format=csv                  # or json, html, oneline; --norecursive stays in the folder
 musicman stats [filters]                    # counts by rating, grouping, and the stats.multiFields
 musicman playlist mood:Calm -w Calm/Evening # an m3u of the songs found, under playlist.outputDirectory
+musicman history <file>                     # its rating and tag changes, oldest first (the playing song without one)
+musicman history <file> --put-back ID       # write the value that change replaced back
 ```
 
 Development: `pnpm install`, then `pnpm test` and `pnpm lint` from the root; `cli/CLAUDE.md` describes

@@ -288,6 +288,17 @@ module.exports = {
     alias: '-D',
     func: () => ({ restore: true })
   },
+  'put-back': {
+    description:
+      "With history, write the value a change replaced back to the song (the change's id)",
+    alias: '-pb',
+    value: 'id',
+    examples: ['--put-back 225748'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { putBack: optionList[i + 1] };
+    }
+  },
   export: {
     description:
       'Link the songs Spotify has no track for into sync.uploadDirectory: files/ for the phone, stage/ with the next playlist to drag them into in the desktop app',

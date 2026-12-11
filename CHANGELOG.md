@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman history <file>` lists a song's rating, tag and match changes from the change log, also past the
+  runs undo keeps (the playing song without a file); `--put-back ID` writes the value a change replaced
+  back.
+
 ## [1.133.1] - 2026-12-11
 
 ### Changed

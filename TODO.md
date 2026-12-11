@@ -890,7 +890,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       section "Side trips", and ignore as disabled; `cli/CLAUDE.md` lacks `lib/youtube/`; `pnpm download`
       and `daemon:install` run from `cli/` only; `view`, `stats`, `playlist`, `--recursive`, `--include`,
       `--exclude` and `--write` are in no doc.
-- [ ] **`musicman history <song>`.** (p3) [feature] (added 2026-12-11) The `changes` table holds every
+- [~] **`musicman history <song>`.** (p3) [feature] (added 2026-12-11) The `changes` table holds every
       rating and tag change since it was added, by song, never pruned (about 92 of the database's 216 MB),
       and nothing shows it. List a song's changes (when, from, to, which run) and put one back, also past
       the 50 runs undo keeps.
