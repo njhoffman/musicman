@@ -14,7 +14,13 @@ const {
   matchAlbum,
   searchAlbums
 } = require('../discography/download.js');
-const { albumArtists, albumSongs, findArtist, songsBy } = require('../discography/library.js');
+const {
+  albumArtists,
+  albumSongs,
+  findArtist,
+  singleArtists,
+  songsBy
+} = require('../discography/library.js');
 const { createMusicBrainz, missingReleases } = require('../discography/releases.js');
 const { pickWithFzf } = require('../output/fzf.js');
 const { readBeetsConfig } = require('../spotify/beets.js');
@@ -31,6 +37,32 @@ const describe = ({ year, title, type, songs }) =>
   ]).join('  ');
 
 const fzfLine = item => `${item.id}\t${chalk.hex('#5599BB')(item.artist)}  ${describe(item)}`;
+
+// a suggested artist: how many singles, and the albums the library has of them
+const describeSuggestion = ({ name, singles, albums }) =>
+  _.compact([
+    `${String(singles).padStart(3)}  ${chalk.hex('#5599BB')(name)}`,
+    albums ? dim(`(${plural(albums, 'album')} in the library)`) : null
+  ]).join('  ');
+
+/**
+ * --suggest: the artists with the most singles, listed; with --fzf the picked ones, whose albums are
+ * looked up next (null: nothing picked).
+ */
+const suggestArtists = (suggestions, { fzf, pick }) => {
+  const total = `${plural(suggestions.length, 'artist')} with 2 singles or more`;
+  if (!fzf) {
+    _.each(suggestions, artist => logger.info(describeSuggestion(artist)));
+    logger.info(total);
+    return null;
+  }
+  const keys = pick(
+    _.map(suggestions, (artist, i) => `${i}\t${describeSuggestion(artist)}`),
+    { prompt: 'artists', header: `${total}: Tab marks, Enter lists their albums` }
+  );
+  const picked = _.filter(suggestions, (artist, i) => keys.includes(String(i)));
+  return picked.length > 0 ? _.map(picked, artist => _.pick(artist, ['name', 'id'])) : null;
+};
 
 /** The artists asked for: that of the query, or every one with a directory of albums. */
 const artistsOf = async (query, { songs, musicbrainz }) => {
@@ -101,11 +133,31 @@ const discographyCommand = async ({
   if (open === openLibrary && !fs.existsSync(config.db.path)) {
     throw new Error(`No library database at ${config.db.path}, run: musicman db --update`);
   }
+  if (switches.suggest && query) {
+    throw new Error('--suggest takes no artist');
+  }
   const db = open(config);
   try {
     const musicbrainz = createClient({ db, refresh: Boolean(switches.refresh) });
     const songs = albumSongs(db, layouts(config));
-    const artists = await artistsOf(query, { songs, musicbrainz });
+    let artists;
+    if (switches.suggest) {
+      const limit = Number(switches.limit) > 0 ? Number(switches.limit) : Infinity;
+      const suggestions = _.take(singleArtists(db, layouts(config), songs), limit);
+      if (suggestions.length === 0) {
+        logger.info('No artist has 2 singles or more');
+        return { suggestions };
+      }
+      artists = suggestArtists(suggestions, { fzf: Boolean(switches.fzf), pick });
+      if (!artists) {
+        if (switches.fzf) {
+          logger.info('Nothing picked');
+        }
+        return { suggestions };
+      }
+    } else {
+      artists = await artistsOf(query, { songs, musicbrainz });
+    }
     const missing = [];
     for (const [i, { name, id }] of artists.entries()) {
       logger.progress(`Looking up ${name} (${i + 1}/${artists.length})`);
@@ -196,10 +248,15 @@ module.exports = {
   description: 'List the albums by an artist that the library lacks, and download them',
   usage: [
     'musicman discography [artist] [--ep] [--live] [--fzf] [--dry-run] [--refresh]',
-    '                                               without an artist, every one with a directory of albums'
+    '                                               without an artist, every one with a directory of albums',
+    'musicman discography --suggest [--limit N] [--fzf] the artists with the most singles; with --fzf,',
+    '                                               the albums of the picked ones'
   ].join('\n'),
-  switches: ['ep', 'live', 'fzf', 'dry-run', 'refresh'],
+  switches: ['suggest', 'limit', 'ep', 'live', 'fzf', 'dry-run', 'refresh'],
   switchHelp: {
+    suggest:
+      'The artists with the most singles in the library, by how many; with --fzf, pick some to list their albums',
+    limit: 'With --suggest, how many artists at most',
     ep: 'EPs too',
     live: 'Live albums too',
     fzf: 'Pick some in fzf to download from YouTube Music and import unrated',

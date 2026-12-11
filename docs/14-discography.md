@@ -6,6 +6,8 @@ musicman discography                     # those of every artist with a director
 musicman discography --ep --live         # EPs and live albums too
 musicman discography Radiohead --fzf     # pick some to download
 musicman discography --fzf --dry-run     # only look the picked ones up on YouTube Music
+musicman discography --suggest           # the artists with the most singles in the library
+musicman discography --suggest --fzf     # pick some, then their albums to download
 ```
 
 What an artist released comes from MusicBrainz, by the artist id in the songs' tags, else by name. Compilations,
@@ -15,6 +17,15 @@ week (`--refresh` asks again).
 
 An album is in the library when a song in an album's folder carries its MusicBrainz release group id, or its title when
 the songs carry no such id. Songs of it that are only there as singles do not count, but are told next to it.
+
+## Artists to look into
+
+`--suggest` lists the artists of the singles in the library (songs a beets path rule without `$album` files), by how
+many, most first, from the database alone: no MusicBrainz lookup. A single counts for its lead artist: its first
+MusicBrainz artist id, else the credit without its featured artists (`20syl feat. Oddisee` counts for 20syl). Artists
+with fewer than 2 singles are left out; `--limit N` keeps the first N. An artist with albums in the library already says
+how many. With `--fzf`, Tab marks artists and Enter looks up the albums of the marked ones, which are then picked to
+download as below (`--ep`, `--live` and `--dry-run` apply).
 
 ## Downloading
 

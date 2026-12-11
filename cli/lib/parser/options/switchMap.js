@@ -271,6 +271,12 @@ module.exports = {
     alias: '-ep',
     func: () => ({ ep: true })
   },
+  suggest: {
+    description:
+      'discography: the artists with the most singles in the library, to look through their albums (with --fzf, pick some)',
+    alias: '-sg',
+    func: () => ({ suggest: true })
+  },
   live: {
     description: 'discography: live albums too',
     alias: '-lv',

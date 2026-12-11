@@ -1,7 +1,14 @@
 const { DatabaseSync } = require('node:sqlite');
 
 const { pathLayouts } = require('../beets/layout.js');
-const { albumArtists, albumSongs, findArtist, songsBy } = require('./library.js');
+const {
+  albumArtists,
+  albumSongs,
+  findArtist,
+  leadArtist,
+  singleArtists,
+  songsBy
+} = require('./library.js');
 
 const radiohead = 'a74b1b7f-71a5-4011-9441-d0b5e4122711';
 
@@ -63,5 +70,52 @@ describe('discography library', () => {
       'Pablo Honey'
     ]);
     expect(findArtist(songs, 'nobody')).to.equal(null);
+  });
+
+  describe('singleArtists', () => {
+    const layouts = pathLayouts({
+      'grouping:Rock.Artists':
+        'Rated/Rock/Artists/$albumartist/$albumtype/$year - $album/$track - $title',
+      'grouping:Rock.Singles': 'Rated/Rock/Singles/$artist - $title'
+    });
+    const single = (id, file, tags) => {
+      db.prepare('INSERT INTO songs VALUES (?, ?)').run(id, `Rated/Rock/Singles/${file}.mp3`);
+      Object.entries(tags).forEach(([frame, value]) =>
+        db.prepare('INSERT INTO song_tags VALUES (?, ?, ?)').run(id, frame, value)
+      );
+    };
+
+    it('should tell the lead artist of a credit', () => {
+      expect(leadArtist('20syl feat. Oddisee')).to.equal('20syl');
+      expect(leadArtist('Alex Cheatle featt. Star Slinger & Flume')).to.equal('Alex Cheatle');
+      expect(leadArtist('Above & Beyond ft Zoë')).to.equal('Above & Beyond');
+      expect(leadArtist('Above & Beyond')).to.equal('Above & Beyond');
+      expect(leadArtist(null)).to.equal('');
+    });
+
+    it('should count the singles of each lead artist, most first, with the albums held', () => {
+      const tycho = '11111111-1111-1111-1111-111111111111';
+      // Radiohead: song 2 above plus two here, one a collaboration
+      single(10, 'Radiohead - A', { TPE1: 'Radiohead' });
+      single(11, 'Radiohead - B', { TPE1: 'Radiohead feat. Someone' });
+      // Tycho: three, one untagged with an id, one credited under its other spelling but the same id
+      single(20, 'Tycho - A', { TPE1: 'Tycho', 'TXXX.MusicBrainz Artist Id': tycho });
+      single(21, 'Tycho - B', { TPE1: 'TYCHO' });
+      single(22, 'Tycho - C', {
+        TPE1: 'Tycho & Friends',
+        'TXXX.MusicBrainz Artist Id': `${tycho}/${radiohead}`
+      });
+      // one single only, and a various artists single: left out
+      single(30, 'Lone - A', { TPE1: 'Lone' });
+      single(31, 'VA - A', { TPE1: 'Various Artists' });
+      single(32, 'VA - B', { TPE1: 'Various Artists' });
+      expect(singleArtists(db, layouts, songs)).to.deep.equal([
+        { name: 'Radiohead', id: null, singles: 3, albums: 1 },
+        { name: 'Tycho', id: tycho, singles: 3, albums: 0 }
+      ]);
+      expect(singleArtists(db, layouts, songs, { min: 1 }).map(({ name }) => name)).to.include(
+        'Lone'
+      );
+    });
   });
 });

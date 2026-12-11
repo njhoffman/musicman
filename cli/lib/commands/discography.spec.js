@@ -1,3 +1,4 @@
+const _ = require('lodash');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -95,5 +96,62 @@ describe('discography command', () => {
     const { results } = await call(['Radiohead'], { fzf: true });
     expect(results.map(({ status }) => status)).to.deep.equal(['none', 'failed']);
     expect(process.exitCode).to.equal(1);
+  });
+
+  describe('--suggest', () => {
+    const singles = { 'grouping:Rock.Singles': 'Rated/Rock/Singles/$artist - $title' };
+    beforeEach(() => {
+      const { pathLayouts } = require('../beets/layout.js');
+      deps.layouts = () => pathLayouts(singles);
+      const db = openLibrary(config);
+      const add = (file, artist) => {
+        const { lastInsertRowid } = db
+          .prepare('INSERT INTO songs (path, mtime, size) VALUES (?, 1, 1)')
+          .run(`Rated/Rock/Singles/${file}.mp3`);
+        db.prepare("INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, 'TPE1', ?)").run(
+          lastInsertRowid,
+          artist
+        );
+      };
+      ['A', 'B', 'C'].forEach(title => add(`alt-J - ${title}`, 'alt-J'));
+      ['A', 'B'].forEach(title => add(`Feist - ${title}`, 'Feist feat. X'));
+      add('Lone - A', 'Lone');
+      db.close();
+    });
+
+    it('should list the artists with the most singles, without asking MusicBrainz', async () => {
+      const { suggestions, missing } = await call([], { suggest: true });
+      expect(suggestions).to.deep.equal([
+        { name: 'alt-J', id: null, singles: 3, albums: 0 },
+        { name: 'Feist', id: null, singles: 2, albums: 0 }
+      ]);
+      expect(missing).to.equal(undefined);
+      expect(deps.pick.called).to.equal(false);
+      expect((await call([], { suggest: true, limit: '1' })).suggestions).to.have.length(1);
+    });
+
+    it('should refuse an artist with --suggest', async () => {
+      const err = await call(['alt-J'], { suggest: true }).catch(e => e);
+      expect(err.message).to.equal('--suggest takes no artist');
+    });
+
+    it('should list the albums of the picked artists to download with --fzf', async () => {
+      // the first pick is of the artists (Feist, the second line), the next of their albums
+      deps.pick.onFirstCall().returns(['1']);
+      deps.pick.onSecondCall().returns(['2']);
+      const { missing, results } = await call([], { suggest: true, fzf: true });
+      expect(deps.pick.firstCall.args[0][1]).to.match(/^1\t.*Feist/);
+      expect(_.uniq(missing.map(({ artist }) => artist))).to.deep.equal(['Feist']);
+      expect(results.map(({ title, status }) => [title, status])).to.deep.equal([
+        ['Kid A', 'imported']
+      ]);
+    });
+
+    it('should stop when no artist is picked', async () => {
+      deps.pick.returns([]);
+      const result = await call([], { suggest: true, fzf: true });
+      expect(result.suggestions).to.have.length(2);
+      expect(deps.pick.calledOnce).to.equal(true);
+    });
   });
 });

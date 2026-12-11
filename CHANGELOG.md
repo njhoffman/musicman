@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman discography --suggest` lists the artists with the most singles in the library (by lead artist,
+  with the albums already held); with `--fzf`, the picked artists' missing albums are offered to download.
+  `--limit N` keeps the first N.
+
 ## [1.135.0] - 2026-12-11
 
 ### Added

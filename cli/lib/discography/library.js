@@ -101,4 +101,77 @@ const songsBy = (songs, { name, id }) =>
     song => (id && song.artistId === id) || (song.artist && nameKey(song.artist) === nameKey(name))
   );
 
-module.exports = { albumArtists, albumSongs, findArtist, nameKey, songsBy };
+// a credit without its featured artists: 20syl feat. Oddisee is 20syl
+const leadArtist = credit =>
+  _.trim(`${credit || ''}`.split(/\s+(?:feat|featt|ft|featuring)\.?\s+/i)[0]);
+
+/**
+ * The artists of the singles in the library (songs a beets path rule without $album files) by how many,
+ * most first: { name, id, singles, albums }. A single counts for its lead artist: the first MusicBrainz
+ * artist id, else the credit without its featured artists. albums is how many albums of the artist
+ * the library holds in an album directory (songs from albumSongs). Artists with fewer than min singles
+ * are left out.
+ */
+const singleArtists = (db, layouts, songs, { min = 2 } = {}) => {
+  const rows = db
+    .prepare(
+      `SELECT s.id, s.path, t.frame_id AS frame, t.value FROM songs s JOIN song_tags t ON t.song_id = s.id
+       WHERE t.value <> '' AND t.frame_id IN ('TPE1', 'TXXX.MusicBrainz Artist Id')`
+    )
+    .all();
+  const singles = _.filter(
+    _.map(_.groupBy(rows, 'id'), tags => ({
+      path: tags[0].path,
+      name: leadArtist(_.get(_.find(tags, { frame: 'TPE1' }), 'value')),
+      id:
+        _.first(idsOf(_.get(_.find(tags, { frame: 'TXXX.MusicBrainz Artist Id' }), 'value'))) ||
+        null
+    })),
+    ({ path, name }) => name && songLayout(layouts, path) === 'single'
+  );
+  // a name stands for the id its other singles have, so an untagged single joins them
+  const idOfName = _.mapValues(
+    _.groupBy(_.filter(singles, 'id'), ({ name }) => nameKey(name)),
+    named => mostCommon(_.map(named, 'id'))
+  );
+  // the albums held in album directories, by artist id and by name (songsBy, looked up once)
+  const held = _.filter(songs, ({ path, album }) => album && albumDirectory.test(path));
+  const byId = _.groupBy(_.filter(held, 'artistId'), 'artistId');
+  const byName = _.groupBy(_.filter(held, 'artist'), ({ artist }) => nameKey(artist));
+  const albumsOf = ({ name, id }) =>
+    _.uniq(
+      _.map([...((id && byId[id]) || []), ...(byName[nameKey(name)] || [])], ({ album }) =>
+        nameKey(album)
+      )
+    ).length;
+  const artists = _.map(
+    _.groupBy(singles, ({ id, name }) => id || idOfName[nameKey(name)] || nameKey(name)),
+    group => {
+      const artist = { name: mostCommon(_.map(group, 'name')), id: mostCommon(_.map(group, 'id')) };
+      return {
+        ...artist,
+        singles: group.length,
+        albums: albumsOf(artist)
+      };
+    }
+  );
+  return _.orderBy(
+    _.reject(
+      artists,
+      ({ id, name, singles: count }) =>
+        count < min || id === variousArtists || nameKey(name) === 'variousartists'
+    ),
+    ['singles', ({ name }) => _.toLower(name)],
+    ['desc', 'asc']
+  );
+};
+
+module.exports = {
+  albumArtists,
+  albumSongs,
+  findArtist,
+  leadArtist,
+  nameKey,
+  singleArtists,
+  songsBy
+};
