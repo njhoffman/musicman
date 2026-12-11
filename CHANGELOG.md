@@ -9,6 +9,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Changed
 
 - The pre-commit hook checks what is staged, with prettier and eslint; unused tooling files are gone.
+- The test suite runs in 28 s instead of 33 s, without assertions on timing.
 
 ### Removed
 

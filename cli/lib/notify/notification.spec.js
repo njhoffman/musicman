@@ -475,11 +475,10 @@ describe('Notify Daemon', () => {
         expect((await songNotice(mpdSong, { ...deps(), liked: async () => null })).liked).to.equal(
           true
         );
-        const slow = () => new Promise(resolve => setTimeout(() => resolve(false), 200));
-        const started = Date.now();
-        const late = await songNotice(mpdSong, { ...deps(), liked: slow, likedWait: 20 });
+        // an answer that never comes is not waited for
+        const never = () => new Promise(() => {});
+        const late = await songNotice(mpdSong, { ...deps(), liked: never, likedWait: 5 });
         expect(late.liked).to.equal(true);
-        expect(Date.now() - started).to.be.below(150);
       });
 
       it('should not ask Spotify about a track without an id, using the local likes', async () => {

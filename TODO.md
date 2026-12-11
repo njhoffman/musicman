@@ -875,7 +875,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       as it was just before a change").
 - [ ] **Push snapshots are never deleted.** (p3) [chore] (added 2026-12-11) 138 MB in `.musicman/spotify`,
       9.5 MB per push, copied by `sync --backup`. Compress them, or keep those of the runs in the history.
-- [~] **Slow and timing based tests.** (p3) [test] (added 2026-12-11) `commands/sync.spec.js:175` waits 7.5
+- [x] **Slow and timing based tests.** (p3) [test] (added 2026-12-11) (done 2026-12-11 12:52) `commands/sync.spec.js:175` waits 7.5
       s for real retries, `notify/notification.spec.js:482` asserts under 150 ms, `ui/app.spec.js` waits for
       real debounces. Pass the delays in.
 - [x] **Dead tooling files, and hooks that check too little.** (p3) [chore] (added 2026-12-11) (done 2026-12-11 12:51) `.huskyrc.js`,

@@ -3,6 +3,10 @@
 
 import { $, api, h, showMessage } from './dom.js';
 
+// what the page waits for: a search until the selection stops, a device Spotify does not know yet (the
+// tests shorten them)
+export const delays = { search: 400, device: 1000 };
+
 const pollMs = 15000;
 // while a download runs, so its progress moves
 const downloadPollMs = 3000;
@@ -1043,7 +1047,6 @@ const similarityLine = similarity =>
 
 // waits this long after a song is selected on the Not found tab before searching, so moving through
 // the list with j and k does not search for every song on the way
-const searchDelayMs = 400;
 let searchTimer = null;
 let searchCount = 0;
 
@@ -1211,7 +1214,7 @@ const scheduleSearch = () => {
     if (current && current.item.song.id === song.id && !searchOf(song)) {
       runSearch(song);
     }
-  }, searchDelayMs);
+  }, delays.search);
 };
 
 const selectedRow = () =>
@@ -1766,7 +1769,7 @@ const startTrack = async (deviceId, trackId) => {
     if (response.status !== 404 || attempt > 0) {
       throw new Error((body.error && body.error.message) || `Spotify answered ${response.status}`);
     }
-    await wait(1000);
+    await wait(delays.device);
   }
 };
 

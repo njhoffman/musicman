@@ -99,10 +99,11 @@ const logger = require('../utils/logger.js');
 const credentialSource = (env, name) => (env[name] ? 'environment' : 'config');
 
 // requests for the user (playlists, Liked Songs), paced like the lookups so a push is not rate limited
-const userClient = ({ credentials, file, fetchImpl, config }) =>
+const userClient = ({ credentials, file, fetchImpl, config, retries }) =>
   createClient({
     getToken: () => userAccessToken({ credentials, file, fetchImpl }),
     fetchImpl,
+    ...(retries === undefined ? {} : { retries }),
     requestsPerSecond: _.get(config, 'spotify.requestsPerSecond')
   });
 
@@ -116,7 +117,8 @@ const runLogin = async ({ credentials, file, fetchImpl, open, config }) => {
   });
   // the login is complete once the token is saved, looking up the user is only informational
   try {
-    const me = await userClient({ credentials, file, fetchImpl, config }).get('/me');
+    // asked once: the login does not wait for it
+    const me = await userClient({ credentials, file, fetchImpl, config, retries: 0 }).get('/me');
     logger.info(`Logged in to Spotify as ${me.display_name || me.id}, token saved to ${file}`);
     return { user: me.id };
   } catch (err) {

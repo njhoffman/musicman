@@ -249,6 +249,8 @@ describe('musicman ui page', () => {
     // a new instance of the module for each test
     loaded += 1;
     app = await import(`${appUrl}?test=${loaded}`);
+    app.delays.search = 5;
+    app.delays.device = 5;
     await app.ready;
     await settle();
   });
@@ -513,7 +515,7 @@ describe('musicman ui page', () => {
       click(tab('missing'));
       press('j');
       press('j');
-      await wait(500);
+      await wait(30);
       await settle();
       expect(searches().map(r => r.url)).to.deep.equal(['/api/spotify/search?song=7']);
       expect($('search').textContent).to.include('Nothing found');
@@ -523,7 +525,7 @@ describe('musicman ui page', () => {
     it('should show the results with their similarity, preview one, and accept one', async () => {
       click(tab('missing'));
       press('j');
-      await wait(500);
+      await wait(30);
       await settle();
       const items = all('#search .results li');
       expect(items.map(li => li.textContent)).to.deep.equal([
@@ -550,7 +552,7 @@ describe('musicman ui page', () => {
       });
       // the next song is selected and searched for in turn
       expect(app.state.selected).to.equal('7');
-      await wait(500);
+      await wait(30);
       await settle();
       expect(searches().map(r => r.url)).to.include('/api/spotify/search?song=7');
     });
@@ -558,7 +560,7 @@ describe('musicman ui page', () => {
     it('should search with the words typed, and offer the search for a review song too', async () => {
       press('j');
       expect($('search')).to.not.equal(null);
-      await wait(500);
+      await wait(30);
       expect(searches()).to.be.empty;
       routes['GET /api/spotify/search?song=2&q=beta+two'] = searchFixture('beta two');
       const input = $('search').querySelector('input');
@@ -575,7 +577,7 @@ describe('musicman ui page', () => {
       routes['GET /api/spotify/search?song=6'] = undefined;
       click(tab('missing'));
       press('j');
-      await wait(500);
+      await wait(30);
       await settle();
       expect($('search').textContent).to.include('Search failed: No route');
     });
@@ -698,7 +700,7 @@ describe('musicman ui page', () => {
       press('j');
       press('s');
       await settle();
-      await new Promise(resolve => setTimeout(resolve, 1100));
+      await new Promise(resolve => setTimeout(resolve, 30));
       await settle();
       expect(plays()).to.have.length(2);
       expect($('message').hidden).to.equal(true);
@@ -748,7 +750,7 @@ describe('musicman ui page', () => {
       press('j');
       press('s');
       expect($('message').textContent).to.equal('No search result to play yet');
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await new Promise(resolve => setTimeout(resolve, 30));
       await settle();
       press('s');
       await settle();
