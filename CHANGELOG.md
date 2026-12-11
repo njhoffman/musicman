@@ -34,6 +34,7 @@ All notable changes to this project are documented in this file. The format is b
 - `check --fix` keeps the rating of a numbered copy it trashes from an Unrated album.
 - A match rejected in review is removed from Spotify only where musicman added it.
 - The menu's push no longer adds a song whose other release is in the playlist already.
+- `recommend check` leaves the like of a library song to its rating.
 
 ## [1.132.0] - 2026-12-11
 

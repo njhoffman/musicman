@@ -219,6 +219,9 @@ const checkPlaylists = async ({ db, client, config, dryRun = false }) => {
     return after(likedAt) || after(ratedAt);
   });
 
+  const inLibrary = db.prepare(
+    "SELECT 1 FROM song_tags WHERE frame_id = 'TXXX.sp_track_id' AND value = ?"
+  );
   const songOf = rows => _.pick(rows[0], ['trackId', 'title', 'artist', 'album', 'isrc']);
   if (!dryRun) {
     for (const rows of ignored) {
@@ -231,7 +234,9 @@ const checkPlaylists = async ({ db, client, config, dryRun = false }) => {
         config,
         track: songOf(rows),
         lists: _.map(rows, 'list'),
-        isLiked: liked.has(rows[0].trackId)
+        isLiked: liked.has(rows[0].trackId),
+        // a library song is in Liked Songs by its rating
+        like: !inLibrary.get(rows[0].trackId)
       });
     }
   }

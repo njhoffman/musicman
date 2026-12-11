@@ -184,6 +184,19 @@ describe('Recommend decisions', () => {
       expect(_.flatten(client.writes)).to.not.include.members(['open']);
     });
 
+    it('should not like a library song, which is liked by its rating', async () => {
+      const { lastInsertRowid } = db
+        .prepare("INSERT INTO songs (path, mtime, size) VALUES ('a.mp3', 1, 1)")
+        .run();
+      db.prepare(
+        "INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, 'TXXX.sp_track_id', 'rated')"
+      ).run(lastInsertRowid);
+      const client = spotify();
+      await checkPlaylists({ db, client, config });
+      expect(client.writes).to.not.deep.include(['PUT', '/me/tracks', 'rated']);
+      expect(client.writes).to.deep.include(['POST', '/playlists/acceptedlist', 'rated']);
+    });
+
     it('should change nothing with dryRun', async () => {
       const client = spotify();
       const { accepted } = await checkPlaylists({ db, client, config, dryRun: true });

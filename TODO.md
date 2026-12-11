@@ -761,7 +761,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       The next `sync --push` unlikes it and takes it out of every cached playlist
       (`cli/lib/sync/plan.js:74`), also when it was added by hand; docs/06 says "when it was pushed". Count
       it only when `spotify_changes` or `spotify_synced` says musicman added it.
-- [~] **`recommend check` likes library songs whatever their rating.** (p2) [bug] (added 2026-12-11)
+- [x] **`recommend check` likes library songs whatever their rating.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:35)
       A recommended library song rated 4.0 after it came in is added to Liked Songs (`likedRating` 4.5) and
       shows as DECIDE from then on (`cli/lib/recommend/decide.js`, `checkPlaylists`). Pass `like: false` for
       a song of the library, as the menu does.
