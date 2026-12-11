@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.131.2] - 2026-12-11
+
 ### Removed
 
 - The `start`, `start:stats` and `profile` scripts of `cli`, which ran the repo's code on your library database.
@@ -2323,7 +2325,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.131.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.131.2...HEAD
+[1.131.2]: https://github.com/njhoffman/musicman/compare/v1.131.1...v1.131.2
 [1.131.1]: https://github.com/njhoffman/musicman/compare/v1.131.0...v1.131.1
 [1.131.0]: https://github.com/njhoffman/musicman/compare/v1.130.0...v1.131.0
 [1.130.0]: https://github.com/njhoffman/musicman/compare/v1.129.0...v1.130.0
