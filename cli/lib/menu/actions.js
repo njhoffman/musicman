@@ -669,7 +669,9 @@ const songActions = ({
     const tagsEntry = {
       icon: icons.tags,
       label: 'tags',
-      caption: songTags.length ? `tags  ${songTags.length}` : 'tags',
+      caption: songTags.length
+        ? `${songTags.length} tag${songTags.length === 1 ? '' : 's'}`
+        : 'tags',
       key: tagsKey,
       tone: tones.song,
       active: songTags.length > 0,

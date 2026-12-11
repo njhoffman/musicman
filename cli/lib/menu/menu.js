@@ -4,7 +4,7 @@ const { execFile } = require('child_process');
 const { coverFor } = require('./cover.js');
 const { choosePlayer, repeatCycle, seekStep, stepMode } = require('../player/players.js');
 const { glyphs } = require('../status/bar.js');
-const { escapeMarkup, markKey, stepKeys } = require('./rofi.js');
+const { escapeMarkup, markKey, stepKeys, waitFrames } = require('./rofi.js');
 
 // Nerd Font glyphs (Font Awesome code points); the star is the plain Unicode one
 const icons = {
@@ -721,7 +721,9 @@ class Menu {
    * The second menu of an entry whose choices are on or off (tags), open until Escape: Enter flips the
    * choice under the cursor right away. Shift+Enter marks it instead; while any is marked the menu
    * shows boxes, Shift+Enter and a choice's key mark and unmark, Enter flips all the marked ones at
-   * once (entry.apply) and Escape drops the marks. Choices keep their places while it is open.
+   * once (entry.apply) and Escape drops the marks. Choices keep their places while it is open. Picks made
+   * while one is going through wait their turn, each shown waiting and not to be picked again; Escape goes
+   * back once they are done.
    */
   async chooseSeveral(entry, item, refresh) {
     let current = entry;
@@ -729,6 +731,10 @@ class Menu {
     let session = null;
     const marked = new Set();
     const places = new Map();
+    // what was picked and is not done yet, in order: the ids of the choices, flipped together when several; one runs
+    // at a time, since each starts from what the one before wrote
+    let jobs = [];
+    const pending = () => new Set(_.flatMap(jobs, 'ids'));
     const read = async () => {
       const choices = _.map(await current.choices(), choice => ({
         ...choice,
@@ -738,10 +744,15 @@ class Menu {
       return _.sortBy(choices, ({ id }) => places.get(id));
     };
     const draw = async choices => {
+      const busy = pending();
       const menu = {
         ...this.choicesMenu(current, panel, choices),
         title: `${panel.title}  ·  ${current.label}  ·  ${marked.size ? markingHelp(marked.size) : markHelp}`,
-        entries: _.map(choices, choice => ({ ...choice, marked: marked.has(choice.id) })),
+        entries: _.map(choices, choice => ({
+          ...choice,
+          marked: marked.has(choice.id),
+          ...(busy.has(choice.id) ? { waiting: waitFrames[0] } : {})
+        })),
         keys: [markKey],
         marking: marked.size > 0
       };
@@ -751,53 +762,124 @@ class Menu {
       }
       session = session || this.view.open(menu);
     };
+    let choices = [];
+    // carries out the first job and reads the choices again: { entry, item, choices }, choices null when the entry
+    // has none any more
+    const carryOut = async ({ ids, several }) => {
+      const flipped = _.filter(choices, ({ id, disabled }) => ids.includes(id) && !disabled);
+      if (flipped.length) {
+        const applying = current;
+        await this.attempt(several ? () => applying.apply(flipped) : flipped[0].run);
+      }
+      const fresh = await refresh();
+      if (!fresh.entry || !fresh.entry.choices) {
+        return { ...fresh, choices: null };
+      }
+      current = fresh.entry;
+      return { ...fresh, choices: await read() };
+    };
+    let work = null;
+    const start = () => {
+      if (!work && jobs.length) {
+        work = carryOut(jobs[0]).then(
+          fresh => ({ fresh }),
+          error => ({ error })
+        );
+      }
+    };
+    // takes what the running job left; false when the menu is over
+    const finish = ({ fresh, error }) => {
+      work = null;
+      jobs = _.tail(jobs);
+      if (error) {
+        throw error;
+      }
+      ({ entry: current, item: panel } = fresh);
+      choices = fresh.choices || [];
+      return Boolean(fresh.choices);
+    };
     try {
-      let choices = await read();
+      choices = await read();
+      await draw(choices);
+      let next = session.next();
       let done = _.noop;
-      for (;;) {
+      // the buttons of what is not done yet
+      const showBusy = async () => {
+        const busy = pending();
+        const indexes = _.filter(_.range(choices.length), index => busy.has(choices[index].id));
+        return indexes.length ? session.wait(indexes) : _.noop;
+      };
+      // draws the menu again, in a new rofi when it has to be
+      const redraw = async () => {
+        const before = session;
         await draw(choices);
-        done();
-        done = _.noop;
-        const picked = await session.next();
+        if (session !== before) {
+          next = session.next();
+        }
+      };
+      for (;;) {
+        start();
+        const picking = next.then(picked => ({ picked }));
+        const event = await Promise.race(
+          _.compact([picking, work && work.then(result => ({ result }))])
+        );
+        if (event.result) {
+          if (!finish(event.result)) {
+            return {};
+          }
+          await redraw();
+          done();
+          done = await showBusy();
+          continue;
+        }
+        const { picked } = event;
         if (picked === null) {
           if (marked.size === 0) {
+            while (work) {
+              if (!finish(await work)) {
+                return {};
+              }
+              start();
+            }
             return {};
           }
           marked.clear();
           session = null;
+          await redraw();
+          done = await showBusy();
           continue;
         }
+        next = session.next();
         const choice =
           _.isNumber(picked) || picked.key === markKey
             ? choices[_.isNumber(picked) ? picked : picked.index]
             : _.find(choices, { key: picked.key });
-        const usable = choice && !choice.disabled;
+        const usable = choice && !choice.disabled && !pending().has(choice.id);
         // a key acts on its choice, so only Enter itself applies the marks
         if (picked.key === markKey || (picked.key && marked.size > 0)) {
           if (usable) {
             marked[marked.has(choice.id) ? 'delete' : 'add'](choice.id);
+            await redraw();
+            done = await showBusy();
           }
           continue;
         }
         if (marked.size > 0) {
-          const flipped = _.filter(choices, ({ id, disabled }) => marked.has(id) && !disabled);
-          const applying = current;
-          done = await session.wait(_.map(flipped, choice => choices.indexOf(choice)));
-          await this.attempt(() => applying.apply(flipped));
+          jobs.push({ ids: [...marked], several: true });
           marked.clear();
+          await redraw();
         } else if (usable && choice.run) {
-          done = await session.wait([choices.indexOf(choice)]);
-          await this.attempt(choice.run);
+          jobs.push({ ids: [choice.id] });
         } else {
           continue;
         }
-        ({ entry: current, item: panel } = await refresh());
-        if (!current || !current.choices) {
-          return {};
-        }
-        choices = await read();
+        done = await showBusy();
       }
     } finally {
+      // a menu that failed leaves no change half done
+      if (work) {
+        await work;
+      }
       if (session) {
         await session.close();
       }

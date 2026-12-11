@@ -415,7 +415,8 @@ describe('Menu', () => {
   });
 
   // a view that can change an open menu: picks are handed out one per next(), each opening kept
-  const liveView = (picks, { update = async () => true } = {}) => {
+  // each after pace ms, with which changes are done before the next pick
+  const liveView = (picks, { update = async () => true, pace = null } = {}) => {
     const log = [];
     const view = async menu => {
       log.push(['choices', menu]);
@@ -424,7 +425,12 @@ describe('Menu', () => {
     view.open = menu => {
       log.push(['open', menu]);
       return {
-        next: async () => (picks.length ? picks.shift() : null),
+        next: async () => {
+          if (pace !== null) {
+            await new Promise(resolve => setTimeout(resolve, pace));
+          }
+          return picks.length ? picks.shift() : null;
+        },
         update: async next => {
           log.push(['update', next]);
           return update(next);
@@ -695,7 +701,7 @@ describe('Menu', () => {
           }
         ]
       };
-      const { log, view } = liveView([{ key: 'e' }, ...picks, null, null]);
+      const { log, view } = liveView([{ key: 'e' }, ...picks, null, null], { pace: 15 });
       await menuWith({ players: [fakePlayer('mpd', 'playing')], view, songActions }).open();
       const drawn = log.filter(([, menu]) => menu && menu.plain).map(([, menu]) => menu);
       return { ran, drawn };
@@ -807,7 +813,7 @@ describe('Menu', () => {
     };
     const mark = index => ({ key: 'Shift+Return', index });
     const picks = [{ key: 'g' }, 1, { key: 'e' }, 2, mark(0), mark(1), 0, null, null];
-    const { log, view } = liveView(picks);
+    const { log, view } = liveView(picks, { pace: 15 });
     await menuWith({ players: [fakePlayer('mpd', 'playing')], view, songActions }).open();
     expect(ran).to.deep.equal(['Jazz', 'C', 'apply']);
     const waits = log.filter(([step]) => step === 'wait').map(([, indexes]) => indexes);
@@ -821,6 +827,108 @@ describe('Menu', () => {
     }).open();
     expect(ran).to.have.length(3);
     expect(disabled.steps()).to.not.include('wait');
+  });
+
+  describe('picking tags while one is going through', () => {
+    // a tags menu whose changes last until released; pick() hands it a pick
+    const slow = () => {
+      const on = new Set();
+      const started = [];
+      const waits = [];
+      const drawn = [];
+      const releases = [];
+      const waiting = [];
+      const tick = () => new Promise(resolve => setTimeout(resolve, 5));
+      const songActions = {
+        song: async () => ({}),
+        entries: async () => [
+          {
+            label: 'tags',
+            key: 'e',
+            stay: true,
+            apply: async () => {},
+            choices: async () =>
+              ['A', 'B', 'C'].map(label => ({
+                label,
+                active: on.has(label),
+                run: async () => {
+                  started.push(label);
+                  await new Promise(resolve => releases.push(resolve));
+                  on[on.has(label) ? 'delete' : 'add'](label);
+                }
+              }))
+          }
+        ]
+      };
+      const view = () => expect.fail('no other menu');
+      view.open = () => ({
+        next: () => new Promise(resolve => waiting.push(resolve)),
+        update: async menu => Boolean(drawn.push(menu)),
+        wait: async indexes => {
+          waits.push(indexes);
+          return () => {};
+        },
+        close: async () => {}
+      });
+      const menu = menuWith({ players: [fakePlayer('mpd', 'playing')], view, songActions });
+      const pick = async picked => {
+        waiting.pop()(picked);
+        await tick();
+      };
+      const release = async () => {
+        releases.shift()();
+        await tick();
+      };
+      return { on, started, waits, drawn, menu, pick, release, tick };
+    };
+
+    it('should show them all waiting, and carry them out in turn', async () => {
+      const { on, started, waits, drawn, menu, pick, release, tick } = slow();
+      const opened = menu.open();
+      await tick();
+      await pick({ key: 'e' });
+      await pick(0);
+      await pick(2);
+      expect(waits).to.deep.equal([[0], [0, 2]]);
+      expect(started).to.deep.equal(['A']);
+      // one that waits cannot be picked again, nor marked
+      await pick(0);
+      await pick({ key: 'Shift+Return', index: 2 });
+      expect(waits).to.have.length(2);
+      await release();
+      expect(started).to.deep.equal(['A', 'C']);
+      expect(waits[2]).to.deep.equal([2]);
+      const { entries } = drawn[drawn.length - 1];
+      expect(entries.map(({ active, waiting }) => [active, Boolean(waiting)])).to.deep.equal([
+        [true, false],
+        [false, false],
+        [false, true]
+      ]);
+      await release();
+      expect([...on]).to.deep.equal(['A', 'C']);
+      // done, it can be picked again
+      await pick(0);
+      await release();
+      expect([...on]).to.deep.equal(['C']);
+      await pick(null);
+      await pick({ key: 'q' });
+      await opened;
+    });
+
+    it('should finish them all before Escape goes back', async () => {
+      const { on, menu, pick, release, tick } = slow();
+      const opened = menu.open();
+      await tick();
+      await pick({ key: 'e' });
+      await pick(0);
+      await pick(1);
+      await pick(null);
+      await release();
+      await release();
+      expect([...on]).to.deep.equal(['A', 'B']);
+      await pick({ key: 'q' });
+      await opened;
+    });
   });
 
   it('should draw another song in the open menu, and open a new one when it cannot', async () => {

@@ -312,15 +312,17 @@ const keyLabel = key => {
 const captionOf = entry => String(entry.caption || entry.label).replace(/\|/g, '¦');
 
 // A button: a large icon (in the entry's tone) over its key (dimmed) and caption. Highlighted buttons
-// have a bold caption, ones that do not apply to the song are drawn faded.
+// have a bold caption, ones that do not apply to the song are drawn faded, as is the caption of one whose change
+// is going through.
 const buttonMarkup = entry => {
   const caption = escapeMarkup(captionOf(entry));
   const key = entry.key
     ? `<span alpha="55%" font_size="small">${escapeMarkup(keyLabel(entry.key))}</span>  `
     : '';
   const tone = entry.tone && !entry.disabled ? ` foreground="${entry.tone}"` : '';
-  const text = `<span font_size="x-large"${tone}>${entry.waiting || entry.icon || ' '}</span>\n${key}${
-    entry.active ? `<b>${caption}</b>` : caption
+  const label = `${key}${entry.active ? `<b>${caption}</b>` : caption}`;
+  const text = `<span font_size="x-large"${tone}>${entry.waiting || entry.icon || ' '}</span>\n${
+    entry.waiting ? `<span alpha="45%">${label}</span>` : label
   }`;
   return entry.disabled ? `<span alpha="35%">${text}</span>` : text;
 };
@@ -353,7 +355,7 @@ const freshIcon = '✦';
  * color of its own with a star. The entries that are on have a check and (through the
  * active state) the accent color. While several are being marked (marking) every entry gets a box too,
  * and a marked one shows what Enter will do to it: a green + to add it, a red - and a line through to
- * take it away.
+ * take it away. One whose change is going through (waiting) is faded, but for its spinner.
  */
 const choiceMarkup = (entry, { marking = false } = {}) => {
   const caption = escapeMarkup(captionOf(entry));
@@ -367,7 +369,7 @@ const choiceMarkup = (entry, { marking = false } = {}) => {
     entry.active && '✓'
   ]).join(' ');
   if (entry.waiting) {
-    return `<span font_size="large"><b>${entry.waiting}</b></span>\n${caption}${key}`;
+    return `<span font_size="large"><b>${entry.waiting}</b></span>\n<span alpha="45%">${caption}${key}</span>`;
   }
   if (!entry.marked) {
     const text = _.compact([icons, `${caption}${key}`]).join('\n');
@@ -395,9 +397,10 @@ const liveRows = menu =>
   _.map(menu.entries, entry => {
     const text = menu.plain ? choiceMarkup(entry, menu) : buttonMarkup(entry);
     const hint = hintOf(entry, menu);
-    const state = entry.active && !entry.marked ? '\x1factive\x1ftrue' : '';
+    // one that waits looks neither on nor pickable
+    const state = entry.active && !entry.marked && !entry.waiting ? '\x1factive\x1ftrue' : '';
     return `${text.replace(/\n/g, '&#10;')}\0info\x1f${entry.id || entry.key || entry.label}${state}${
-      menu.plain && entry.disabled ? '\x1furgent\x1ftrue' : ''
+      menu.plain && (entry.disabled || entry.waiting) ? '\x1furgent\x1ftrue' : ''
     }${hint ? `\x1fdetails\x1f${hint}` : ''}`;
   });
 

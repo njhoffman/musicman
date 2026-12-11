@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The menu's tags button says how many tags the song has: `9 tags`.
+- A tag picked in the menu while another is still being written shows that it is busy too, and both are written in turn.
+- A busy button in the menu is faded and cannot be picked again until it is done.
+
 ## [1.129.0] - 2026-12-10
 
 ### Added

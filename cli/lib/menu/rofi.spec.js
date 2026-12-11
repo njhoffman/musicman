@@ -441,8 +441,32 @@ describe('Menu rofi', () => {
 
     it('should show a choice that waits', () => {
       expect(choiceMarkup({ icon: 'I', label: 'R&B', active: true, waiting: 'W' })).to.equal(
-        '<span font_size="large"><b>W</b></span>\nR&amp;B'
+        '<span font_size="large"><b>W</b></span>\n<span alpha="45%">R&amp;B</span>'
       );
+    });
+
+    it('should fade a choice that waits, and not show it on', async () => {
+      const tags = {
+        ...song,
+        plain: true,
+        entries: [
+          { label: 'A', active: true },
+          { label: 'B', active: true }
+        ]
+      };
+      const rofi = persistRofi();
+      const sent = [];
+      const session = panelView({
+        fork: 59,
+        socketPath: '/s',
+        spawnProcess: rofi.spawnProcess,
+        send: async (socketPath, text) => sent.push(text)
+      }).open(tags);
+      await session.wait([1]);
+      const [, a, b] = sent[0].split('\n');
+      expect(a).to.include('active\x1ftrue').and.not.include('urgent');
+      expect(b).to.include('urgent\x1ftrue').and.include('alpha="45%"').and.not.include('active');
+      await session.update(tags);
     });
 
     it('should flash the button a key picked', async () => {

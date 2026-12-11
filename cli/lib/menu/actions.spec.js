@@ -777,7 +777,7 @@ describe('Menu song actions', () => {
 
     it('should list the tags submenu with pinned tags on Alt keys, and stay open after a pick', async () => {
       const { choices, tags } = await tagChoice(mpd, 'Study');
-      expect(tags).to.include({ caption: 'tags  2', active: true, stay: true, columns: 6 });
+      expect(tags).to.include({ caption: '2 tags', active: true, stay: true, columns: 6 });
       expect(choices.map(({ label, key, active }) => [label, key, active])).to.deep.equal([
         ['Study', 'Alt+a', true],
         ['Hot', 'Alt+s', false],
