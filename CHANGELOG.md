@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.128.0] - 2026-12-10
+
 ### Added
 
 - The title and artist in polybar's song segment are cut when they would push the bar's center, keeping the time left and
@@ -2278,7 +2280,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.127.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.128.0...HEAD
+[1.128.0]: https://github.com/njhoffman/musicman/compare/v1.127.0...v1.128.0
 [1.127.0]: https://github.com/njhoffman/musicman/compare/v1.126.0...v1.127.0
 [1.126.0]: https://github.com/njhoffman/musicman/compare/v1.125.1...v1.126.0
 [1.125.1]: https://github.com/njhoffman/musicman/compare/v1.125.0...v1.125.1
