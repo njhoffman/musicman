@@ -2,9 +2,10 @@ const _ = require('lodash');
 
 const { completionModel } = require('./model.js');
 const { renderZsh } = require('./zsh.js');
+const { renderBash } = require('./bash.js');
 const { withHelp } = require('../commands/describe.js');
 
-const renderers = { zsh: renderZsh };
+const renderers = { zsh: renderZsh, bash: renderBash };
 const shells = _.keys(renderers);
 
 // handled before the config loads like --help, listed with the commands in help

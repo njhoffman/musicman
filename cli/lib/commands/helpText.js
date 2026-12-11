@@ -723,13 +723,22 @@ module.exports = {
     seeAlso: ['musicman status']
   },
   completion: {
-    description: 'Print the shell completion script',
-    usage: ['musicman completion zsh'],
-    args: [['zsh', 'The zsh completion script']],
+    description: 'Print the zsh or bash completion script',
+    details:
+      'Every build writes both where the shells find them, when those folders exist: ~/.cache/zsh/completions/_musicman and ~/.local/share/bash-completion/completions/musicman.',
+    usage: ['musicman completion zsh | bash'],
+    args: [
+      ['zsh', 'The zsh completion script, with descriptions'],
+      ['bash', 'The bash completion script']
+    ],
     examples: [
       [
         'musicman completion zsh > ~/.cache/zsh/completions/_musicman',
         'Install it where zsh finds it'
+      ],
+      [
+        'musicman completion bash > ~/.local/share/bash-completion/completions/musicman',
+        'Install it where bash-completion finds it'
       ]
     ],
     seeAlso: ['musicman manpage']

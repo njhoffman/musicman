@@ -250,8 +250,9 @@ Configuration: defaults in `common/config/defaultConfig.yml`, your overrides in 
 with examples; every build has the manpage, linked into `~/.local/share/man`. Help wraps to
 `$FZF_PREVIEW_COLUMNS`, `$COLUMNS` or the terminal (at most 100 columns), is colored on a terminal or with
 `CLICOLOR_FORCE=1` (never with `NO_COLOR`), and is cached under `~/.cache/musicman/help/` on first use, so an
-fzf-tab preview shows it at once. `musicman completion zsh` prints the zsh completion; every build writes it to
-`~/.cache/zsh/completions/_musicman` when that folder exists (over a file it wrote before only). A command refuses a switch it
+fzf-tab preview shows it at once. `musicman completion zsh` and `musicman completion bash` print the completions; every build writes them to
+`~/.cache/zsh/completions/_musicman` and `~/.local/share/bash-completion/completions/musicman` when those
+folders exist (over a file musicman wrote before only). A command refuses a switch it
 does not have; a word that starts with `--` goes after a `--`.
 
 The library commands without a page of their own:

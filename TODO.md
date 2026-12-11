@@ -53,13 +53,13 @@ Reviewed: 2026-12-11
       matched to the wrong recording (often a live file matched to the studio track), then remove the
       track from the playlist it no longer belongs in. Done 2026-11-03: the last 23 songs decided one by one;
       15 duplicate files trashed, 3 wrong recordings unlinked, 31 Spotify changes; the check reports none.
-- [ ] **`check --only=exclusive` says "not in the library" for songs it has.** (p3) [bug] (added 2026-11-03) a playlist track that is
+- [~] **`check --only=exclusive` says "not in the library" for songs it has.** (p3) [bug] (added 2026-11-03) a playlist track that is
       another release of a library song (same ISRC) is reported as not in the library: on 2026-11-03 Nas - If I
       Ruled the World, Incubus - Talk Shows on Mute, and Goldfrapp - Ooh La La all have rated files. Name the file
       and its rating, since that decides which playlist the track belongs in. `cli/lib/check/playlists.js` links
       tracks to files by track id only (`pathsByTrack`); the ISRC lookup the player and notifications use since
       1.96.5 (`trackIsrc`, `releaseTrack` in `cli/lib/sync/releases.js`) could link them (checked 2026-12-04).
-- [ ] **`sync` can read a playlist as it was just before a change.** (p3) [bug] (added 2026-11-03) on 2026-11-03 the first
+- [~] **`sync` can read a playlist as it was just before a change.** (p3) [bug] (added 2026-11-03) on 2026-11-03 the first
       `sync --dry-run` after removing tracks through the Web API still showed the old playlists, and the next one
       was right (twice). Cause found 2026-12-04: right after a write, Spotify answers a playlist's `snapshot_id`
       from before it for a while, so the unchanged-snapshot check skips the fetch. The push (1.99.1) and the menu
@@ -115,7 +115,7 @@ Reviewed: 2026-12-11
       TTY, so `analyze --suggest-moods` (4751 files, about 1.5 hours on 2026-12-04), `--restyle`, and `check
       --fix` run from a script, `musicman ui`, or a background job print nothing between their first and last
       lines. Without a TTY, log a plain progress line every 5% or every minute.
-- [ ] **CLI startup costs over a second before any work.** (p3) [perf] (added 2026-11-05) `musicman --version` took 1.1s of CPU and 1.6-2.4s
+- [~] **CLI startup costs over a second before any work.** (p3) [perf] (added 2026-11-05) `musicman --version` took 1.1s of CPU and 1.6-2.4s
       of wall time on the installed build under heavy load; again 2026-12-04 at a load of 3: 1.0 to 1.8 s wall,
       0.8 to 1.5 s CPU, so it is not the load. Every one-shot use (`player toggle` from a key or bar click, `status`) lags by
       that much. Profile with `node --cpu-prof` and lazy-load the heavy requires in `cli/lib/cli.js`.
@@ -189,7 +189,7 @@ Reviewed: 2026-12-11
       artwork a file came with is kept; rejecting a linked single puts the default image back; `check --fix`
       does the backlog and gives unmatched singles without a cover the default image; status, notifications
       and the menu show `sp_album` for singles played from MPD. The album tag stays the genre group.
-- [ ] **Name the singles albums `<Genre> Singles`.** (p3) [chore] (added 2026-11-22) the album tag of singles groups them by genre
+- [~] **Name the singles albums `<Genre> Singles`.** (p3) [chore] (added 2026-11-22) the album tag of singles groups them by genre
       but is named inconsistently: "Handpicked Indie-Rock", "Handpicked Indie Rock", "Indietronica &
       Trip-Hop" (69 files), "Unsorted Singles". Rename to one scheme, e.g. "Pop-Rock Singles", from the
       grouping (`grouping:PopRock.Singles`), with a `check` that reports singles off the scheme and a fix
@@ -362,7 +362,7 @@ Reviewed: 2026-12-11
 - [ ] **`download` command.** (p2) [feature] (added 2026-11-01) search Spotify for artists and albums, pick results (fzf), add them to
       the manifest, fetch them with spotDL (see the next item), and import them (the `import` command above), with
       the grouping guess.
-- [ ] **`download --missing`.** (p2) [feature] (added 2026-11-01) scan the library for albums of wanted artists that are not in it and
+- [~] **`download --missing`.** (p2) [feature] (added 2026-11-01) scan the library for albums of wanted artists that are not in it and
       suggest them (`musicman discography` does, since 1.126.0; left is the notice at the start). An artist with their own folder (`.../Artists/<artist>/`) means their full catalogue is wanted.
       Cache the Spotify discographies so the check is quick, and say at the start of the command how much is
       missing, e.g. "notice: 28 albums across 15 artists are not imported yet".

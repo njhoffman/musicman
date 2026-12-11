@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman completion bash`: commands, switches and their values, command words and settings, field names
+  and values after `field:` and `field=` (read from the library database), run ids, playlists, labels and
+  artists. Every build writes it to `~/.local/share/bash-completion/completions/musicman` when that folder
+  exists, beside the zsh one.
+
 ## [1.140.0] - 2026-12-11
 
 ### Changed
