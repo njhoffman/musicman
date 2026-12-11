@@ -1,5 +1,4 @@
 const _ = require('lodash');
-const PrettyError = require('pretty-error');
 
 const { loadConfig } = require('musicman-common/config');
 const logger = require('./utils/logger.js');
@@ -21,8 +20,6 @@ const { getCredentials, missingCredentials } = require('./spotify/credentials.js
 const { lazyUserClient } = require('./spotify/userClient.js');
 const { fetchIsrc, learnIsrc } = require('./sync/releases.js');
 const { publishPaths } = require('./utils/paths.js');
-
-const pe = new PrettyError();
 
 const config = loadConfig({ create: true });
 logger.configure(config.output);
@@ -152,12 +149,12 @@ const exit = code => {
 run();
 
 process.on('unhandledRejection', err => {
-  logger.error(`Unhandled Rejection ${err.name}: ${err.message}\n`, pe.render(err));
+  logger.error(`Unhandled Rejection ${err.name}: ${err.message}\n`, err.stack);
   exit(1);
 });
 
 process.on('uncaughtException', err => {
-  logger.error(`Unhandled Exception ${err.name}: ${err.message}\n`, pe.render(err));
+  logger.error(`Unhandled Exception ${err.name}: ${err.message}\n`, err.stack);
   exit(1);
 });
 

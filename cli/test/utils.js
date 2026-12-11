@@ -1,6 +1,4 @@
 const path = require('path');
-const rimraf = require('rimraf');
-const copyDir = require('copy-dir');
 const NodeId3 = require('node-id3');
 const fs = require('fs');
 
@@ -10,8 +8,8 @@ const sourceDir = path.join(process.cwd(), 'test/data/source');
 const destinationDir = path.join(process.cwd(), 'test/data/sandbox');
 
 const resetSandbox = () => {
-  rimraf.sync(`${destinationDir}/**/*`);
-  copyDir.sync(sourceDir, destinationDir);
+  fs.rmSync(destinationDir, { recursive: true, force: true });
+  fs.cpSync(sourceDir, destinationDir, { recursive: true });
 };
 
 const assignTestTags = async () => {

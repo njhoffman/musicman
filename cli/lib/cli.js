@@ -1,4 +1,3 @@
-const PrettyError = require('pretty-error');
 const { loadConfig } = require('musicman-common/config');
 
 const _ = require('lodash');
@@ -20,8 +19,6 @@ const { publishPaths } = require('./utils/paths.js');
 const { survivePipes } = require('./utils/pipes.js');
 const { smartFile } = require('./smart/presets.js');
 const { version } = require('../../package.json');
-
-const pe = new PrettyError();
 
 // paths.json for other programs (sleeve); a failure to write it never stops musicman
 const sharePaths = config => {
@@ -162,13 +159,13 @@ survivePipes({ busy: () => changing });
 run(process.argv.slice(2));
 
 process.on('unhandledRejection', err => {
-  logger.error(`Unhandled Rejection ${err.name}: ${err.message}\n`, pe.render(err));
+  logger.error(`Unhandled Rejection ${err.name}: ${err.message}\n`, err.stack);
   // console.error(err);
   process.exit(1);
 });
 
 process.on('uncaughtException', err => {
-  logger.error(`Unhandled Exception ${err.name}: ${err.message}\n`, pe.render(err));
+  logger.error(`Unhandled Exception ${err.name}: ${err.message}\n`, err.stack);
   // console.error(err);
   process.exit(1);
 });

@@ -882,7 +882,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `.bin/prePushVersion.sh` (bumps and pushes by itself), `common/config/.eslintrc` and `.eslintignore`
       are read by nothing. The pre-commit hook formats the working copy rather than what is staged, and
       nothing runs eslint.
-- [~] **The last 7 security alerts (moderate).** (p3) [chore] (added 2026-12-11) `rimraf` and `copy-dir`
+- [x] **The last 7 security alerts (moderate).** (p3) [chore] (added 2026-12-11) (done 2026-12-11 12:52) `rimraf` and `copy-dir`
       (`cli/test/utils.js`) can be `fs.rmSync` and `fs.cpSync`; `pretty-error` can be Node's own error
       output; c8's wait for a release. None is reachable (checked 2026-12-11).
 - [ ] **Smaller errors in the docs.** (p3) [docs] (added 2026-12-11) README and the manpage say bare

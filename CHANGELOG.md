@@ -10,6 +10,11 @@ All notable changes to this project are documented in this file. The format is b
 
 - The pre-commit hook checks what is staged, with prettier and eslint; unused tooling files are gone.
 
+### Removed
+
+- `pretty-error`, `rimraf` and `copy-dir`: unhandled errors print their plain stack. The 4 alerts left are
+  in mocha and c8, which have no fixed release yet.
+
 ## [1.132.2] - 2026-12-11
 
 ### Fixed
