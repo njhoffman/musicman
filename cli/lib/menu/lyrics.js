@@ -10,7 +10,7 @@ const wordTimes = /<\d+:\d\d(\.\d+)?>/;
 const lineTimes = /\[\d+:\d\d(\.\d+)?\]/;
 
 /**
- * How lyrics are timed: words, lines, plain, instrumental, or null without any. lyrics is sleeve's
+ * How sleeve's lyrics are timed: words, lines, plain, instrumental, or null without any. lyrics is sleeve's
  * ({ synced, instrumental, lines: [{ text, words }] }).
  */
 const sleeveKind = lyrics => {
@@ -53,6 +53,13 @@ const tagKind = rows => {
   return text.trim() ? 'plain' : null;
 };
 
+// the lyrics of sleeve's answer: how they are timed, and who they, or their word times, are from
+const sleeveLyrics = best => {
+  const kind = sleeveKind(_.get(best, 'lyrics'));
+  const words = kind === 'words' && _.get(best, 'wordsFrom.provider');
+  return kind && { kind, source: words || _.get(best, 'provider') || 'sleeve' };
+};
+
 // what sleeve says plays, with its lyrics; null when it cannot be asked
 const askSleeve = (exec = execFile) =>
   new Promise(resolve =>
@@ -84,7 +91,8 @@ const aboutTrack = (answer, track) => {
 };
 
 /**
- * A lyricsOf({ track }, { file }) for the menu: how the playing song's lyrics are timed, as sleeve
+ * A lyricsOf({ track }, { file }) for the menu: the playing song's lyrics, { kind, source } or null: how
+ * they are timed and where they are from, as sleeve
  * (https://github.com/njhoffman/sleeve) shows them, word times it found online included; without
  * sleeve's answer, by the lyrics tags of the song's file (tags(file): their database rows).
  */
@@ -97,8 +105,8 @@ const lyricsReader = ({ ask = askSleeve, tags = () => [], waitMs = sleeveWait } 
       asked = mine;
       mine.pending = ask().then(answer => {
         mine.answer = aboutTrack(answer, track) ? answer : null;
-        if (!mine.answer && asked === mine) {
-          // asked again at the next drawing
+        if (!_.get(mine.answer, 'lyrics.best') && asked === mine) {
+          // asked again at the next drawing, sleeve may still be looking
           asked = { key: null, answer: null };
         }
       });
@@ -113,9 +121,11 @@ const lyricsReader = ({ ask = askSleeve, tags = () => [], waitMs = sleeveWait } 
       })
     ]);
     clearTimeout(timer);
-    return mine.answer
-      ? sleeveKind(_.get(mine.answer, 'lyrics.best.lyrics'))
-      : tagKind(file ? tags(file) : []);
+    if (mine.answer) {
+      return sleeveLyrics(_.get(mine.answer, 'lyrics.best'));
+    }
+    const kind = tagKind(file ? tags(file) : []);
+    return kind && { kind, source: 'file' };
   };
 };
 

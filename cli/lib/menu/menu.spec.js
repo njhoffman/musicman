@@ -64,10 +64,7 @@ describe('Menu', () => {
       expect(artist).to.equal('<b>Artist</b>  ·  <span alpha="65%">Album</span>');
       expect(progress).to.match(/^▶ {2}1:01 {2}<span.*<\/span> {2}3:20$/);
       // the player's own volume is not shown: the audio output's is what matters
-      expect(menu.status).to.deep.equal([
-        `<b>${source === 'mpd' ? 'MPD' : 'Spotify'}</b>`,
-        'playing'
-      ]);
+      expect(menu.status).to.deep.equal([`<b>${source === 'mpd' ? 'MPD' : 'Spotify'}</b>`]);
       expect(menu.cover).to.equal('/cover.jpg');
       layouts.push(menu.entries.map(({ key, label }) => [key, label]));
     }
@@ -454,10 +451,11 @@ describe('Menu', () => {
     await menuWith({ players: [player], view }).open();
     const expected = [
       ['shuffle', 'on'],
-      ['shuffle', 'albums'],
-      ['repeat', 'off'],
+      // from the mode just set, though the player still reports the one before
+      ['shuffle', 'off'],
       // without a back point there is no back to step to
-      ['repeat', 'off']
+      ['repeat', 'off'],
+      ['repeat', 'playlist']
     ];
     expect(calls).to.deep.equal(expected);
     expect(player.calls).to.deep.equal([]);
@@ -470,7 +468,32 @@ describe('Menu', () => {
     expect(calls).to.deep.equal(expected);
   });
 
-  it("should count musicman's reshuffle among Spotify's shuffle modes, and name a smart shuffle", async () => {
+  it('should open a menu of the modes on Enter, when they are more than on and off', async () => {
+    const calls = [];
+    const player = {
+      ...fakePlayer('spotify', 'playing', { shuffle: true, repeat: 'playlist' }),
+      shuffle: async mode => calls.push(mode),
+      repeat: async mode => calls.push(mode)
+    };
+    const reshuffle = { source: async () => 'Mix', run: async () => calls.push('reshuffled') };
+    const picks = [5, 0, 5, 2, 6, 2, { key: 'r' }];
+    const { menus, view } = fakeView([...picks]);
+    await menuWith({ players: [player], view, reshuffle }).open();
+    expect(calls).to.deep.equal(['off', 'reshuffled', 'track', 'off']);
+    const labels = menus[1].entries.map(({ label, active }) => [label, active]);
+    expect(labels).to.deep.equal([
+      ['shuffle off', false],
+      ['shuffle on', true],
+      ['reshuffle Mix', false]
+    ]);
+    // without a source there are only on and off, so Enter switches
+    calls.length = 0;
+    const live = liveView([5, { key: 'q' }]);
+    await menuWith({ players: [player], view: live.view }).open();
+    expect(calls).to.deep.equal(['toggle']);
+  });
+
+  it("should name musicman's reshuffle and a smart shuffle, and step from them", async () => {
     const calls = [];
     const opened = async ({ shuffle, smart = false, playing = false }, picks = []) => {
       const { menus, view } = fakeView(picks);
@@ -502,21 +525,24 @@ describe('Menu', () => {
     expect(await opened({ shuffle: false, playing: true }, [{ key: 'L', index: 5 }])).to.include({
       label: 'reshuffled'
     });
-    expect(calls).to.deep.equal(['reshuffled', 'off', 'off']);
+    expect(calls).to.deep.equal(['off', 'off', 'on']);
   });
 
-  it('should show where the song plays from and how its lyrics are timed', async () => {
-    const line = async answers => {
+  it('should show where the song plays from and its timed lyrics in the status', async () => {
+    const lines = async answers => {
       const { menus, view } = fakeView([]);
       await menuWith({ players: [fakePlayer('mpd', 'playing')], view, ...answers }).open();
-      return menus[0].message.split('\n')[3];
+      return menus[0].status.slice(1);
     };
-    expect(await line({ from: async () => 'R&B', lyrics: async () => 'words' })).to.match(
-      /R&amp;B.*word timed lyrics/
-    );
-    expect(await line({ lyrics: async () => 'lines' })).to.include('line timed lyrics');
-    expect(await line({ lyrics: async () => 'plain' })).to.include('plain lyrics');
-    expect(await line({})).to.equal(undefined);
+    const lyrics = (kind, source) => async () => ({ kind, source });
+    expect(await lines({ from: async () => 'R&B', lyrics: lyrics('words', 'netease') })).to.eql([
+      'R&amp;B',
+      '\uf130  netease'
+    ]);
+    expect(await lines({ lyrics: lyrics('lines', 'lrclib') })).to.eql(['\uf001  lrclib']);
+    expect(await lines({ lyrics: lyrics('plain', 'file') })).to.eql([]);
+    expect(await lines({})).to.eql([]);
+    expect((await lines({ from: async () => 'x'.repeat(50) }))[0]).to.have.length(32);
   });
 
   it('should edit a line of the details with its key, and stay there', async () => {

@@ -6,6 +6,23 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Menu: Enter on shuffle or repeat opens a menu of its modes, when there are more than on and off.
+
+### Changed
+
+- Menu: the right side shows the playlist and, for timed lyrics, a microphone (by word) or a note (by line) with
+  their source, in place of `playing` and the line under the progress bar.
+- Menu: `H` and `L` no longer step onto reshuffle, which shuffled again at each press; it is in the Enter menu and
+  on its own button.
+
+### Fixed
+
+- Menu: `H` and `L` needed two presses, since Spotify reports a mode a moment after it is set; the menu now shows
+  the mode at once.
+- Menu: lyrics sleeve finds late show at the next drawing instead of never.
+
 ## [1.119.0] - 2026-12-10
 
 ### Changed

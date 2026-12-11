@@ -36,13 +36,11 @@ const icons = {
   from: '\uf03a'
 };
 
-// how the song's lyrics are timed: icon and caption
-const lyricsLabels = {
-  words: ['\uf130', 'word timed lyrics'],
-  lines: ['\uf0c9', 'line timed lyrics'],
-  plain: ['\uf15c', 'plain lyrics'],
-  instrumental: ['\uf1f6', 'instrumental']
-};
+// the icon of lyrics timed by word and by line; others are not shown
+const lyricsIcons = { words: '\uf130', lines: '\uf001' };
+
+// characters of where the song plays from in the status, beside the song
+const fromLength = 32;
 
 // what the shuffle and repeat buttons say of each mode, and the info panel when they are highlighted
 const shuffleLabels = {
@@ -66,6 +64,8 @@ const modesHint = (labels, modes, mode) =>
     modes,
     name => (name === mode ? `[${name}]` : name)
   ).join(' ')}`;
+// more modes than on and off get a menu of them
+const fewModes = 2;
 
 // keys of the playback buttons, then of the shuffle, repeat, reshuffle, back and save ones
 const controlKeys = {
@@ -100,6 +100,10 @@ const defaultChip = ['#b8e09a', '#1b2415'];
 // the key the main menu answers besides its buttons': q closes it (submenus filter as you type, so
 // Escape goes back there)
 const quitKey = 'q';
+
+// how long a mode set from the menu is shown while the player catches up: Spotify takes a moment, and the
+// next step would start from the mode before
+const modeSettles = 3000;
 
 // characters of the progress bar in the details
 const progressWidth = 28;
@@ -180,7 +184,7 @@ const notifyNotice = (message, { exec = execFile } = {}) =>
  * back (optional) is { point(): the song player back returns to, or null, run(), repeat({ player,
  * status, mode }) }; save (optional) { suggest(): a name, run(to, name): what was saved } saves MPD's
  * queue as a playlist; smart (optional) { open(view, tell) } opens the smart playlists. from(active) and lyrics(active, song) (optional) resolve to where the song plays
- * from and how its lyrics are timed (words, lines, plain, instrumental), or null.
+ * from and to its lyrics, { kind (words, lines, plain, instrumental), source }, or null.
  */
 class Menu {
   constructor({
@@ -213,12 +217,35 @@ class Menu {
     this.notice = notice;
     this.settle = settle;
     this.follow = follow;
+    // the modes set last, see modeSettles
+    this.modeSet = null;
   }
 
   // the player to control: the one playing, else a paused one, else any running one
   async current() {
     const { active, all } = await choosePlayer(this.players);
-    return { active: active || _.find(all, ({ status }) => status.state) || null };
+    const found = active || _.find(all, ({ status }) => status.state) || null;
+    return { active: found && this.withModeSet(found) };
+  }
+
+  // a player's status with the mode just set on it, which it may not report yet
+  withModeSet(active) {
+    const { name, values, until } = this.modeSet || {};
+    return name === active.player.name && Date.now() < until
+      ? { ...active, status: { ...active.status, ...values } }
+      : active;
+  }
+
+  // sets a mode with set(), and shows it (values of the status) from then on
+  async setMode(player, values, set) {
+    const result = await set();
+    const before = _.get(this.modeSet, 'name') === player.name ? this.modeSet.values : {};
+    this.modeSet = {
+      name: player.name,
+      values: { ...before, ...values },
+      until: Date.now() + modeSettles
+    };
+    return result;
   }
 
   async open() {
@@ -275,7 +302,6 @@ class Menu {
           `<span alpha="65%">${escapeMarkup(song.album || track.album)}</span>`
       ]).join('  ·  '),
       progress,
-      ...this.describePlaying({ from, lyrics }),
       ...(song.details || [])
     ];
     return {
@@ -283,7 +309,7 @@ class Menu {
       message: details.join('\n'),
       status: [
         `<b>${escapeMarkup(player.name)}</b>`,
-        escapeMarkup(status.state),
+        ...this.describePlaying({ from, lyrics }),
         ...(song.status || [])
       ],
       accent,
@@ -291,14 +317,13 @@ class Menu {
     };
   }
 
-  // the line saying where the song plays from and how its lyrics are timed, none without either
+  // the status lines of where the song plays from and of timed lyrics: their icon and where they are from
   describePlaying({ from, lyrics }) {
-    const [icon, caption] = lyricsLabels[lyrics] || [];
-    const parts = _.compact([
-      from && `${icons.from}  ${escapeMarkup(from)}`,
-      icon && `${icon}  ${caption}`
+    const icon = lyricsIcons[_.get(lyrics, 'kind')];
+    return _.compact([
+      from && escapeMarkup(_.truncate(from, { length: fromLength, omission: '…' })),
+      icon && escapeMarkup(_.compact([icon, lyrics.source]).join('  '))
     ]);
-    return parts.length ? [`<span alpha="65%">${parts.join('     ')}</span>`] : [];
   }
 
   // the playback buttons, the same for MPD and Spotify; settle waits for the player to change songs
@@ -352,12 +377,10 @@ class Menu {
         : null;
     // what player back returns to (the song before the last player play <terms>), or null
     const backTo = this.back ? await this.back.point() : null;
-    // Spotify's shuffle and musicman's own order are one choice; the reshuffled order plays with
-    // Spotify's shuffle off
-    const shuffleModes = [
-      ...(player.shuffleModes || ['off', 'on']),
-      ...(source ? ['reshuffle'] : [])
-    ];
+    // Spotify's shuffle and musicman's own order are one choice in the menu of them; the reshuffled
+    // order plays with Spotify's shuffle off. H and L leave it out: each press would shuffle again
+    const steppedModes = player.shuffleModes || ['off', 'on'];
+    const shuffleModes = [...steppedModes, ...(source ? ['reshuffle'] : [])];
     const reshuffled = this.reshuffle && this.reshuffle.playing && this.reshuffle.playing();
     const smart = this.reshuffle && this.reshuffle.smart && this.reshuffle.smart();
     let shuffleMode = status.shuffleMode || (status.shuffle ? 'on' : 'off');
@@ -371,30 +394,61 @@ class Menu {
         await this.reshuffle.run();
         await wait(this.settle);
       } else {
-        await player.shuffle(mode);
+        await this.setMode(player, { shuffle: mode !== 'off', shuffleMode: mode }, () =>
+          player.shuffle(mode)
+        );
       }
     };
+    // where H and L step from: what is on when it is none of their modes
+    const steppedFrom = steppedModes.includes(shuffleMode)
+      ? shuffleMode
+      : status.shuffle
+        ? 'on'
+        : 'off';
     const repeatModes = _.filter(
       player.repeatModes || repeatCycle,
       mode => mode !== 'back' || (backTo && status.track)
     );
     const setRepeat = mode =>
-      this.back && this.back.repeat
-        ? this.back.repeat({ player, status, mode })
-        : player.repeat(mode);
+      this.setMode(player, { repeat: mode }, () =>
+        this.back && this.back.repeat
+          ? this.back.repeat({ player, status, mode })
+          : player.repeat(mode)
+      );
+    // the menu of a button's modes, for more than on and off
+    const choiceOf = (icon, labels, modes, mode, set) =>
+      modes.length > fewModes
+        ? {
+            columns: modes.length,
+            choices: () =>
+              _.map(modes, name => ({
+                icon,
+                label:
+                  name === 'reshuffle' ? `reshuffle ${source}` : _.get(labels, [name, 0], name),
+                active: name === mode,
+                run: () => set(name)
+              }))
+          }
+        : {};
     const canSave =
       Boolean(this.save) && player.source === 'mpd' && _.get(status, 'queue.length', 0) > 0;
     return [
       {
         icon: icons.shuffle,
         label: canShuffle ? shuffleLabels[shuffleMode][0] : 'shuffle',
-        hint: canShuffle ? modesHint(shuffleLabels, shuffleModes, shuffleMode) : null,
+        hint: canShuffle ? modesHint(shuffleLabels, steppedModes, shuffleMode) : null,
         key: modeKeys.shuffle,
         tone: tones.mode,
         active: canShuffle && shuffleMode !== 'off',
         disabled: !canShuffle,
-        run: () => player.shuffle('toggle'),
-        step: by => setShuffle(stepMode(shuffleModes, shuffleMode, by))
+        run: () =>
+          this.setMode(
+            player,
+            { shuffle: !status.shuffle, shuffleMode: status.shuffle ? 'off' : 'on' },
+            () => player.shuffle('toggle')
+          ),
+        step: by => setShuffle(stepMode(steppedModes, steppedFrom, by)),
+        ...choiceOf(icons.shuffle, shuffleLabels, shuffleModes, shuffleMode, setShuffle)
       },
       {
         icon: icons.repeat,
@@ -405,7 +459,8 @@ class Menu {
         active: canRepeat && status.repeat !== 'off',
         disabled: !canRepeat,
         run: () => setRepeat(stepMode(repeatModes, status.repeat)),
-        step: by => setRepeat(stepMode(repeatModes, status.repeat, by))
+        step: by => setRepeat(stepMode(repeatModes, status.repeat, by)),
+        ...choiceOf(icons.repeat, repeatLabels, repeatModes, status.repeat, setRepeat)
       },
       {
         icon: icons.reshuffle,
@@ -732,6 +787,12 @@ class Menu {
     return entry && !entry.disabled ? entry : null;
   }
 
+  // whether a pick opens the entry's menu of choices: its own key does what the entry runs, when it runs
+  // something (shuffle, repeat)
+  opensChoices(entry, picked) {
+    return Boolean(entry && entry.choices && (_.isNumber(picked) || !entry.run));
+  }
+
   // what a pick does: steps the value of the button under the cursor (H, L) or runs the picked one;
   // null for a pick that does nothing
   pickedAction(drawn, picked) {
@@ -766,7 +827,7 @@ class Menu {
       return {};
     }
     const entry = this.pickedEntry(drawn, picked);
-    if (entry && entry.choices) {
+    if (this.opensChoices(entry, picked)) {
       return this.openChoices(entry, drawn);
     }
     if (entry && entry.opens) {
@@ -799,7 +860,7 @@ class Menu {
         }
         if (!picked.redraw) {
           const entry = this.pickedEntry(drawn, picked);
-          if (entry && (entry.choices || entry.opens)) {
+          if (this.opensChoices(entry, picked) || (entry && entry.opens)) {
             await session.close();
             return await (entry.opens ? this.attempt(entry.opens) : this.openChoices(entry, drawn));
           }

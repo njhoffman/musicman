@@ -10,9 +10,8 @@ binds it to `$mod+Shift+m`.
  Spotify
 ┌──────────┬──────────────────────────────────────────────┬─────────────┐
 │          │ Look on Down From the Bridge                 │     Spotify │
-│  cover   │ Mazzy Star  ·  Among My Swan                 │     playing │
-│          │ ▶  1:23  ━━━━━━━━━●──────────────────  3:00  │             │
-│          │ Late Night Folk     word timed lyrics        │             │
+│  cover   │ Mazzy Star  ·  Among My Swan                 │ Night Folk  │
+│          │ ▶  1:23  ━━━━━━━━━●──────────────────  3:00  │  netease │
 │          │ ★★★★★  5.0      FolkRock.Artists      1996   │  in library │
 │          │  Study    Drive    Mellow    Nick          │             │
 └──────────┴──────────────────────────────────────────────┴─────────────┘
@@ -23,15 +22,14 @@ binds it to `$mod+Shift+m`.
 `h` `j` `k` `l` move between buttons as the arrows do, in the main menu and the submenus; `H` and `L` step
 the value of the highlighted button (shuffle, repeat). None of them is a button's key.
 
-The line under the progress bar says where the song plays from and how its lyrics are timed:
+The right side says where the song plays from and, when its lyrics are timed, where those are from:
 
 - Spotify: the playlist, album or artist, or the source of a `musicman shuffle` (`reshuffled`).
 - MPD: `temporary:` and the terms for a side trip (`player play <terms>`, or the smart playlist's name), else
   the playlist its queue was loaded from, else `queue`; with the song's place in it (`3/20`).
-- `word timed lyrics`, `line timed lyrics`, `plain lyrics` or `instrumental`: what
-  [sleeve](https://github.com/njhoffman/sleeve) finds for the song (`sleeve now --once --json`, asked once per
-  song and waited for at most 0.9 s); without sleeve, what the lyrics tags of the file have. Nothing without
-  lyrics.
+- Lyrics: a microphone for word timed ones, a note for line timed ones, and the source (`musixmatch`, `lrclib`),
+  as [sleeve](https://github.com/njhoffman/sleeve) has them (`sleeve now --once --json`, waited for at most
+  0.9 s); without sleeve, the lyrics tags of the file (`file`). Nothing for lyrics without times.
 
 The last line of the song panel is about the highlighted button (rofi fork nh.43 and later): its whole caption
 when the button cuts it short, the modes of shuffle and repeat with the one that is on in brackets, and the
@@ -53,7 +51,7 @@ show once `minSongs` (100) songs have scores, and are listed in the tags submenu
 The one playing; Spotify when both are, unless the app is stuck: when Spotify and MPD both say they play, Spotify is asked again after 400 ms, and a position that did not move picks MPD (the app can say playing at 0:00 for minutes). With neither playing, a paused one, else a stopped MPD (so play
 works). The menu follows whichever player takes over (see Following the song); there is no switch.
 
-The Spotify desktop app on this machine is controlled through MPRIS (`playerctl -p spotify`). Spotify
+The Spotify desktop app on this machine is controlled through MPRIS (`playerctl`), as is Soloist. Spotify
 playing on another device (a phone, a speaker) is controlled through the Web API player endpoints
 (Premium, the playback scopes of `sync --login`), and the title names the device (` Spotify · Pixel 7`).
 The Web API is asked only when neither the desktop app nor MPD is playing, so the menu makes no Web API
@@ -72,13 +70,13 @@ the same way.
 
 After the playback controls:
 
-- `u` shuffle turns it on and off; `H` and `L` on the button step through all the modes:
-  - Spotify: off, on, and `reshuffle` (the same as `o`). `smart shuffle` and `reshuffled` are shown when they
+- `u` shuffle turns it on and off. Enter on the button opens a menu of the modes, `H` and `L` step through them:
+  - Spotify: off, on, and, in the menu only, `reshuffle` (the same as `o`; without it Enter switches on and off). `smart shuffle` and `reshuffled` are shown when they
     are on.
   - MPD: off, on (random), `albums` (whole albums in random order, their songs in order; singles count one by
     one) and `ratings` (random, higher ratings sooner). The last two reorder the queue, starting with the
     song playing; turning shuffle off does not bring the earlier order back.
-- `r` repeat steps through its modes, as `L` does (`H` goes backward):
+- `r` repeat steps through its modes, as `L` does (`H` goes backward); Enter opens a menu of them:
   - Spotify: off, playlist, track.
   - MPD: off, playlist, track, `consume` (played songs leave the queue) and, when there is a song to go back
     to, `back`: after this song it goes back, as `b` does (the `musicman-notify` service does it).

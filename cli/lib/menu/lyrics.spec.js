@@ -29,7 +29,12 @@ describe('Menu lyrics', () => {
 
   describe('reader', () => {
     const track = { trackId: 't1', title: 'Song', artist: 'Band' };
-    const answer = (theirs, lyrics) => ({ track: theirs, lyrics: { best: { lyrics } } });
+    const answer = (theirs, lyrics) => ({
+      track: theirs,
+      lyrics: { best: lyrics && { lyrics, provider: 'lrclib' } }
+    });
+    const sleeves = { kind: 'words', source: 'lrclib' };
+    const tagged = { kind: 'plain', source: 'file' };
     const words = { synced: true, lines: [{ ...line, words: [{}] }] };
     const tags = () => [{ frame_id: 'USLT', value: 'la' }];
 
@@ -42,26 +47,37 @@ describe('Menu lyrics', () => {
         },
         tags
       });
-      expect(await read({ track }, { file: '/a.mp3' })).to.equal('words');
-      expect(await read({ track }, { file: '/a.mp3' })).to.equal('words');
+      expect(await read({ track }, { file: '/a.mp3' })).to.eql(sleeves);
+      expect(await read({ track }, { file: '/a.mp3' })).to.eql(sleeves);
       expect(asked).to.equal(1);
     });
 
     it("should go by the file's tags without an answer, or one about another track", async () => {
       let theirs = { spotifyId: 't2' };
       const read = lyricsReader({ ask: async () => theirs && answer(theirs, words), tags });
-      expect(await read({ track }, { file: '/a.mp3' })).to.equal('plain');
+      expect(await read({ track }, { file: '/a.mp3' })).to.eql(tagged);
       expect(await read({ track })).to.equal(null);
       theirs = null;
-      expect(await read({ track }, { file: '/a.mp3' })).to.equal('plain');
+      expect(await read({ track }, { file: '/a.mp3' })).to.eql(tagged);
       // caught up since
       theirs = { title: 'song', artist: 'band' };
-      expect(await read({ track }, { file: '/a.mp3' })).to.equal('words');
+      expect(await read({ track }, { file: '/a.mp3' })).to.eql(sleeves);
+    });
+
+    it('should name where word times are from, and ask again while sleeve finds nothing', async () => {
+      let best = null;
+      const read = lyricsReader({
+        ask: async () => ({ track: { spotifyId: 't1' }, lyrics: { best } }),
+        tags
+      });
+      expect(await read({ track })).to.equal(null);
+      best = { lyrics: words, provider: 'lrclib', wordsFrom: { provider: 'musixmatch' } };
+      expect(await read({ track })).to.eql({ kind: 'words', source: 'musixmatch' });
     });
 
     it('should not wait long for sleeve', async () => {
       const read = lyricsReader({ ask: () => new Promise(() => {}), tags, waitMs: 5 });
-      expect(await read({ track }, { file: '/a.mp3' })).to.equal('plain');
+      expect(await read({ track }, { file: '/a.mp3' })).to.eql(tagged);
     });
   });
 });
