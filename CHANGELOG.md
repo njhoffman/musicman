@@ -29,6 +29,8 @@ All notable changes to this project are documented in this file. The format is b
   removes more than half of the library (an unmounted music directory).
 - `db --restore` works when the current database is damaged; its files are kept beside the backups.
 - Commands wait for one another instead of failing with "database is locked".
+- `musicman undo` can be run again for what it could not undo or held back, and restores the tags of files
+  it moves back.
 
 ## [1.132.0] - 2026-12-11
 

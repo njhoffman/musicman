@@ -274,15 +274,17 @@ const recordSpotifySnapshot = file => {
   );
 };
 
-// marks the active run as the undo of another run
-const recordUndo = undoneId => {
+// marks the active run as the undo of another run, which is undone once all of it was (complete)
+const recordUndo = (undoneId, { complete = true } = {}) => {
   if (!active) {
     return;
   }
   safely('the undo', () => {
     const db = journalDb();
     db.prepare('UPDATE history_runs SET undoes = ? WHERE id = ?').run(undoneId, active.id);
-    db.prepare('UPDATE history_runs SET undone_by = ? WHERE id = ?').run(active.id, undoneId);
+    if (complete) {
+      db.prepare('UPDATE history_runs SET undone_by = ? WHERE id = ?').run(active.id, undoneId);
+    }
   });
 };
 

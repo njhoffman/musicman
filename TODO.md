@@ -749,7 +749,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **`db --restore` fails when the current database is corrupt.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:35)
       It saves the current one with `VACUUM INTO` first, which throws on a damaged file
       (`cli/lib/db/restore.js:104`). Move the file aside then, and go on.
-- [~] **A partial undo is marked done and cannot be tried again.** (p2) [bug] (added 2026-12-11) `recordUndo`
+- [x] **A partial undo is marked done and cannot be tried again.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:35) `recordUndo`
       (`cli/lib/history/undo.js:433`) does not look at what failed or was held back, and tags of a trashed
       copy are planned as missing before its file moves back. Plan the tags after the moves, mark the run
       undone only when all of it was, and let `--force` retry.

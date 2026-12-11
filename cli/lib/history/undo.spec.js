@@ -186,6 +186,46 @@ describe('Undo History', () => {
     expect(raw('testFile01.mp3').TIT2).to.equal('Run Title');
   });
 
+  it('should let a partial undo be tried again, and forced', async () => {
+    const title = raw('testFile01.mp3').TIT2;
+    begin('r1');
+    updateTags(
+      { TIT2: 'Run Title', userDefinedText: [{ description: 'mood', value: 'calm' }] },
+      file('testFile01.mp3')
+    );
+    endJournal();
+    updateTags(
+      { userDefinedText: [{ description: 'mood', value: 'later' }] },
+      file('testFile01.mp3')
+    );
+    begin('r2', 'undo');
+    const part = await applyUndo({ db, config, plan: planUndo(db, run('r1')) });
+    endJournal();
+    expect(part.complete).to.be.false;
+    expect(raw('testFile01.mp3').TIT2).to.equal(title);
+    expect(run('r1').undoneBy).to.not.be.ok;
+    // what was undone already is not counted as changed since
+    expect(planUndo(db, run('r1')).files[0].changed).to.deep.equal(['TXXX.mood']);
+    begin('r3', 'undo');
+    const rest = await applyUndo({ db, config, plan: planUndo(db, run('r1'), { force: true }) });
+    endJournal();
+    expect(rest.complete).to.be.true;
+    expect(run('r1')).to.include({ undoneBy: 'r3' });
+  });
+
+  it('should leave a run open whose file could not be restored', async () => {
+    begin('r1');
+    updateTags({ TIT2: 'Run Title' }, file('testFile01.mp3'));
+    endJournal();
+    const plan = planUndo(db, run('r1'));
+    fs.rmSync(file('testFile01.mp3'));
+    begin('r2', 'undo');
+    const { complete } = await applyUndo({ db, config, plan });
+    endJournal();
+    expect(complete).to.be.false;
+    expect(run('r1').undoneBy).to.not.be.ok;
+  });
+
   it('should keep the newest runs and drop the changes of older ones', () => {
     ['r1', 'r2', 'r3'].forEach(id => {
       begin(id);

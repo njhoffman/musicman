@@ -198,6 +198,11 @@ const undoCommand = async ({
           : ''
       ].join('')
     );
+    if (!result.complete) {
+      logger.info(
+        `Not all of it was undone: musicman undo ${run.id} tries the rest again (--force: also what changed since)`
+      );
+    }
     if (spotify.snapshot) {
       logger.info(
         `Saved Liked Songs and playlists as they were before the undo to ${spotify.snapshot}`

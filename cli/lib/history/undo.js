@@ -88,7 +88,13 @@ const planUndo = (db, run, { force = false, baseDirectory } = {}) => {
     }
     const current = frameMap(file);
     const changed = _.map(
-      _.filter(frames, ({ frame, afterHash }) => hashValue(current[frame]) !== afterHash),
+      _.filter(frames, ({ frame, before, afterHash }) => {
+        const now = hashValue(current[frame]);
+        // one as it was before the run was undone already
+        return (
+          now !== afterHash && now !== (before === null ? null : hashValue(parseValue(before)))
+        );
+      }),
       'frame'
     );
     if (force || changed.length === 0) {
@@ -128,7 +134,8 @@ const planUndo = (db, run, { force = false, baseDirectory } = {}) => {
       if (!db.prepare('SELECT 1 FROM songs WHERE id = ?').get(songId)) {
         return { ...item, status: 'missing' };
       }
-      const changed = hashValue(matchRow(db, songId)) !== _.last(songRows).after_hash;
+      const now = hashValue(matchRow(db, songId));
+      const changed = now !== _.last(songRows).after_hash && now !== hashValue(before);
       return { ...item, status: changed && !force ? 'changed' : 'restore', changed };
     }
   );
@@ -162,7 +169,7 @@ const planUndo = (db, run, { force = false, baseDirectory } = {}) => {
       return { ...item, status: fs.existsSync(row.path) ? 'changed' : 'restore' };
     }
   );
-  return { run, files, spotify, matches, moves };
+  return { run, files, spotify, matches, moves, force };
 };
 
 // the beets library entry of a file moved back: imported where it is, as is, with no plugin that
@@ -314,7 +321,13 @@ const undoTags = async ({ db, config, plan }) => {
   const restored = [];
   const failed = [];
   _.filter(plan.files, { status: 'restore' }).forEach(item => {
-    const result = rewriteTags(item.file, raw => restoreFrames(raw, item.frames));
+    let result;
+    try {
+      result = rewriteTags(item.file, raw => restoreFrames(raw, item.frames));
+    } catch (err) {
+      // e.g. the file went since the undo was planned
+      result = err;
+    }
     if (result instanceof Error) {
       failed.push({ ...item, error: result.message });
     } else {
@@ -428,8 +441,9 @@ const undoSpotify = async ({ db, config, client, plan }) => {
 
 /**
  * Undoes a run (from planUndo): moves its moved files back, restores its tag changes and Spotify match
- * rows, reverses its Spotify changes when a client is given, and marks it undone by the active run.
- * Returns { moves, tags, matches, spotify }.
+ * rows, reverses its Spotify changes when a client is given, and marks it undone by the active run, unless
+ * something failed or was held back (changed since), so it can be undone again. Returns { moves, tags,
+ * matches, spotify, complete }.
  */
 const applyUndo = async ({ db, config, client, plan, beet }) => {
   const moves = await undoMoves({ db, config, plan, beet });
@@ -448,13 +462,26 @@ const applyUndo = async ({ db, config, client, plan, beet }) => {
   if (back.length > 0) {
     await updateDatabase(db, { config, files: back, record: false });
   }
-  const tags = await undoTags({ db, config, plan });
+  // a file moved back was missing when the undo was planned, so its tags are planned now
+  const files =
+    moves.restored.length > 0
+      ? planUndo(db, plan.run, { force: plan.force, baseDirectory }).files
+      : plan.files;
+  const tags = await undoTags({ db, config, plan: { ...plan, files } });
   const matches = undoMatches({ db, plan });
   const spotify = client
     ? await undoSpotify({ db, config, client, plan })
     : { removed: [], added: [], skipped: [], snapshot: null };
-  recordUndo(plan.run.id);
-  return { moves, tags, matches, spotify };
+  const heldBack =
+    !plan.force &&
+    (_.some(files, ({ changed }) => changed.length > 0) ||
+      _.some([...plan.matches, ...plan.moves], { status: 'changed' }));
+  const complete =
+    !heldBack &&
+    moves.failed.length + tags.failed.length === 0 &&
+    (Boolean(client) || plan.spotify.length === 0);
+  recordUndo(plan.run.id, { complete });
+  return { moves, tags, matches, spotify, complete };
 };
 
 module.exports = {
