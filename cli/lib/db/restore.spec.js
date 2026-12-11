@@ -138,4 +138,13 @@ describe('Database restore', () => {
       expect(await restore(['nothing'], { yes: true })).to.equal(false);
     });
   });
+
+  it('should set a damaged database aside and restore over it', () => {
+    const copy = findRestorable(listRestorable(config.db.backupDirectory), '20261029');
+    fs.writeFileSync(config.db.path, 'SQLite format 3\0 and nonsense after it'.repeat(200));
+    const { saved } = restoreDatabase({ config, copy, now: new Date('2026-11-03T10:00:00Z') });
+    expect(path.basename(saved)).to.equal('musicman-before-restore-20261103-100000-damaged.sqlite');
+    expect(fs.readFileSync(saved, 'utf8')).to.include('nonsense');
+    expect(marker(config.db.path)).to.equal('october');
+  });
 });

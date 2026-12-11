@@ -43,12 +43,13 @@ const logBackup = backup => {
   return backup;
 };
 
-const runUpdate = async (db, { config, target }) => {
+const runUpdate = async (db, { config, target, force = false }) => {
   logger.info(`Updating database from ${target}`);
   const startedAt = new Date();
   const summary = await updateDatabase(db, {
     config,
     target,
+    force,
     onProgress: progress => logger.progress(formatProgress(progress, startedAt)),
     onFile: (action, file, detail) =>
       action === 'failed'
@@ -286,7 +287,11 @@ const dbCommand = async ({
       return { readmitted: await readmit(db, { config, target, pick }) };
     }
     if (options.switches.update) {
-      const summary = await runUpdate(db, { config, target });
+      const summary = await runUpdate(db, {
+        config,
+        target,
+        force: Boolean(options.switches.force)
+      });
       return { summary, stats: getStats(db, config.db.path) };
     }
     const stats = getStats(db, config.db.path);
@@ -306,10 +311,11 @@ module.exports = {
     'Show library database stats, update it from the files, back it up or restore a backup, or list and readmit excluded songs',
   usage:
     'musicman db [--update [target]] [--backup] [--excluded] [--readmit [path]] [--restore [name] [--yes]]',
-  switches: ['update', 'backup', 'excluded', 'readmit', 'restore', 'yes'],
+  switches: ['update', 'backup', 'excluded', 'readmit', 'restore', 'yes', 'force'],
   switchHelp: {
     backup: 'Back up the library database now',
-    yes: 'With --restore, replace the database without asking'
+    yes: 'With --restore, replace the database without asking',
+    force: 'With --update, also remove the songs that are gone when they are most of the library'
   },
   completes: ['paths'],
   func: dbCommand,

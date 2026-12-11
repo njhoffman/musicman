@@ -35,6 +35,11 @@ describe('Database Update', () => {
       )
       .all(file)
       .map(({ frame_id: frameId, value }) => [frameId, value]);
+  const paths = () =>
+    db
+      .prepare('SELECT path FROM songs')
+      .all()
+      .map(row => row.path);
   // change mtime so the next update reads the file again
   const touch = file =>
     fs.utimesSync(path.join(library, file), new Date(), new Date(Date.now() + 5000));
@@ -316,6 +321,76 @@ describe('Database Update', () => {
       await update();
       const { value } = db.prepare("SELECT value FROM meta WHERE key = 'lastUpdate'").get();
       expect(JSON.parse(value)).to.include({ added: 16, target: '.' });
+    });
+  });
+
+  describe('with other processes at work', () => {
+    const mp3 = path.join(sourceDir, 'dir1/testFile01.mp3');
+
+    it('should count a listed file that is gone as failed, and read one that moved where it is', async () => {
+      await update();
+      const at = name => path.join(library, name);
+      fs.renameSync(at('dir1/testFile01.mp3'), at('dir1/moved.mp3'));
+      await update();
+      touch('dir1/moved.mp3');
+      const failed = [];
+      const summary = await updateDatabase(db, {
+        config: config(),
+        files: [at('dir1/testFile01.mp3'), at('dir1/never.mp3')],
+        onFile: (action, file) => action === 'failed' && failed.push(file)
+      });
+      expect(summary).to.include({ updated: 1, failed: 1, removed: 0 });
+      expect(failed).to.deep.equal(['dir1/never.mp3']);
+    });
+
+    it('should keep a song another process added while it read, and one that went meanwhile', async () => {
+      await update();
+      const count = paths().length;
+      touch('dir1/testFile01.mp3');
+      let once = true;
+      const hash = async () => {
+        if (once) {
+          once = false;
+          // a new song, its file and row, and the row of the song being read
+          fs.copyFileSync(mp3, path.join(library, 'new.mp3'));
+          db.prepare("INSERT INTO songs (path, mtime, size) VALUES ('new.mp3', 1, 1)").run();
+          db.prepare("DELETE FROM songs WHERE path = 'dir1/testFile01.mp3'").run();
+        }
+        return null;
+      };
+      const summary = await update(library, { hash });
+      expect(summary.removed).to.equal(0);
+      expect(paths()).to.have.length(count + 1);
+      expect(songTags('dir1/testFile01.mp3')).to.not.be.empty;
+    });
+
+    it('should update a new file another process added first', async () => {
+      const hash = async () => {
+        db.prepare(
+          "INSERT OR IGNORE INTO songs (path, mtime, size) VALUES ('dir1/testFile01.mp3', 1, 1)"
+        ).run();
+        return null;
+      };
+      const summary = await update(library, { hash });
+      expect(summary).to.include({ updated: 1, failed: 0 });
+    });
+
+    it('should not remove most of the library unless forced to', async () => {
+      const insert = db.prepare('INSERT INTO songs (path, mtime, size) VALUES (?, 1, 1)');
+      for (let i = 0; i < 40; i += 1) {
+        insert.run(`gone/${i}.mp3`);
+      }
+      let failure = null;
+      await update().catch(err => (failure = err));
+      expect(failure.message).to.match(/^40 of 40 songs are gone from .*, is it mounted\?/);
+      expect(paths().filter(file => file.startsWith('gone/'))).to.have.length(40);
+      // a folder is not the library
+      fs.mkdirSync(path.join(library, 'gone'));
+      expect((await update(path.join(library, 'gone'))).removed).to.equal(40);
+      for (let i = 0; i < 40; i += 1) {
+        insert.run(`gone/${i}.mp3`);
+      }
+      expect((await update(library, { force: true })).removed).to.equal(40);
     });
   });
 });

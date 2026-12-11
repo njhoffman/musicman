@@ -11,9 +11,13 @@ const { isPopulated } = require('../metadata/tags.js');
 const { relinkHistory } = require('../history/relink.js');
 const { trackIdName } = require('../spotify/fields.js');
 const { setMeta, transaction } = require('./database.js');
-const { rememberMoves } = require('./moved.js');
+const { movedTo, rememberMoves } = require('./moved.js');
 
 const mbTrackIdFrame = 'TXXX.MusicBrainz Release Track Id';
+
+// an update of the whole library that would remove this many songs, and more than half of them, is asked
+// to say so (--force): the music directory is more likely not mounted
+const suspectRemovals = 20;
 
 // files read and written per transaction
 const batchSize = 200;
@@ -76,7 +80,8 @@ const likePrefix = prefix => `${prefix.replace(/[\\%_]/g, char => `\\${char}`)}/
  * Files with unchanged mtime and size are skipped; a new file that is a song whose file no longer
  * exists (findMoved: the same MusicBrainz track id, else Spotify track id, else artist, title, and
  * length) is treated as that song moved (its undo history follows it); songs whose files are gone from
- * the scanned scope are removed.
+ * the scanned scope are removed (most of the library only with force). Files named in files that are gone
+ * count as failed.
  */
 const updateDatabase = async (
   db,
@@ -85,6 +90,7 @@ const updateDatabase = async (
     target,
     files: fileList,
     record = true,
+    force = false,
     onProgress = _.noop,
     onFile = _.noop,
     concurrency = 5,
@@ -108,33 +114,55 @@ const updateDatabase = async (
     );
   }
 
+  const selectSongs = 'SELECT id, path, mtime, size, audio_hash FROM songs';
+  // the rows before the files, so a song another process adds meanwhile is not taken for one that is gone
+  let scopeRows = [];
+  if (scope) {
+    scopeRows = db
+      .prepare(`${selectSongs} WHERE path = ? OR path LIKE ? ESCAPE '\\'`)
+      .all(scope, likePrefix(scope));
+  } else if (!fileList) {
+    scopeRows = db.prepare(selectSongs).all();
+  }
+
   const listed = fileList
     ? [].concat(fileList).map(file => path.resolve(file))
     : listFiles(path.resolve(target));
   // songs taken out of the library (duplicate copies) stay out while their files stay on disk
   const excluded = excludedPaths(db);
-  const files = await mapLimit(
+  const vanished = [];
+  const found = await mapLimit(
     _.reject(listed, file => excluded.has(relativePath(file))),
     async file => {
-      const { mtimeMs, size } = await fs.promises.stat(file);
-      return { file, path: relativePath(file), mtime: Math.floor(mtimeMs), size };
+      // a file moved since it was named (beets files a rated song away) is read where it is now
+      const places = [
+        () => file,
+        () => path.resolve(baseDirectory, movedTo(db, relativePath(file)) || file)
+      ];
+      for (const placeOf of places) {
+        const place = placeOf();
+        try {
+          const { mtimeMs, size } = await fs.promises.stat(place);
+          return { file: place, path: relativePath(place), mtime: Math.floor(mtimeMs), size };
+        } catch (err) {
+          if (err.code !== 'ENOENT') {
+            throw err;
+          }
+        }
+      }
+      // gone since it was listed
+      vanished.push(file);
+      return null;
     }
   );
+  const files = _.uniqBy(_.compact(found), 'path');
 
-  const selectSongs = 'SELECT id, path, mtime, size, audio_hash FROM songs';
-  let scopeRows;
   if (fileList) {
     const selectPath = db.prepare(`${selectSongs} WHERE path = ?`);
     scopeRows = _.compact(_.map(files, file => selectPath.get(file.path)));
-  } else if (scope) {
-    scopeRows = db
-      .prepare(`${selectSongs} WHERE path = ? OR path LIKE ? ESCAPE '\\'`)
-      .all(scope, likePrefix(scope));
-  } else {
-    scopeRows = db.prepare(selectSongs).all();
   }
   const rowsByPath = _.keyBy(scopeRows, 'path');
-  const seen = new Set(_.map(files, 'path'));
+  const seen = new Set([..._.map(files, 'path'), ..._.map(vanished, relativePath)]);
 
   const unchanged = _.filter(files, f => {
     const row = rowsByPath[f.path];
@@ -171,6 +199,7 @@ const updateDatabase = async (
        JOIN song_tags a ON a.song_id = s.id AND a.frame_id = 'TPE1' AND a.value = ? COLLATE NOCASE
        JOIN song_tags t ON t.song_id = s.id AND t.frame_id = 'TIT2' AND t.value = ? COLLATE NOCASE`
     ),
+    songAt: db.prepare('SELECT id FROM songs WHERE path = ?'),
     deleteTags: db.prepare('DELETE FROM song_tags WHERE song_id = ?'),
     insertTag: db.prepare('INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, ?, ?)'),
     deleteSong: db.prepare('DELETE FROM songs WHERE id = ?')
@@ -186,6 +215,13 @@ const updateDatabase = async (
     failed: 0,
     hashed: 0
   };
+  // one named that is gone is a failure, one that only went while its folder was listed is not
+  if (fileList) {
+    vanished.forEach(file => {
+      counts.failed += 1;
+      onFile('failed', relativePath(file), 'the file is gone');
+    });
+  }
   const relinked = new Set();
   const moves = [];
 
@@ -270,7 +306,8 @@ const updateDatabase = async (
       hash || null
     ];
 
-    const existing = rowsByPath[file.path];
+    // another process may have added or removed it since the rows were read
+    const existing = statements.songAt.get(file.path);
     const moved = existing ? null : findMoved(mbTrackId, rows, rawTags.duration, hash);
     let songId;
     let action;
@@ -324,7 +361,24 @@ const updateDatabase = async (
   rememberMoves(db, moves);
 
   // songs in scope whose files were not found and were not moved
-  const removed = _.filter(scopeRows, row => !seen.has(row.path) && !relinked.has(row.id));
+  const removed = _.filter(
+    scopeRows,
+    row =>
+      !seen.has(row.path) &&
+      !relinked.has(row.id) &&
+      (excluded.has(row.path) || !fs.existsSync(path.join(baseDirectory, row.path)))
+  );
+  if (
+    scope === '' &&
+    !force &&
+    removed.length >= suspectRemovals &&
+    removed.length > scopeRows.length / 2
+  ) {
+    throw new Error(
+      `${removed.length} of ${scopeRows.length} songs are gone from ${baseDirectory}, is it mounted? ` +
+        'db --update --force removes them from the database'
+    );
+  }
   transaction(db, () =>
     removed.forEach(row => {
       statements.deleteSong.run(row.id);

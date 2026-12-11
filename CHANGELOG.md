@@ -24,6 +24,11 @@ All notable changes to this project are documented in this file. The format is b
   requests the browser gives up.
 - The notify daemon no longer freezes when MPD drops its connection or stops answering.
 - Spotify notifications and scrobbles go on when playerctl is ended by a signal.
+- A file moved or removed while `analyze` or `youtube --videos` runs no longer ends the run.
+- `db --update` keeps the rows of songs another command adds while it runs, and asks for `--force` before it
+  removes more than half of the library (an unmounted music directory).
+- `db --restore` works when the current database is damaged; its files are kept beside the backups.
+- Commands wait for one another instead of failing with "database is locked".
 
 ## [1.132.0] - 2026-12-11
 

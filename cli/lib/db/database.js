@@ -82,9 +82,10 @@ const openDatabase = (dbPath, { backupDirectory } = {}) => {
   }
   const db = new DatabaseSync(dbPath);
   try {
+    // first, so switching to WAL waits for other processes too
+    db.exec('PRAGMA busy_timeout = 5000');
     db.exec('PRAGMA journal_mode = WAL');
     db.exec('PRAGMA foreign_keys = ON');
-    db.exec('PRAGMA busy_timeout = 5000');
     migrate(db, migrations, {
       before: (version, target) =>
         inMemory ||
@@ -101,9 +102,10 @@ const openDatabase = (dbPath, { backupDirectory } = {}) => {
   return db;
 };
 
-// runs fn inside a transaction, rolling back if it throws
+// runs fn inside a transaction, rolling back if it throws; it waits its turn to write before fn reads,
+// since a transaction that reads first fails at once when another process wrote meanwhile
 const transaction = (db, fn) => {
-  db.exec('BEGIN');
+  db.exec('BEGIN IMMEDIATE');
   try {
     const result = fn();
     db.exec('COMMIT');

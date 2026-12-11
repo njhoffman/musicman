@@ -737,35 +737,35 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       (`cli/lib/metadata/write.js:87`) returns all the fields read before the question, so a rating or tag
       set while it waits is reverted, and POPM's play counter is reset. Write the assigned fields only,
       reading the file again for `+` and `-`.
-- [ ] **One file moved by beets ends a whole analyze or `--videos` run.** (p2) [bug] (added 2026-12-11)
+- [x] **One file moved by beets ends a whole analyze or `--videos` run.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:35)
       `updateDatabase({ files })` stats its list unguarded (`cli/lib/db/update.js:113`): rating a song in
       the menu between flushes moves it, and the ENOENT ends the run. Count a file that is gone as failed
       (and follow `moved`).
-- [ ] **`db --update` drops rows of songs that exist.** (p2) [bug] (added 2026-12-11) It lists the files,
+- [x] **`db --update` drops rows of songs that exist.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:35) It lists the files,
       then reads the rows: a song another process adds in between is removed with its match. Two updates
       finding the same new file crash on the unique path, and an unmounted or empty music directory removes
       every song without asking. Read the rows first, check the file before each removal, look the path up
       in the transaction, and refuse to remove a large share without a switch.
-- [ ] **`db --restore` fails when the current database is corrupt.** (p2) [bug] (added 2026-12-11)
+- [x] **`db --restore` fails when the current database is corrupt.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:35)
       It saves the current one with `VACUUM INTO` first, which throws on a damaged file
       (`cli/lib/db/restore.js:104`). Move the file aside then, and go on.
-- [ ] **A partial undo is marked done and cannot be tried again.** (p2) [bug] (added 2026-12-11) `recordUndo`
+- [~] **A partial undo is marked done and cannot be tried again.** (p2) [bug] (added 2026-12-11) `recordUndo`
       (`cli/lib/history/undo.js:433`) does not look at what failed or was held back, and tags of a trashed
       copy are planned as missing before its file moves back. Plan the tags after the moves, mark the run
       undone only when all of it was, and let `--force` retry.
-- [ ] **`check --fix` can trash a numbered copy without keeping its rating.** (p2) [bug] (added 2026-12-11)
+- [~] **`check --fix` can trash a numbered copy without keeping its rating.** (p2) [bug] (added 2026-12-11)
       An unrated `Song.mp3` and a rated `Song.1.mp3` with the same audio in an Unrated album give no copy to
       keep (`planGroup`, `cli/lib/check/duplicates.js`), and the rating is merged only into one. Keep the
       original.
-- [ ] **Rejecting a review match removes a track musicman never added.** (p2) [bug] (added 2026-12-11)
+- [~] **Rejecting a review match removes a track musicman never added.** (p2) [bug] (added 2026-12-11)
       The next `sync --push` unlikes it and takes it out of every cached playlist
       (`cli/lib/sync/plan.js:74`), also when it was added by hand; docs/06 says "when it was pushed". Count
       it only when `spotify_changes` or `spotify_synced` says musicman added it.
-- [ ] **`recommend check` likes library songs whatever their rating.** (p2) [bug] (added 2026-12-11)
+- [~] **`recommend check` likes library songs whatever their rating.** (p2) [bug] (added 2026-12-11)
       A recommended library song rated 4.0 after it came in is added to Liked Songs (`likedRating` 4.5) and
       shows as DECIDE from then on (`cli/lib/recommend/decide.js`, `checkPlaylists`). Pass `like: false` for
       a song of the library, as the menu does.
-- [ ] **The menu's push adds a second release of a song already there.** (p2) [bug] (added 2026-12-11)
+- [~] **The menu's push adds a second release of a song already there.** (p2) [bug] (added 2026-12-11)
       `pushSong` (`cli/lib/sync/song.js:131`) asks `cachedIn` for the library's track id only, so another
       release (same ISRC) in the playlist is not seen; `syncPlan` does see it. 383 such pairs on 2026-12-11,
       from whatever cause. Compare by ISRC.
@@ -823,7 +823,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       and docs/05 say songs outside `sync.scope` are never matched (they are), docs/09 names `check
       --duplicates` (`check --fix --only=duplicates`), and docs/10 gives `sync --hosts` commands that are
       not built.
-- [ ] **"database is locked" without waiting.** (p3) [bug] (added 2026-12-11) `journal_mode = WAL` runs
+- [x] **"database is locked" without waiting.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:35) `journal_mode = WAL` runs
       before `busy_timeout` (`cli/lib/db/database.js:87`), so 6 to 9 of 200 opens failed with 3 processes, 0
       the other way around; and `transaction` uses plain `BEGIN`, which fails at once when it reads first.
       Set the timeout first, and use `BEGIN IMMEDIATE`.

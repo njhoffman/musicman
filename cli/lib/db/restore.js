@@ -89,11 +89,23 @@ const restoreDatabase = ({ config, copy, now = new Date() }) => {
   if (fs.existsSync(dbPath)) {
     saved = path.join(config.db.backupDirectory, `musicman-before-restore-${stamp(now)}.sqlite`);
     fs.mkdirSync(path.dirname(saved), { recursive: true });
-    const current = new DatabaseSync(dbPath);
     try {
-      current.prepare('VACUUM INTO ?').run(saved);
-    } finally {
-      current.close();
+      const current = new DatabaseSync(dbPath);
+      try {
+        current.prepare('VACUUM INTO ?').run(saved);
+      } finally {
+        current.close();
+      }
+    } catch {
+      // a damaged database is what a restore is for: its files are kept as they are
+      fs.rmSync(saved, { force: true });
+      fs.rmSync(`${saved}-journal`, { force: true });
+      saved = saved.replace(/\.sqlite$/, '-damaged.sqlite');
+      ['', '-wal'].forEach(suffix => {
+        if (fs.existsSync(`${dbPath}${suffix}`)) {
+          fs.copyFileSync(`${dbPath}${suffix}`, `${saved}${suffix}`);
+        }
+      });
     }
   }
   const temporary = `${dbPath}.musicman-restore`;
