@@ -685,36 +685,36 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 
 ## 16. Deep scan (2026-12-11)
 
-- [ ] **A `sync.playlists` entry taken out empties its playlist on `sync --push --prune`.** (p1) [bug] (added 2026-12-11)
+- [x] **A `sync.playlists` entry taken out empties its playlist on `sync --push --prune`.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:12)
       `syncPlan` (`cli/lib/sync/plan.js:94`) makes a target of every `spotify_playlists` row, so a playlist
       without a mapping has no members and every track musicman synced to it is pruned; the snapshot before
       a push leaves it out. Build the targets from Liked Songs and `playlistTargets(config)` only.
-- [ ] **`sync --pull` queues the songs of recommendation playlists.** (p1) [bug] (added 2026-12-11)
+- [x] **`sync --pull` queues the songs of recommendation playlists.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:12)
       The same loop takes playlists `recommend` cached (Recommended, 20 tracks, none in the library) for
       sync targets: their tracks go to the manifest and on to spotDL, their library songs show as DECIDE for
       good. Same fix as the item above.
-- [ ] **A tag write that is cut off destroys the mp3.** (p1) [bug] (added 2026-12-11) `node-id3` reads the
+- [~] **A tag write that is cut off destroys the mp3.** (p1) [bug] (added 2026-12-11) `node-id3` reads the
       file, then truncates and writes it in place (`cli/lib/metadata/write.js:104`); a kill, full disk or
       power loss in between leaves part of it (reproduced with a file size limit: 129 KB became 40 KB, only
       an Error returned). `keepingFrames` writes twice, holding the unknown frames in memory, and nothing
       notices a file sleeve or beets changed since it was read. Write a temporary file beside it, fsync,
       check mtime and size, rename.
-- [ ] **A long run loses its undo history once 50 newer runs end.** (p1) [bug] (added 2026-12-11) `pruneHistory`
+- [~] **A long run loses its undo history once 50 newer runs end.** (p1) [bug] (added 2026-12-11) `pruneHistory`
       (`cli/lib/history/journal.js:285`) keeps the newest 50 runs, also dropping one still going; its later
       changes then fail their foreign key and only log. Each menu press is a run, and `youtube --videos` and
       `analyze` take hours. Never prune a run that is going (`runningRuns`), insert its row again when it is
       gone, and do not count menu presses against `history.keep`.
-- [ ] **Unknown and unsupported switches are ignored, so `--dry-run` writes.** (p1) [bug] (added 2026-12-11)
+- [~] **Unknown and unsupported switches are ignored, so `--dry-run` writes.** (p1) [bug] (added 2026-12-11)
       `edit t.mp3 title=X --dry-run` changes the file, and `check --fix --dryrun --yes` (a typo) would
       repair for real: `cli/lib/parser/options/switches.js` takes every switch for every command, and a
       mistyped one is a search term. Refuse a switch the command does not list and any other `--word`
       (before a `--`); `youtube --videos --review` must honor the dry run; give `edit` a real one that shows
       its table of differences.
-- [ ] **Tags menu: Escape with marks while a tag is busy leaves the spinner running.** (p1) [bug] (added 2026-12-11)
+- [~] **Tags menu: Escape with marks while a tag is busy leaves the spinner running.** (p1) [bug] (added 2026-12-11)
       `chooseSeveral` (`cli/lib/menu/menu.js:863`) drops the session without closing it, so its timer goes
       on sending the old tag rows to the menus opened after it and keeps the process alive. New in 1.130.0.
       `await session.close()` there, and a spec with the real `panelView`.
-- [ ] **A `|` in a hint or row id makes menu buttons run their neighbor.** (p1) [bug] (added 2026-12-11)
+- [~] **A `|` in a hint or row id makes menu buttons run their neighbor.** (p1) [bug] (added 2026-12-11)
       A live menu's first rows are joined with `|` (`cli/lib/menu/rofi.js`, `liveRows`) but only captions
       have it replaced; a playlist named `Chill | Vibes` in the play order hint adds a row and shifts every
       button after it. Replace it in the whole row, or use a control character as the separator.

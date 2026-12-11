@@ -236,6 +236,37 @@ describe('Sync Cache and Plan', () => {
     };
     const ids = (list, key) => list.map(item => item[key]);
 
+    it('should leave cached playlists that are not in sync.playlists out of the plan', () => {
+      const mapped = 'MappedPlaylist00000000';
+      const unmapped = 'UnmappedPlaylist000000';
+      const playlist = db.prepare('INSERT INTO spotify_playlists (id, name) VALUES (?, ?)');
+      const track = db.prepare(
+        'INSERT INTO spotify_playlist_tracks (playlist_id, track_id, is_local) VALUES (?, ?, 0)'
+      );
+      const wasSynced = db.prepare(
+        'INSERT INTO spotify_synced (playlist_id, track_id) VALUES (?, ?)'
+      );
+      [mapped, unmapped].forEach(id => {
+        playlist.run(id, id);
+        // a library song that was in sync (--prune would remove it), and one the library lacks
+        ['tc', 'elsewhere'].forEach(trackId => track.run(id, trackId));
+        wasSynced.run(id, 'tc');
+      });
+      const withMapped = {
+        ...config,
+        library: { tags: [] },
+        sync: { playlists: [{ filter: 'rating:5', playlist: mapped }] }
+      };
+      const planned = list =>
+        syncPlan(db, list, songs).map(({ id, prune, pull }) => [
+          id,
+          ids(prune, 'track_id'),
+          ids(pull, 'track_id').includes('elsewhere')
+        ]);
+      expect(planned(withMapped).slice(1)).to.deep.equal([[mapped, ['tc'], true]]);
+      expect(ids(syncPlan(db, config, songs), 'id')).to.deep.equal(['liked']);
+    });
+
     it('should leave sync.ignorePlaylist out of the targets and its tracks out of pull', () => {
       const ignoreId = 'IgnorePlaylist00000000';
       db.prepare("INSERT INTO spotify_playlists (id, name) VALUES (?, 'Ignore')").run(ignoreId);
@@ -523,7 +554,11 @@ describe('Sync Cache and Plan', () => {
         _.keyBy(
           syncPlan(
             db,
-            planConfig,
+            {
+              ...planConfig,
+              library: { tags: [] },
+              sync: { playlists: [{ filter: 'rating:5', playlist: other }] }
+            },
             songs.map(song =>
               song.file === '/music/a.mp3' ? { ...song, targets: aTargets } : song
             )

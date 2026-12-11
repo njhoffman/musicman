@@ -11,7 +11,8 @@ const {
   exclusiveGroups,
   ignorePlaylistId,
   ignoredTracks,
-  likedId
+  likedId,
+  playlistTargets
 } = require('./targets.js');
 
 // Spotify track id of every stored song, keyed by absolute file path
@@ -35,7 +36,8 @@ const syncedTracks = db =>
   );
 
 /**
- * What it takes to bring each Spotify target (Liked Songs and mapped playlists) and the library in line,
+ * What it takes to bring each Spotify target (Liked Songs and mapped playlists, never another cached
+ * playlist) and the library in line,
  * from the cache, the songs' targets (songTargets), and what the two agreed on at the last sync
  * (spotify_synced). For songs in the library:
  *   add: belongs in the target by its tags, is not in it, and was not removed on Spotify
@@ -92,11 +94,11 @@ const syncPlan = (db, config, songs) => {
   // sync.ignorePlaylist is cached like a target but is none, its tracks are never pulled
   const ignoreId = ignorePlaylistId(config);
   const ignoredIds = ignoredTracks(db, config);
-  const playlists = _.reject(
+  // other cached playlists are no targets: one taken out of sync.playlists, a recommendation playlist
+  const targetIds = new Set([likedId, ..._.map(playlistTargets(config), 'id')]);
+  const playlists = _.filter(
     db.prepare('SELECT id, name, snapshot_id FROM spotify_playlists').all(),
-    {
-      id: ignoreId
-    }
+    ({ id }) => targetIds.has(id) && id !== ignoreId
   );
   const tracksOf = db.prepare(
     `SELECT track_id, is_local, name, artists, album, isrc FROM spotify_playlist_tracks

@@ -91,6 +91,9 @@ group, locally and on Spotify.
 - Adds go 100 tracks per request to playlists (`POST /playlists/{id}/items`) and 50 to Liked Songs
   (`PUT /me/tracks`); removes likewise (`DELETE`). Each successful request is recorded in
   `spotify_changes` for the run.
+- Only Liked Songs and the playlists of `sync.playlists` are ever changed. A playlist taken out of
+  `sync.playlists` stays on Spotify as it is, and other playlists musicman keeps a copy of (the
+  recommendations) are neither pushed to nor pulled from.
 - Rejected tracks are removed on every push; other tracks only with `--prune`.
 - `--prune` is opt-in: without it, tracks whose tags changed are only counted. It never removes a track
   added on Spotify; those are `+Spotify` and go to pull.
