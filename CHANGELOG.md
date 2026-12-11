@@ -18,6 +18,9 @@ All notable changes to this project are documented in this file. The format is b
 - Menu tag, rating and grouping presses on library songs are drawn at once and written from a queue
   (`menu-queue.jsonl`), one after the other, each still its own undo run; a killed menu's presses are
   written by the next menu or the notify daemon, and failures come as notifications.
+- `musicman discography <Tab>` completes the artists in the Artists folders of the beets layout (the folder
+  before `$albumartist` in each `grouping:*.Artists` path rule), falling back to the album artists of the
+  library when there are none. Reload the completion (`musicman completion zsh`) to pick it up.
 
 ### Removed
 

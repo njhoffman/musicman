@@ -1,5 +1,5 @@
 const { expect } = require('chai');
-const { pathLayouts, songLayout, templatePattern } = require('./layout.js');
+const { artistFolders, pathLayouts, songLayout, templatePattern } = require('./layout.js');
 
 describe('Beets Layout', () => {
   const paths = {
@@ -67,5 +67,24 @@ describe('Beets Layout', () => {
       expect(songLayout(layouts, 'Elsewhere/song.mp3')).to.equal(null);
       expect(songLayout(pathLayouts(undefined), 'Unrated/_Singles/A - B.mp3')).to.equal(null);
     });
+  });
+});
+
+describe('Beets Artists folders', () => {
+  it('should take the folder before $albumartist of each grouping:*.Artists rule, once', () => {
+    const beets = {
+      directory: '/music',
+      paths: {
+        default: 'Unrated/$albumartist/$year - $album/$track - $title',
+        'grouping:IndieRock.Artists':
+          'Rated/Rock/Indie-Rock/Artists/$albumartist/$albumtype/$album/$title',
+        'grouping:Indie.Artists': 'Rated/Rock/Indie-Rock/Artists/${albumartist}/$album/$title',
+        'grouping:IndieRock.Singles': 'Rated/Rock/Indie-Rock/Singles/$artist - $title',
+        'grouping:Odd.Artists': '$albumartist/$title'
+      }
+    };
+    expect(artistFolders(beets)).to.deep.equal(['/music/Rated/Rock/Indie-Rock/Artists']);
+    expect(artistFolders(null)).to.deep.equal([]);
+    expect(artistFolders({ directory: '/music' })).to.deep.equal([]);
   });
 });

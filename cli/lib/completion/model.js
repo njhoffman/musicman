@@ -24,7 +24,8 @@ const { formats } = require('../output/formats.js');
  *             the directory of archived runs whose ids undo and logs complete
  * A command's pairs ({ setting: [modes] }) are setting words each followed by one of its modes.
  *
- * tags are the library.tags ({ name, id }) and fields extra field names; db and runsDirectory are paths.
+ * tags are the library.tags ({ name, id }) and fields extra field names; db and runsDirectory are paths;
+ * artistFolders the Artists folders of the beets layout, whose folders are the artists discography completes.
  */
 const completionModel = ({
   fields = [],
@@ -32,6 +33,7 @@ const completionModel = ({
   db = null,
   runsDirectory = null,
   smartFile = null,
+  artistFolders = [],
   ratingMax = 5,
   shells = [],
   completionCommand
@@ -103,7 +105,8 @@ const completionModel = ({
       ),
       ratings: _.range(1, Math.round(ratingMax * 2) + 1).map(step => String(step / 2)),
       runsDirectory,
-      smartFile
+      smartFile,
+      artistFolders
     }
   };
 };

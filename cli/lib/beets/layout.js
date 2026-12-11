@@ -1,5 +1,6 @@
 const _ = require('lodash');
 const fs = require('fs');
+const path = require('path');
 
 // $album or ${album} as a template variable, not $albumartist or $albumtype
 const albumVariable = /\$(?:\{album\}|album(?![A-Za-z0-9_]))/;
@@ -86,4 +87,30 @@ const beetsLayouts = config => {
 // without $album files it
 const isSingle = (layouts, songPath) => songLayout(layouts, songPath) === 'single';
 
-module.exports = { beetsLayouts, isSingle, pathLayouts, songLayout, templatePattern };
+/**
+ * The Artists folders of the beets layout: the folder before $albumartist in each path rule of a
+ * grouping:*.Artists, under the beets directory (Rated/Rock/Indie-Rock/Artists), in rule order.
+ */
+const artistFolders = beets => {
+  if (!beets) {
+    return [];
+  }
+  const folders = _.map(_.get(beets, 'paths', {}), (template, key) => {
+    if (!/^grouping:.*\.Artists$/.test(key)) {
+      return null;
+    }
+    const segments = `${template}`.split('/');
+    const at = _.findIndex(segments, segment => /^\$(\{albumartist\}|albumartist)$/.test(segment));
+    return at > 0 ? path.join(beets.directory, ...segments.slice(0, at)) : null;
+  });
+  return _.uniq(_.compact(folders));
+};
+
+module.exports = {
+  artistFolders,
+  beetsLayouts,
+  isSingle,
+  pathLayouts,
+  songLayout,
+  templatePattern
+};

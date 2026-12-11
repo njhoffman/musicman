@@ -57,7 +57,7 @@ const pairsFunction = ({ name, pairs }) => [
 
 // functions completing values from the library database (through the sqlite3 command), the rating
 // steps, run ids, and playlist names
-const valueFunctions = ({ db, frames, ratings, runsDirectory, smartFile }) => [
+const valueFunctions = ({ db, frames, ratings, runsDirectory, smartFile, artistFolders = [] }) => [
   '# a query of the library database, nothing without the database or the sqlite3 command',
   '_musicman_sql() {',
   `  local db=${quote(db || '')}`,
@@ -97,10 +97,16 @@ const valueFunctions = ({ db, frames, ratings, runsDirectory, smartFile }) => [
   '  compadd "$@" -a names',
   '}',
   '',
-  '# artists of the library, its album artists first (discography)',
+  '# artists of the discography: the folders in the Artists folders of the beets layout, else the album',
+  '# artists of the library',
   '_musicman_artists() {',
+  `  local -a folders=(${_.map(artistFolders, quote).join(' ')})`,
+  '  local -aU names=()',
+  '  local folder',
+  '  for folder in $folders; do names+=($folder/*(N/:t)); done',
+  '  names=(${(oi)names})',
   "  local sql=\"SELECT DISTINCT value FROM song_tags WHERE frame_id = 'TPE2' AND value <> '' ORDER BY value COLLATE NOCASE\"",
-  '  local -a names=(${(f)"$(_musicman_sql $sql)"})',
+  '  (( $#names )) || names=(${(f)"$(_musicman_sql $sql)"})',
   '  (( $#names )) || return 1',
   '  compadd "$@" -a names',
   '}',

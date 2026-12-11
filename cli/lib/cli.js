@@ -18,6 +18,8 @@ const { autoBackup } = require('./db/index.js');
 const { publishPaths } = require('./utils/paths.js');
 const { survivePipes } = require('./utils/pipes.js');
 const { smartFile } = require('./smart/presets.js');
+const { artistFolders } = require('./beets/layout.js');
+const { readBeetsConfig } = require('./spotify/beets.js');
 const { version } = require('../../package.json');
 
 // paths.json for other programs (sleeve); a failure to write it never stops musicman
@@ -57,6 +59,7 @@ const run = async givenArgs => {
           db: config.db.path,
           runsDirectory: runsDirectory(config),
           smartFile: smartFile(),
+          artistFolders: artistFolders(readBeetsConfig(_.get(config, 'sync.beetsConfig'))),
           ratingMax: config.rating.max
         };
       }

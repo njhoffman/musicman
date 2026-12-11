@@ -92,7 +92,8 @@ describe('Completion', () => {
         frames: { mood: 'TXXX.Mood' },
         ratings: ['0.5', '1', '1.5', '2'],
         runsDirectory: '/state/logs',
-        smartFile: '/config/musicman/smart.yml'
+        smartFile: '/config/musicman/smart.yml',
+        artistFolders: []
       });
     });
 
@@ -215,6 +216,18 @@ describe('Completion', () => {
           );
           ['Dreamy', 'Driving', 'Calm'].forEach(value => tag.run(song, 'TXXX.Mood', value));
           tag.run(song, "TXXX.it's Type", 'Live');
+          // an album artist with no Artists folder: the folders are what discography completes
+          tag.run(song, 'TPE2', 'Unsorted Artist');
+          const artistFolders = ['Rock/Artists', 'Rap/Artists'].map(folder =>
+            path.join(dir, folder)
+          );
+          [
+            'Rock/Artists/Beck',
+            'Rock/Artists/A Perfect Circle',
+            'Rap/Artists/Beck',
+            'Rap/Artists/Nas'
+          ].forEach(folder => fs.mkdirSync(path.join(dir, folder), { recursive: true }));
+          fs.writeFileSync(path.join(dir, 'Rap/Artists/cover.jpg'), '');
           db.prepare(
             "INSERT INTO spotify_playlists (id, name) VALUES ('p1', '[Rock] Folk-Rock')"
           ).run();
@@ -239,6 +252,7 @@ describe('Completion', () => {
                 db: dbPath,
                 runsDirectory: runs,
                 smartFile,
+                artistFolders,
                 shells,
                 completionCommand
               }),
@@ -257,7 +271,8 @@ describe('Completion', () => {
             'musicman shuffle ',
             'musicman spotify ',
             'musicman spotify repeat ',
-            'musicman smart '
+            'musicman smart ',
+            'musicman discography '
           ];
           const output = execFileSync(
             'zsh',
@@ -304,6 +319,10 @@ describe('Completion', () => {
             'browse'
           ]);
           expect(hits['musicman smart ']).to.deep.include(['study', 'night-drive.2']);
+          // each artist once, sorted, files left out
+          expect(hits['musicman discography ']).to.deep.equal([
+            ['A\\ Perfect\\ Circle', 'Beck', 'Nas']
+          ]);
           expect(hits['musicman spotify repeat ']).to.deep.equal([
             ['off', 'playlist', 'track', 'next']
           ]);
