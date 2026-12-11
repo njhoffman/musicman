@@ -288,6 +288,31 @@ describe('Menu rofi', () => {
       expect(await session.next()).to.deep.equal({ key: 'Shift+Return', index: 1 });
     });
 
+    it('should keep one row per button, whatever a hint, id or icon holds', async () => {
+      const sent = [];
+      const rofi = persistRofi();
+      const menu = {
+        ...song,
+        entries: [
+          { icon: 'A', label: 'shuffle', hint: 'from Chill | Vibes' },
+          { icon: 'B|', label: 'a|b', id: 'mood=a|b' }
+        ]
+      };
+      const session = panelView({
+        fork: 59,
+        socketPath: '/s',
+        spawnProcess: rofi.spawnProcess,
+        send: async (socketPath, text) => sent.push(text)
+      }).open(menu);
+      const rows = rofi.input.split('|');
+      expect(rows).to.have.length(2);
+      expect(rows[0]).to.include('details\x1ffrom Chill ¦ Vibes');
+      expect(rows[1]).to.include('info\x1fmood=a¦b');
+      // drawn again, they are the same rows
+      await session.update(menu);
+      expect(sent[0].split('\n').slice(-3, -1)).to.deep.equal(rows);
+    });
+
     it('should fail when rofi does, and end when closed', async () => {
       const failing = persistRofi();
       const view = rofi =>

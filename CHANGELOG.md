@@ -26,6 +26,7 @@ All notable changes to this project are documented in this file. The format is b
   --dry-run` only lists the songs to review.
 - Menu: Escape with tags marked while another tag is being changed no longer leaves its spinner running,
   which drew the old tags over the next menu and kept the process alive.
+- Menu: a `|` in a playlist name or a tag no longer makes the buttons run their neighbor.
 
 ## [1.131.2] - 2026-12-11
 

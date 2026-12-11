@@ -714,7 +714,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `chooseSeveral` (`cli/lib/menu/menu.js:863`) drops the session without closing it, so its timer goes
       on sending the old tag rows to the menus opened after it and keeps the process alive. New in 1.130.0.
       `await session.close()` there, and a spec with the real `panelView`.
-- [~] **A `|` in a hint or row id makes menu buttons run their neighbor.** (p1) [bug] (added 2026-12-11)
+- [x] **A `|` in a hint or row id makes menu buttons run their neighbor.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:18)
       A live menu's first rows are joined with `|` (`cli/lib/menu/rofi.js`, `liveRows`) but only captions
       have it replaced; a playlist named `Chill | Vibes` in the play order hint adds a row and shifts every
       button after it. Replace it in the whole row, or use a control character as the separator.

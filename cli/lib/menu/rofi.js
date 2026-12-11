@@ -320,7 +320,10 @@ const keyLabel = key => {
 };
 
 // | separates entries, so it is replaced in captions
-const captionOf = entry => String(entry.caption || entry.label).replace(/\|/g, '¦');
+// | separates the rows rofi reads
+const withoutSeparator = text => text.replace(/\|/g, '¦');
+
+const captionOf = entry => withoutSeparator(String(entry.caption || entry.label));
 
 // A button: a large icon (in the entry's tone) over its key (dimmed) and caption. Highlighted buttons
 // have a bold caption, ones that do not apply to the song are drawn faded, as is the caption of one whose change
@@ -410,9 +413,11 @@ const liveRows = menu =>
     const hint = hintOf(entry, menu);
     // one that waits looks neither on nor pickable
     const state = entry.active && !entry.marked && !entry.waiting ? '\x1factive\x1ftrue' : '';
-    return `${text.replace(/\n/g, '&#10;')}\0info\x1f${entry.id || entry.key || entry.label}${state}${
-      menu.plain && (entry.disabled || entry.waiting) ? '\x1furgent\x1ftrue' : ''
-    }${hint ? `\x1fdetails\x1f${hint}` : ''}`;
+    return withoutSeparator(
+      `${text.replace(/\n/g, '&#10;')}\0info\x1f${entry.id || entry.key || entry.label}${state}${
+        menu.plain && (entry.disabled || entry.waiting) ? '\x1furgent\x1ftrue' : ''
+      }${hint ? `\x1fdetails\x1f${hint}` : ''}`
+    );
   });
 
 // theme strings of the panel: the status beside the details, and the cover
@@ -541,7 +546,7 @@ const panelView = ({
 
   const view = menu => {
     const rows = _.map(menu.entries, entry =>
-      menu.plain ? buttonText(entry) : buttonMarkup(entry)
+      withoutSeparator(menu.plain ? buttonText(entry) : buttonMarkup(entry))
     );
     return runRofi(menuArgs(menu), rows.join('|'), {
       spawnProcess,
