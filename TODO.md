@@ -848,14 +848,14 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       MPD's queue is joined to the music directory and read as a file (ENOENT), and a new title on the same
       station is not noticed (`cli/lib/player/players.js`, `status/nowPlaying.js`). Mark it as a stream
       without a file, with its title in `trackKey`.
-- [~] **Taking a rare tag off removes it from the open tags menu.** (p3) [bug] (added 2026-12-11) A tag
+- [x] **Taking a rare tag off removes it from the open tags menu.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46) A tag
       fewer than `menu.tagMinSongs` songs have is listed only while the song has it (`tagList`,
       `cli/lib/menu/actions.js`), so a mistaken press cannot be taken back with another. Keep what the menu
       showed when it opened.
 - [x] **A title starting with `-` gets no notification.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46) notify-send takes it
       for options (`cli/lib/notify/notification.js:126`, and `notifyError`, `notifyNotice` in
       `menu/menu.js`). Put `--` before it.
-- [~] **Clearing a value in the details editor does nothing.** (p3) [bug] (added 2026-12-11) docs/07 says
+- [x] **Clearing a value in the details editor does nothing.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46) docs/07 says
       empty removes the tag; `edit` in `cli/lib/menu/menu.js` ignores it. Remove it (not the rating or
       `instrumental`).
 - [x] **Command line mistakes show as "Unhandled Rejection".** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:26) `view -i` (no

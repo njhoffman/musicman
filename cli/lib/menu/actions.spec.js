@@ -224,8 +224,7 @@ describe('Menu song actions', () => {
           copies.push(text);
         }
       });
-    const press = async (context, key) => {
-      const menu = actions();
+    const press = async (context, key, menu = actions()) => {
       const song = await menu.song(context);
       const entries = await menu.entries({ ...context, song });
       const entry = entries.find(candidate => candidate.key === key);
@@ -788,6 +787,21 @@ describe('Menu song actions', () => {
       ]);
     });
 
+    it('should keep a tag just taken off in the open tags menu', async () => {
+      const menu = actions();
+      const tagsOf = async () => {
+        const choices = await (await press(mpd, 'e', menu)).entry.choices();
+        return choices.map(({ label, active }) => [label, active]);
+      };
+      const before = await tagsOf();
+      const { context } = metas['/music/a.mp3'];
+      metas['/music/a.mp3'].context = 'Study';
+      const after = await tagsOf();
+      metas['/music/a.mp3'].context = context;
+      expect(before).to.deep.include(['Run', true]);
+      expect(after).to.deep.include(['Run', false]);
+    });
+
     it('should apply several tags of a library song as one change', async () => {
       const { choices, tags } = await tagChoice(mpd, 'Study');
       const named = label => choices.find(choice => choice.label === label);
@@ -858,11 +872,14 @@ describe('Menu song actions', () => {
       await edit('context').save('Run, Cook');
       await edit('rating').save('4.5');
       await edit('grouping').save('Jazz, Rock');
+      await edit('grouping').save('');
+      expect(['grouping', 'rating'].map(name => edit(name).clears)).to.deep.equal([true, false]);
       expect(writes).to.deep.equal([
         ['/music/a.mp3', { context: ['Run', 'Cook'] }],
         ['/music/a.mp3', { rating: '4.5' }],
         // not a multi value field
-        ['/music/a.mp3', { grouping: 'Jazz, Rock' }]
+        ['/music/a.mp3', { grouping: 'Jazz, Rock' }],
+        ['/music/a.mp3', { grouping: '' }]
       ]);
       await edit('rating')
         .save('great')

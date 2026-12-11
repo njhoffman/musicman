@@ -16,6 +16,8 @@ All notable changes to this project are documented in this file. The format is b
 - `sync --import` keeps the tracks added to the download list while it runs.
 - Internet radio in MPD shows its station and song in `status`, the menu and notifications.
 - Songs whose title starts with `-` get their notification.
+- A tag just taken off stays in the open tags menu, to be put back.
+- An empty value in the details editor of the menu takes the tag off.
 
 ## [1.132.1] - 2026-12-11
 

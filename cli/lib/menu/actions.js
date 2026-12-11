@@ -424,6 +424,8 @@ const songActions = ({
   const moodFrame = _.get(_.find(_.get(config, 'library.tags'), { name: moodField }), 'id');
   const moodthemes = moodthemeSettings(config);
   let newMoodBasis = null;
+  // the tags of the song the tags menu was last drawn for, with those it had in the drawings before
+  let shownBefore = { songKey: null, tags: [] };
   const newMoodsOf = async meta => {
     const lyrics = valuesOf(meta, 'mx_moods');
     if (!moodFrame || !(_.get(meta, 'es_moodtheme_scores') || lyrics.length)) {
@@ -708,14 +710,18 @@ const songActions = ({
         const newMoodTags = local
           ? _.map(_.get(current, 'newMoods') || [], tag => _.pick(tag, ['field', 'value']))
           : [];
+        const songKey = current.file || _.get(track, 'trackId');
+        // a tag just taken off stays, so it can be put back
+        const shownTags = shownBefore.songKey === songKey ? shownBefore.tags : [];
         const listed = tagList({
           pinned: buttons.tags,
           fields,
           values,
           extras: [...extras, ...newMoodTags],
-          songTags,
+          songTags: [...songTags, ...shownTags],
           minSongs
         });
+        shownBefore = { songKey, tags: songTags.concat(shownTags) };
         return _.map(listed, tag =>
           tagEntry(tag, {
             ...(tag.pinned
@@ -787,6 +793,8 @@ const songActions = ({
       }
       return {
         value: `${_.get(current.meta, field, '')}`,
+        // empty takes the tag off
+        clears: !['rating', 'instrumental'].includes(field),
         save: async text => {
           if (field === 'rating' && !(Number(text) >= 0 && Number(text) <= 5)) {
             throw new Error(`A rating is a number from 0 to 5, not '${text}'`);
