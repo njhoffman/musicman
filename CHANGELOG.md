@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.142.0] - 2026-12-11
+
 ### Added
 
 - `check --only=singles` reports singles whose album is a collection name off the `<Genre> Singles` scheme
@@ -2591,7 +2593,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.141.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.142.0...HEAD
+[1.142.0]: https://github.com/njhoffman/musicman/compare/v1.141.0...v1.142.0
 [1.141.0]: https://github.com/njhoffman/musicman/compare/v1.140.0...v1.141.0
 [1.140.0]: https://github.com/njhoffman/musicman/compare/v1.139.0...v1.140.0
 [1.139.0]: https://github.com/njhoffman/musicman/compare/v1.138.0...v1.139.0
