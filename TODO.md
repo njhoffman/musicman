@@ -326,7 +326,7 @@ Reviewed: 2026-12-04
 - [x] **Import songs Spotify does not have from YouTube.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 03:38)
       `musicman youtube` (`docs/11-youtube.md`): picked in fzx's youtube module, tagged from YouTube, the
       video title and MusicBrainz, imported with beets into `Unrated/_Singles` and queued in MPD.
-- [ ] **Find the videos of all songs.** (p2) [chore] (added 2026-12-09) run `musicman youtube --videos` without terms (the
+- [~] **Find the videos of all songs.** (p2) [chore] (added 2026-12-09) run `musicman youtube --videos` without terms (the
       whole library, 7,441 songs, a few hours; run it again to go on after a stop), then
       `musicman youtube --videos --review` for the unsure ones. The dry run of 50 songs on 2026-12-09 found 24, left
       10 to review and 16 without a video; a few saved ones will be unofficial uploads. The written files are
@@ -602,7 +602,7 @@ Reviewed: 2026-12-04
       installed; `node --cpu-prof lib/cli.js` (or `--prof`) does the same without it.
 - [ ] **Remove `common/config/musicrater.service`.** (p3) [chore] (added 2026-11-15) a leftover systemd template from the old
       name (`ExecStart=/var/www/myapp/app.js`, user nobody); nothing uses it, the units come from `just install`.
-- [ ] **cli dev scripts run repo code on the live database.** (p2) [chore] (added 2026-11-27) `start`, `start:stats` (`dev` is
+- [x] **cli dev scripts run repo code on the live database.** (p2) [chore] (added 2026-11-27) (done 2026-12-11 10:55) `start`, `start:stats` (`dev` is
       gone since 1.131.1). In `cli/package.json` they (`node lib/cli.js`, `node lib/cli.js stats`)
       load `~/.musicmanrc.yml` (`loadConfig` has no other path), so `db.path` is opened from the working tree.
       On a branch with a new migration that migrates the live database and breaks the installed build.

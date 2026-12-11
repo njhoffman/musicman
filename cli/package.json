@@ -3,13 +3,10 @@
   "description": "mp3 metadata manager",
   "main": "lib/cli.js",
   "scripts": {
-    "start": "node lib/cli.js",
-    "start:stats": "node lib/cli.js stats",
     "daemon": "systemctl --user start musicman-notify",
     "daemon:stop": "systemctl --user stop musicman-notify",
     "daemon:status": "systemctl --user status musicman-notify",
     "daemon:install": "node scripts/install-daemon.js",
-    "profile": "ndb --prof pnpm start",
     "lint": "eslint lib test scripts",
     "lint:fix": "pnpm lint --fix",
     "test": "NODE_ENV=test mocha",

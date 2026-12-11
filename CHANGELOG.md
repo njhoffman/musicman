@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Removed
+
+- The `start`, `start:stats` and `profile` scripts of `cli`, which ran the repo's code on your library database.
+
 ## [1.131.1] - 2026-12-11
 
 ### Removed

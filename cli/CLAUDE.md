@@ -17,7 +17,7 @@ From the repo root (a pnpm workspace: `cli`, `common`):
   `~/.local/share/musicman/builds/` and `current` points at it; the `musicman` alias runs that build, and
   the `musicman-notify` daemon is restarted on it when it runs
 
-From `cli/`: `pnpm start` (`node lib/cli.js`), `pnpm test:coverage` (c8), `pnpm config:check`,
+From `cli/`: `pnpm test:coverage` (c8), `pnpm config:check`,
 `pnpm download` (spotDL, `scripts/spotdl-download.js`), `pnpm daemon:install` (notify daemon service).
 
 A single spec: `NODE_ENV=test npx mocha --no-config --require ./test/setup.js lib/x/y.spec.js` (from `cli/`;
