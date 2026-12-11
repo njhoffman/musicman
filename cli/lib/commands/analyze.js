@@ -36,6 +36,7 @@ const {
   suggestMoods,
   suggestedName
 } = require('../analyze/moods.js');
+const { getMeta, setMeta } = require('../db/database.js');
 const { openLibrary, updateDatabase } = require('../db/index.js');
 const { readTagBuffer } = require('../metadata/tagBuffer.js');
 const { updateTags } = require('../metadata/write.js');
@@ -67,6 +68,15 @@ const currentKeyAndTempo = file => {
  * the library database. Also decides whether the run is archived, so a timer run that does nothing
  * leaves nothing in musicman logs and undo. Dependencies (tests): load, battery, holder, openDb.
  */
+// when analyze --suggest-moods last wrote, kept in meta: the background run suggests again a day after
+const suggestedKey = 'analyze.moodsSuggestedAt';
+const suggestEvery = 24 * 60 * 60 * 1000;
+
+const suggestionsDue = (db, now = Date.now()) => {
+  const at = getMeta(db, suggestedKey);
+  return !at || now - Date.parse(at) >= suggestEvery;
+};
+
 const idleCheck = (
   config,
   {
@@ -88,6 +98,17 @@ const idleCheck = (
       }
       try {
         return songsToAnalyze(db).length + partsOnly(config, db).length;
+      } finally {
+        db.close();
+      }
+    },
+    suggestDue: () => {
+      const db = openDb();
+      if (!db) {
+        return false;
+      }
+      try {
+        return suggestionsDue(db);
       } finally {
         db.close();
       }
@@ -154,12 +175,14 @@ const analyzeCommand = async ({
       'analyze --suggest-moods takes only --dry-run and --yes: it suggests moods for every analysed song'
     );
   }
+  let left = null;
   if (idle) {
-    const { ready, reason } = check();
+    const { ready, reason, songs } = check();
     if (!ready) {
       logger.info(`Not analysing now: ${reason}`);
       return { analyze: { songs: 0, written: 0, idle: reason } };
     }
+    left = songs;
   }
   let release;
   try {
@@ -183,16 +206,38 @@ const analyzeCommand = async ({
     if (switches.suggestMoods) {
       return await suggestMoodsCommand({ switches, config, confirm, openDb });
     }
-    return await analyzeSongs({
-      switches,
-      idle,
-      config,
-      confirm,
-      run,
-      openDb,
-      currentTags,
-      watch
-    });
+    if (!idle) {
+      return await analyzeSongs({
+        switches,
+        idle,
+        config,
+        confirm,
+        run,
+        openDb,
+        currentTags,
+        watch
+      });
+    }
+    // the background run: the songs left, then the mood suggestions again when it analysed any, or
+    // when it only ran for them
+    const result =
+      left === 0
+        ? { analyze: { songs: 0, written: 0 } }
+        : await analyzeSongs({ switches, idle, config, confirm, run, openDb, currentTags, watch });
+    if (left === 0 || result.analyze.written > 0) {
+      try {
+        const { analyze: suggested } = await suggestMoodsCommand({
+          switches: { yes: true },
+          config,
+          confirm,
+          openDb
+        });
+        result.analyze.suggested = suggested.written;
+      } catch (err) {
+        logger.warn(`Mood suggestions not written: ${err.message}`);
+      }
+    }
+    return result;
   } finally {
     release();
   }
@@ -334,7 +379,7 @@ const suggestMoodsCommand = async ({ switches, config, confirm, openDb }) => {
         ([mood, count]) => `${mood} ${count}`
       ).join(', ')})`
     );
-    return await rewriteSongs({
+    const written = await rewriteSongs({
       switches,
       config,
       confirm,
@@ -349,6 +394,10 @@ const suggestMoodsCommand = async ({ switches, config, confirm, openDb }) => {
       label: 'Suggesting moods',
       done: 'Wrote mood suggestions to'
     });
+    if (!switches.dryRun) {
+      setMeta(db, suggestedKey, new Date().toISOString());
+    }
+    return written;
   } finally {
     db.close();
   }

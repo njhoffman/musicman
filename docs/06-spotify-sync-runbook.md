@@ -187,7 +187,8 @@ environment on the first run; the models, about 23 MB, go to `~/.cache/musicman/
   The scores are kept rounded to 2 places, so a song right at a threshold may come out differently from
   its analysis.
 - `analyze --suggest-moods` suggests a mood for every analysed song from the moods given by hand and
-  writes it to `es_mood_suggested`, never to `mood`. A song's nearest songs with a mood (by
+  writes it to `es_mood_suggested`, never to `mood`. The background analyze runs it after each run that
+  analysed songs, and once a day when none are left, so new songs and new moods count. A song's nearest songs with a mood (by
   `es_mood_happy`, `sad`, `relaxed`, `aggressive`, `party` and `es_danceability`; `analyze.moods.neighbours`,
   15) vote, and a mood at least `minVotes` (0.7) of them have is suggested; only moods `minSongs` (40)
   songs have are learnt, so a mood is never suggested before that many songs have it by hand. The voters

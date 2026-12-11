@@ -762,7 +762,13 @@ describe('Essentia analysis', () => {
         const command = require('../commands/analyze.js');
         const quiet = { one: 0, five: 0, fifteen: 0.2 };
         const deps = { load: () => quiet, battery: () => false, holder: () => null };
-        // every song was analysed above
+        // every song was analysed above, but moods were never suggested
+        expect(command.idleCheck(config, deps).reason).to.equal('mood suggestions are a day old');
+        const { openLibrary } = require('../db/index.js');
+        const { setMeta } = require('../db/database.js');
+        const db = openLibrary(config);
+        setMeta(db, 'analyze.moodsSuggestedAt', new Date().toISOString());
+        db.close();
         expect(command.idleCheck(config, deps)).to.deep.equal({
           ready: false,
           reason: 'every song is analysed'

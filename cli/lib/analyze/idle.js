@@ -109,9 +109,10 @@ const takeLock = file => {
 
 /**
  * Whether a background analyze should start now: { ready, reason }. Not on battery, the 15 minute load
- * average under analyze.idle.load, no other analyze running, and songs left (left() counts them).
+ * average under analyze.idle.load, no other analyze running, and songs left (left() counts them), or with
+ * none left, mood suggestions due (suggestDue(): a day since the last), so moods given since count.
  */
-const idleReady = ({ settings, load, battery, holder, left }) => {
+const idleReady = ({ settings, load, battery, holder, left, suggestDue = () => false }) => {
   if (battery) {
     return { ready: false, reason: 'on battery' };
   }
@@ -123,7 +124,9 @@ const idleReady = ({ settings, load, battery, holder, left }) => {
   }
   const songs = left();
   if (songs === 0) {
-    return { ready: false, reason: 'every song is analysed' };
+    return suggestDue()
+      ? { ready: true, reason: 'mood suggestions are a day old', songs: 0 }
+      : { ready: false, reason: 'every song is analysed' };
   }
   return { ready: true, reason: `${songs} songs to analyse`, songs };
 };

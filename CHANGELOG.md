@@ -14,6 +14,11 @@ All notable changes to this project are documented in this file. The format is b
 - Long runs without a terminal (a script, `musicman ui`, a service) log a progress line every 5%, or after a
   minute without one, where the terminal shows the progress bar.
 
+### Changed
+
+- The background analyze suggests moods again after a run that analysed songs, and once a day when none are
+  left, so songs added later and moods given since are counted.
+
 ## [1.133.1] - 2026-12-11
 
 ### Changed

@@ -126,6 +126,16 @@ describe('Idle analysis', () => {
       expect(ready()).to.deep.equal({ ready: true, reason: '12 songs to analyse', songs: 12 });
     });
 
+    it('should start for the mood suggestions alone when none are left and they are a day old', () => {
+      expect(ready({ left: () => 0, suggestDue: () => true })).to.deep.equal({
+        ready: true,
+        reason: 'mood suggestions are a day old',
+        songs: 0
+      });
+      expect(ready({ left: () => 0, suggestDue: () => false }).ready).to.equal(false);
+      expect(ready({ battery: true, left: () => 0, suggestDue: () => true }).ready).to.equal(false);
+    });
+
     it('should say why it does not start', () => {
       expect(ready({ battery: true }).reason).to.equal('on battery');
       expect(ready({ load: { ...quiet, fifteen: 1 } }).reason).to.equal(
