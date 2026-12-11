@@ -9,6 +9,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Changed
 
 - Permission settings of one computer are no longer part of the repository.
+- Tests no longer run the real sleeve, or beets with the config of the user.
 
 ### Fixed
 

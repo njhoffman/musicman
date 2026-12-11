@@ -59,11 +59,17 @@ describe('Timed lyrics are kept', () => {
 
   describe('beets with the keeplrc plugin', function beetsSuite() {
     this.timeout(60000);
-    const beetFound = spawnSync('beet', ['version'], { encoding: 'utf8' }).status === 0;
+    // only its own config, never the user's
+    const runBeet = args =>
+      spawnSync('beet', args, {
+        encoding: 'utf8',
+        env: { ...process.env, BEETSDIR: path.join(root, 'beets') }
+      });
     let beet;
 
     beforeEach(function setup() {
-      if (!beetFound) {
+      fs.mkdirSync(path.join(root, 'beets'));
+      if (runBeet(['version']).status !== 0) {
         this.skip();
       }
       const config = path.join(root, 'config.yaml');
@@ -83,7 +89,7 @@ describe('Timed lyrics are kept', () => {
         ].join('\n')
       );
       beet = (...args) => {
-        const result = spawnSync('beet', ['-c', config, ...args], { encoding: 'utf8' });
+        const result = runBeet(['-c', config, ...args]);
         if (result.status !== 0) {
           throw new Error(`beet ${args.join(' ')}: ${result.stderr}`);
         }

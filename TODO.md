@@ -811,7 +811,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **A personal permission file is tracked.** (p2) [chore] (added 2026-12-11) (done 2026-12-11 12:39) `cli/.claude/settings.local.json`
       (from 2025-07) allows `rm:*` and `node:*`, and `cli/.claude/preferences.json` is boilerplate for other
       tools. Remove both from git and ignore `.claude/settings.local.json`.
-- [~] **`pnpm test` runs the real sleeve and beets.** (p2) [test] (added 2026-12-11) `notify/barPublisher.spec.js`
+- [x] **`pnpm test` runs the real sleeve and beets.** (p2) [test] (added 2026-12-11) (done 2026-12-11 12:39) `notify/barPublisher.spec.js`
       does not inject `instrumental` (11 calls of `sleeve now`), and `beets/lyrics.spec.js` runs `beet
       version` with the user's config. Inject the first, give the second a temporary `BEETSDIR`.
 - [ ] **Cover the risky commands.** (p2) [test] (added 2026-12-11) 93.5% of statements are covered, but

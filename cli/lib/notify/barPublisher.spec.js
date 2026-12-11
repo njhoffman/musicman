@@ -176,6 +176,7 @@ describe('Bar publisher', () => {
   it('should fall back to the file MPD reports when opening the library throws', async () => {
     const context = setup();
     const publisher = createBarPublisher({
+      instrumental: async () => null,
       config,
       players: context.players,
       openDb: () => {
@@ -247,6 +248,7 @@ describe('Bar publisher', () => {
     const publisherFor = (players, { liked = async () => null } = {}) => {
       const written = [];
       const publisher = createBarPublisher({
+        instrumental: async () => null,
         config: { ...config, sync: { uploadDirectory: dir } },
         players,
         openDb: () => {
@@ -453,6 +455,7 @@ describe('Bar publisher', () => {
     const written = [];
     const players = { mpd: fakePlayer('mpd', playing(mpdTrack)), spotify: fakePlayer('spotify') };
     const publisher = createBarPublisher({
+      instrumental: async () => null,
       config,
       players,
       openDb: () => null,
@@ -564,6 +567,7 @@ describe('Bar publisher', () => {
         )
       };
       const publisher = createBarPublisher({
+        instrumental: async () => null,
         config,
         players,
         openDb: () => null,
