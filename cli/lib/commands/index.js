@@ -1,70 +1,70 @@
-const _ = require('lodash');
+const helpText = require('./helpText.js');
 
-const viewCommand = require('./view.js');
-const editCommand = require('./edit.js');
-const playlistCommand = require('./playlist.js');
-const statsCommand = require('./stats.js');
-const dbCommand = require('./db.js');
-const searchCommand = require('./search.js');
-const syncCommand = require('./sync.js');
-const sortCommand = require('./sort.js');
-const logsCommand = require('./logs.js');
-const undoCommand = require('./undo.js');
-const historyCommand = require('./history.js');
-const menuCommand = require('./menu.js');
-const shuffleCommand = require('./shuffle.js');
-const spotifyCommand = require('./spotify.js');
-const playerCommand = require('./player.js');
-const saveCommand = require('./save.js');
-const { play, add, back } = require('./play.js');
-const checkCommand = require('./check.js');
-const statusCommand = require('./status.js');
-const uiCommand = require('./ui.js');
-const valuesCommand = require('./values.js');
-const analyzeCommand = require('./analyze.js');
-const smartCommand = require('./smart.js');
-const youtubeCommand = require('./youtube.js');
-const musixmatchCommand = require('./musixmatch.js');
-const chartsCommand = require('./charts.js');
-const scrobbleCommand = require('./scrobble.js');
-const discographyCommand = require('./discography.js');
-const recommendCommand = require('./recommend.js');
-const { withHelp } = require('./describe.js');
+/**
+ * The commands, in the order help lists them, each loaded on first use: a command is a stand-in whose
+ * name and help (helpText.js: description, usage, examples, ...) need nothing loaded, and whose other
+ * properties (switches, func, run, ...) load its module. Running one command loads only that one;
+ * _.find(commands, { name }) reads names only.
+ */
 
-// each command with its help (helpText.js): description, usage, commands, args, examples, ...
-module.exports = _.map(
-  [
-    viewCommand,
-    editCommand,
-    playlistCommand,
-    statsCommand,
-    valuesCommand,
-    dbCommand,
-    searchCommand,
-    syncCommand,
-    sortCommand,
-    logsCommand,
-    undoCommand,
-    historyCommand,
-    menuCommand,
-    shuffleCommand,
-    spotifyCommand,
-    play,
-    add,
-    back,
-    saveCommand,
-    playerCommand,
-    smartCommand,
-    checkCommand,
-    statusCommand,
-    uiCommand,
-    analyzeCommand,
-    youtubeCommand,
-    musixmatchCommand,
-    chartsCommand,
-    recommendCommand,
-    discographyCommand,
-    scrobbleCommand
-  ],
-  withHelp
-);
+// the module of each command, and the export that is the command when a module has several
+const sources = [
+  ['view', () => require('./view.js')],
+  ['edit', () => require('./edit.js')],
+  ['playlist', () => require('./playlist.js')],
+  ['stats', () => require('./stats.js')],
+  ['values', () => require('./values.js')],
+  ['db', () => require('./db.js')],
+  ['search', () => require('./search.js')],
+  ['sync', () => require('./sync.js')],
+  ['sort', () => require('./sort.js')],
+  ['logs', () => require('./logs.js')],
+  ['undo', () => require('./undo.js')],
+  ['history', () => require('./history.js')],
+  ['menu', () => require('./menu.js')],
+  ['shuffle', () => require('./shuffle.js')],
+  ['spotify', () => require('./spotify.js')],
+  ['play', () => require('./play.js').play],
+  ['add', () => require('./play.js').add],
+  ['back', () => require('./play.js').back],
+  ['save', () => require('./save.js')],
+  ['player', () => require('./player.js')],
+  ['smart', () => require('./smart.js')],
+  ['check', () => require('./check.js')],
+  ['status', () => require('./status.js')],
+  ['ui', () => require('./ui.js')],
+  ['analyze', () => require('./analyze.js')],
+  ['youtube', () => require('./youtube.js')],
+  ['musixmatch', () => require('./musixmatch.js')],
+  ['charts', () => require('./charts.js')],
+  ['recommend', () => require('./recommend.js')],
+  ['discography', () => require('./discography.js')],
+  ['scrobble', () => require('./scrobble.js')]
+];
+
+/** A command that loads its module when anything but its name or help is read. */
+const lazyCommand = (name, load) => {
+  const help = { name, ...helpText[name] };
+  let command;
+  const loaded = () => {
+    if (!command) {
+      command = { ...load(), ...help };
+    }
+    return command;
+  };
+  const known = key => Object.prototype.hasOwnProperty.call(help, key);
+  return new Proxy(
+    {},
+    {
+      get: (target, key) => (known(key) ? help[key] : loaded()[key]),
+      has: (target, key) => known(key) || key in loaded(),
+      ownKeys: () => Reflect.ownKeys(loaded()),
+      getOwnPropertyDescriptor: (target, key) => {
+        const descriptor = Object.getOwnPropertyDescriptor(loaded(), key);
+        return descriptor && { ...descriptor, configurable: true };
+      }
+    }
+  );
+};
+
+module.exports = sources.map(([name, load]) => lazyCommand(name, load));

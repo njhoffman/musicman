@@ -18,20 +18,14 @@ const commandParser = require('./parser/index.js');
 const commands = require('./commands/index.js');
 const { defaultArgs } = require('./commands/status.js');
 const { getAvailableSong } = require('./clients/mpd.js');
-const { helpOutput } = require('./help.js');
-const { manpageOutput } = require('./manpage.js');
-const { completionOutput } = require('./completion/index.js');
 const parseSwitches = require('./parser/options/switches.js');
-const { commandFormats, outputFormat } = require('./output/formats.js');
+const { outputFormat } = require('./output/formats.js');
 const logger = require('./utils/logger.js');
 const { archives, finishRun, runsDirectory, startRun } = require('./utils/runs.js');
 const { beginJournal, endJournal } = require('./history/journal.js');
 const { autoBackup } = require('./db/index.js');
 const { publishPaths } = require('./utils/paths.js');
 const { survivePipes } = require('./utils/pipes.js');
-const { smartFile } = require('./smart/presets.js');
-const { artistFolders } = require('./beets/layout.js');
-const { readBeetsConfig } = require('./spotify/beets.js');
 const { version } = require('../../package.json');
 
 // paths.json for other programs (sleeve); a failure to write it never stops musicman
@@ -51,7 +45,10 @@ const run = async givenArgs => {
   // help and version work before (and without) a config
   let help;
   try {
-    help = helpOutput(args, version, { columns: process.stdout.columns });
+    // help.js loads every command: only when asked for
+    help = helpCache.wantsHelp(args)
+      ? require('./help.js').helpOutput(args, version, { columns: process.stdout.columns })
+      : null;
   } catch (err) {
     process.stderr.write(`musicman: ${err.message}\n`);
     process.exitCode = 2;
@@ -64,7 +61,8 @@ const run = async givenArgs => {
     }
     return;
   }
-  const manpage = manpageOutput(args, { version });
+  const manpage =
+    args[0] === 'manpage' ? require('./manpage.js').manpageOutput(args, { version }) : null;
   if (manpage !== null) {
     process.stdout.write(manpage);
     return;
@@ -72,9 +70,14 @@ const run = async givenArgs => {
   // completion scripts too, the field names come from the config when it exists
   let completion;
   try {
-    completion = completionOutput(args, {
+    completion = (
+      args[0] === 'completion' ? require('./completion/index.js').completionOutput : () => null
+    )(args, {
       version,
       library: () => {
+        const { smartFile } = require('./smart/presets.js');
+        const { artistFolders } = require('./beets/layout.js');
+        const { readBeetsConfig } = require('./spotify/beets.js');
         const config = loadConfig();
         return {
           tags: config.library.tags,
@@ -100,7 +103,9 @@ const run = async givenArgs => {
   logger.configure(config.output);
   // data formats own stdout, so log messages (including the parser's) go to stderr
   try {
-    if (outputFormat(parseSwitches(args).switches, commandFormats(commands)) !== 'default') {
+    // the formats of the command named (smart has tsv), without loading the others
+    const named = _.find(commands, { name: args[0] });
+    if (outputFormat(parseSwitches(args).switches, (named && named.formats) || []) !== 'default') {
       logger.configure({ stream: 'stderr' });
     }
   } catch (err) {

@@ -1,6 +1,11 @@
 const _ = require('lodash');
 const Table = require('cli-table3');
-const stringWidth = require('string-width').default;
+// string-width is an ES module that takes tens of milliseconds to load: loaded on first use
+let measure;
+const stringWidth = text => {
+  measure = measure || require('string-width').default;
+  return measure(text);
+};
 
 const borderless = {
   top: '',

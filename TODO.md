@@ -115,7 +115,7 @@ Reviewed: 2026-12-11
       TTY, so `analyze --suggest-moods` (4751 files, about 1.5 hours on 2026-12-04), `--restyle`, and `check
       --fix` run from a script, `musicman ui`, or a background job print nothing between their first and last
       lines. Without a TTY, log a plain progress line every 5% or every minute.
-- [~] **CLI startup costs over a second before any work.** (p3) [perf] (added 2026-11-05) `musicman --version` took 1.1s of CPU and 1.6-2.4s
+- [x] **CLI startup costs over a second before any work.** (p3) [perf] (added 2026-11-05) (done 2026-12-11 16:39) `musicman --version` took 1.1s of CPU and 1.6-2.4s
       of wall time on the installed build under heavy load; again 2026-12-04 at a load of 3: 1.0 to 1.8 s wall,
       0.8 to 1.5 s CPU, so it is not the load. Every one-shot use (`player toggle` from a key or bar click, `status`) lags by
       that much. Profile with `node --cpu-prof` and lazy-load the heavy requires in `cli/lib/cli.js`.

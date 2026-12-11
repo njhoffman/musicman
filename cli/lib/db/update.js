@@ -2,7 +2,9 @@ const _ = require('lodash');
 const fs = require('fs');
 const path = require('path');
 const { mapLimit } = require('../utils/promise.js');
-const { escape, globSync } = require('glob');
+// glob loads on first use: most commands never list files
+const globSync = (...args) => require('glob').globSync(...args);
+const escape = (...args) => require('glob').escape(...args);
 const { excludedAudio, excludedPaths, setExcludedAudio } = require('./exclusions.js');
 
 const { audioHash: hashAudio } = require('../metadata/audioHash.js');

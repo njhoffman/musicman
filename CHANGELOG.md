@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Faster start: a command loads only its own code (and help, manpage and completion only when asked for),
+  and string-width and glob load on first use; `musicman --version` takes 0.12 s instead of 0.25-0.35 s, and
+  one-shot commands like `player toggle` start about 0.1 s sooner.
+
 ## [1.141.0] - 2026-12-11
 
 ### Added

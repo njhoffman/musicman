@@ -1,11 +1,5 @@
 const { expect } = require('chai');
-const {
-  commandFormats,
-  formatRecords,
-  formatSections,
-  outputFormat,
-  toCsv
-} = require('./formats.js');
+const { formatRecords, formatSections, outputFormat, toCsv } = require('./formats.js');
 
 describe('Output Formats', () => {
   const records = [
@@ -28,16 +22,13 @@ describe('Output Formats', () => {
     });
 
     it("should let through the formats commands declare, as the cli's check before a command runs", () => {
-      // the registry the cli checks against: smart prints tsv (fzx reads it), nothing prints xml
-      const extra = commandFormats(require('../commands/index.js'));
+      // the cli checks the formats of the command named: smart prints tsv (fzx reads it), nothing xml
+      const extra = require('../commands/index.js').find(({ name }) => name === 'smart').formats;
       expect(extra).to.include('tsv');
       expect(outputFormat({ format: 'tsv' }, extra)).to.equal('tsv');
       expect(() => outputFormat({ format: 'xml' }, extra)).to.throw(/use one of: .*, tsv$/);
       // a command that does not declare it still refuses it when it checks with the common list
       expect(() => outputFormat({ format: 'tsv' })).to.throw("Unknown format 'tsv'");
-      expect(
-        commandFormats([{ formats: ['tsv'] }, {}, { formats: ['tsv', 'yaml'] }])
-      ).to.deep.equal(['tsv', 'yaml']);
     });
   });
 
