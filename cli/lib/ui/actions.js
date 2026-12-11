@@ -182,6 +182,8 @@ const reviewActions = ({ db, config, getClient, beet }) => {
         applyDuplicates({ db, config, groups: planned, runId: activeRun(), beet })
       );
     },
+    // resolves once the actions going on are done
+    idle: () => queue,
     // undoes a run of the page (force: also files and rows changed since), as musicman undo does
     undo: (runId, { force = false } = {}) => {
       undoableRun(runId);

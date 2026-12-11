@@ -18,7 +18,7 @@ const logger = require('../utils/logger.js');
 const defaultPort = 6660;
 
 // resolves on the first of signals, for a server that runs until ctrl-c
-const untilSignal = (signals = ['SIGINT', 'SIGTERM']) =>
+const untilSignal = (signals = ['SIGINT', 'SIGTERM', 'SIGHUP']) =>
   new Promise(resolve => {
     const done = signal => {
       signals.forEach(name => process.removeListener(name, done));
@@ -67,10 +67,11 @@ const uiCommand = async ({
 
   const db = openLibrary(config);
   const userClient = lazyUserClient(config, env);
+  const actions = reviewActions({ db, config, getClient });
   const handler = createHandler({
     db,
     config,
-    actions: reviewActions({ db, config, getClient }),
+    actions,
     getClient,
     librarySongs: async () =>
       songTargets(
@@ -116,6 +117,8 @@ const uiCommand = async ({
   await until();
   // close waits for open connections, and a browser keeps its connections open
   const closed = new Promise(resolve => server.close(resolve));
+  // what is being written is finished before the database closes
+  await actions.idle();
   server.closeAllConnections();
   await closed;
   db.close();

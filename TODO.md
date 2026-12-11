@@ -867,7 +867,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **An empty section in `~/.musicmanrc.yml` crashes every command.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46)
       A bare `logger:` is null and replaces the defaults (`buildConfig`, `common/config/index.js`). Take it
       for absent, and expand `~` in `mpd.baseDirectory` and `playlist.outputDirectory`.
-- [~] **Ctrl-c in `musicman ui` closes the database under a running action.** (p3) [bug] (added 2026-12-11)
+- [x] **Ctrl-c in `musicman ui` closes the database under a running action.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:47)
       `cli/lib/commands/ui.js` does not await the action queue before `db.close()`, and handles no SIGHUP.
 - [ ] **Each sync fetches all of Liked Songs, each push every playlist.** (p3) [perf] (added 2026-12-11)
       `fetchLiked` never compares the `snapshot_id` it gets (38 pages), and `saveSnapshot` refetches what

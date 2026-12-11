@@ -21,6 +21,7 @@ All notable changes to this project are documented in this file. The format is b
 - Commands whose output is closed early (`| head`) end quietly, or finish when they change something.
 - An empty section in the config counts as absent, and `~` works in `mpd.baseDirectory` and
   `playlist.outputDirectory`.
+- `musicman ui` finishes what it is doing before it stops.
 
 ## [1.132.1] - 2026-12-11
 
