@@ -319,7 +319,6 @@ const keyLabel = key => {
   return alt ? `M-${keyLabel(alt[1])}` : keySymbols[key] || key;
 };
 
-// | separates entries, so it is replaced in captions
 // | separates the rows rofi reads
 const withoutSeparator = text => text.replace(/\|/g, '¦');
 
