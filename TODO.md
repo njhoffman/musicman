@@ -818,7 +818,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `commands/sort.js` 31%, `ui.js` 33%, `cli.js` 48%, `menu.js` 56%, `sync.js` 58% (export, phone, match,
       import, review) and `notify-daemon.js` 0% (it runs when required). Start with `sort` and `sync
       --import`, which move files; put `run()` behind `require.main === module`.
-- [ ] **The Spotify docs call built features planned.** (p2) [docs] (added 2026-12-11) docs/06 has the Local
+- [x] **The Spotify docs call built features planned.** (p2) [docs] (added 2026-12-11) (done 2026-12-11 12:54) docs/06 has the Local
       Files export and the full import as planned or pending, docs/04 "has not yet run end to end", docs/06
       and docs/05 say songs outside `sync.scope` are never matched (they are), docs/09 names `check
       --duplicates` (`check --fix --only=duplicates`), and docs/10 gives `sync --hosts` commands that are
@@ -885,7 +885,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **The last 7 security alerts (moderate).** (p3) [chore] (added 2026-12-11) (done 2026-12-11 12:52) `rimraf` and `copy-dir`
       (`cli/test/utils.js`) can be `fs.rmSync` and `fs.cpSync`; `pretty-error` can be Node's own error
       output; c8's wait for a release. None is reachable (checked 2026-12-11).
-- [ ] **Smaller errors in the docs.** (p3) [docs] (added 2026-12-11) README and the manpage say bare
+- [x] **Smaller errors in the docs.** (p3) [docs] (added 2026-12-11) (done 2026-12-11 12:54) README and the manpage say bare
       `musicman` lists the current directory (it is the whole library); docs/07 names `forkSince`, a README
       section "Side trips", and ignore as disabled; `cli/CLAUDE.md` lacks `lib/youtube/`; `pnpm download`
       and `daemon:install` run from `cli/` only; `view`, `stats`, `playlist`, `--recursive`, `--include`,

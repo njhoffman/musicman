@@ -10,6 +10,10 @@ All notable changes to this project are documented in this file. The format is b
 
 - The pre-commit hook checks what is staged, with prettier and eslint; unused tooling files are gone.
 - The test suite runs in 28 s instead of 33 s, without assertions on timing.
+- The Spotify docs describe the Local Files export and the download import as built, and say that songs
+  outside `sync.scope` are still matched.
+- Smaller corrections in the docs and the manpage, and the `view`, `stats` and `playlist` commands in the
+  README.
 
 ### Removed
 

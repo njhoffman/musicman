@@ -153,6 +153,8 @@ missing until `sync --hosts --fetch charon` copies it over the LAN. Switching la
 
 ## Commands and config
 
+Planned, none of these is built yet:
+
 ```
 musicman sync --hosts             pull, apply, push
 musicman sync --hosts --status    pending entries both ways, unknown songs, conflicts of the last run

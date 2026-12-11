@@ -187,7 +187,7 @@ What musicman keeps:
   node-id3 0.2) rewrite the whole tag but carry both frames over as they were: node-id3 parses them, holding one
   `USLT` and any number of `SYLT`.
 - Two exceptions, both leaving lyrics that are there alone: `check --fix` moves a custom lyrics field into an
-  empty `USLT` (never over one with text), and `check --duplicates` keeps the kept copy's tag, so the lyrics of
+  empty `USLT` (never over one with text), and `check --fix --only=duplicates` keeps the kept copy's tag, so the lyrics of
   the copies it takes out go with them.
 - It notices a file sleeve changed by its mtime and size, like any other change, and reads it again on the next
   `db --update`; the `USLT` text lands in its database with the rest.

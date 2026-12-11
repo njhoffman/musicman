@@ -2,7 +2,7 @@
 
 How to keep the library and Spotify in step with the commands that exist today, what each direction covers,
 and what is still planned. Design background is in `03-spotify-id.md`, the push and pull specs in
-`05-spotify-push.md` and `04-spotify-pull.md`. Last updated 2026-11-01 (exclusive groups, prune verified).
+`05-spotify-push.md` and `04-spotify-pull.md`. Last updated 2026-12-11.
 
 ## What syncs today
 
@@ -11,8 +11,8 @@ and what is still planned. Design background is in `03-spotify-id.md`, the push 
 | Local to Spotify | Spotify ids and fields for local songs | `sync --match`, `sync --review` | Built, in use |
 | Local to Spotify | Songs rated at least `sync.likedRating` (4.5) into Liked Songs | `sync --push` | Built, in use since 2026-10-21 |
 | Local to Spotify | Songs matching a `sync.playlists` filter into that playlist | `sync --push` | Built, in use; `--prune` and its undo verified 2026-11-01 |
-| Local to Spotify | Songs that are not on Spotify (Local Files) | export for the desktop app | **Planned**, see below |
-| Spotify to local | Tracks in Liked Songs or a mapped playlist that are not in the library | `sync --pull`, `pnpm download`, `sync --import` | Built, beets step checked; full run pending |
+| Local to Spotify | Songs that are not on Spotify (Local Files) | `sync --export`, Local Files in the desktop app and the phone | Built, in use, see below |
+| Spotify to local | Tracks in Liked Songs or a mapped playlist that are not in the library | `sync --pull`, `pnpm download`, `sync --import` | Built, in use: 894 tracks imported on 2026-11-02 |
 | Spotify to local | Playlist or Liked changes made on Spotify to songs you already have | `sync --pull` | Built: multi value playlists become tags, others are listed to decide |
 
 Every run that changes something is archived; `musicman logs` lists runs and `musicman logs latest` shows the
@@ -21,8 +21,8 @@ last one.
 ## Scope
 
 `sync.scope` (a filter in view/search syntax) limits sync to some songs; the config sets `rating:4`. Songs
-outside it are never matched, pushed, pruned, tagged from Spotify, or downloaded, wherever they are on
-Spotify. Leave it empty to sync every song.
+outside it are never pushed, pruned, tagged from Spotify, or downloaded, wherever they are on Spotify;
+`sync --match` still links them (below). Leave it empty to sync every song.
 
 ## Before the first run
 

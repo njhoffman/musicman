@@ -98,7 +98,7 @@ menu of the shuffle modes, reshuffle and the repeat modes. Their own keys work w
   menu names the source, and leaves it out when there is neither. Why this beats Spotify's own shuffle: the
   README's "Spotify shuffle" section.
 - `b` back: `musicman player back`, back to what played before the last `musicman player play <terms>`
-  (a side trip, README "Side trips"), on the player it was saved from; the caption names the song it
+  (a side trip, README "Playing search results"), on the player it was saved from; the caption names the song it
   returns to.
 - `m` smart: the smart playlists (README "Smart playlists"), to play, edit, remove, or make one: each filter is a
   row, Enter changes it, and the line above counts the songs found. In a list of values Enter adds or removes one
@@ -200,7 +200,7 @@ back to the cache of the last sync), so a song liked in the app is never added t
 
 `like` and `ignore` apply only to Spotify songs not in the library: songs in the library are in Liked
 Songs by their rating (`sync.likedRating`). `ignore` adds the track to `sync.ignorePlaylist`, whose tracks
-sync never lists to pull or download and never matches a song to; it is disabled without one.
+sync never lists to pull or download and never matches a song to; it is hidden without one.
 
 ### Undo
 
@@ -258,7 +258,8 @@ notifications, since there is no terminal when it is opened from a keybinding.
 What the menu needs from rofi, kept in step with `cli/lib/menu/rofi.js` (`runRofi`, `panelView`). It runs on
 upstream rofi and on the fork (njhoffman/rofi, `rofi -version` ending in `+nh.N`, installed on both hosts);
 it asks `rofi -version` once per menu (`readRofiFork`) and uses these fork features from the build that has
-everything they need (`forkSince`), drawing today's menu on an older one:
+everything they need (`liveSince`, `flashSince`, `keysSince` and `accentSince` in `rofi.js`), drawing
+today's menu on an older one:
 
 | Feature | Fork | Used for |
 | --- | --- | --- |

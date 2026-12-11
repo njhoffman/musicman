@@ -78,7 +78,7 @@ const renderManpage = ({ version }) =>
       ),
       '.PP',
       escaped(
-        'Without arguments it shows the song playing, or the current directory when none does; without a command it views the files given, or edits them when a value is assigned.'
+        'Without arguments it shows the song playing, or the whole library when none does; without a command it views the files given, or edits them when a value is assigned.'
       )
     ),
     ...section(

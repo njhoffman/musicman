@@ -104,6 +104,6 @@ against YouTube's terms of service.
 ## Status
 
 - Tag pull: built and run (2026-10-28 onward).
-- Download and import: built and tested with fixtures; the beets step was checked on its own. The whole
-  pipeline (`--pull`, download, `--import`) has not yet run end to end on a real manifest. On 2026-11-01 the
-  plan listed 2674 tracks to pull.
+- Download and import: built and run. On 2026-11-02 1281 tracks were pulled, 904 downloaded and 894 imported
+  into `Unrated/_Singles`, each with the manifest's track id; the downloads spotDL could not find are queued
+  again.

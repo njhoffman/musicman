@@ -50,6 +50,7 @@ A single spec: `NODE_ENV=test npx mocha --no-config --require ./test/setup.js li
 | `history/`    | run journal and `musicman undo`                                                         |
 | `recommend/`  | songs like others, and Spotify playlists of recommendations                             |
 | `discography/` | albums the library lacks (MusicBrainz), downloaded from YouTube Music                   |
+| `youtube/`    | songs and their videos from YouTube (`musicman youtube`)                                |
 | `scrobble/`   | plays submitted to Last.fm by the notify daemon (`musicman scrobble`)                   |
 | `musixmatch/` | songs and charts on Musixmatch, asked through sleeve                                    |
 | `menu/`       | the rofi menu (`musicman menu`)                                                         |

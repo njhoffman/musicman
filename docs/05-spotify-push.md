@@ -27,7 +27,7 @@ sync:
 - Filters use the view/search syntax (`field:value`, ranges for rating). A song belongs in a playlist when
   it matches any filter mapped to it (`songTargets`, `lib/sync/targets.js`).
 - Songs outside `sync.scope` are marked out of scope and belong nowhere: push never adds or removes them,
-  wherever they are on Spotify. Pull and match skip them too.
+  wherever they are on Spotify. Pull skips them too; `sync --match` still links them to their tracks.
 - `sync.ignorePlaylist` is not a target: tracks the menu's ignore button puts there are never pulled.
 
 ## The plan

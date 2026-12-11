@@ -36,7 +36,7 @@ musicman --help                             # every command and switch (or man m
 volume, shuffle, and repeat, a progress bar, the song's rating, grouping, and multi value fields from the
 library, the Spotify playlists that hold it (from the sync cache), where it plays from (the MPD queue
 position, or the Spotify playlist, album, or artist), and its file. `musicman` without arguments shows it
-while a player plays or is paused, and views the current directory otherwise. `--format json` prints the
+while a player plays or is paused, and views the whole library otherwise. `--format json` prints the
 same data for status bars; `--watch` (`-W`) redraws it every second until `q`, looking a song's tags up
 again when the track changes. `status.icons: false` leaves out the Nerd Font icons.
 
@@ -250,8 +250,18 @@ Configuration: defaults in `common/config/defaultConfig.yml`, your overrides in 
 into `~/.local/share/man`. `musicman completion zsh` prints the zsh completion. A command refuses a switch it
 does not have; a word that starts with `--` goes after a `--`.
 
+The library commands without a page of their own:
+
+```sh
+musicman view [target] [filters]           # a table of the songs (a file or folder; the library without one)
+musicman view -i rating,mood -x album       # --include and --exclude pick the columns
+musicman view --format=csv                  # or json, html, oneline; --norecursive stays in the folder
+musicman stats [filters]                    # counts by rating, grouping, and the stats.multiFields
+musicman playlist mood:Calm -w Calm/Evening # an m3u of the songs found, under playlist.outputDirectory
+```
+
 Development: `pnpm install`, then `pnpm test` and `pnpm lint` from the root; `cli/CLAUDE.md` describes
-the code.
+the code. `pnpm download` and `pnpm daemon:install` run from `cli/`.
 
 ## Spotify shuffle
 
