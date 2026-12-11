@@ -111,7 +111,7 @@ Reviewed: 2026-12-11
 
 ## 4. Command line and output
 
-- [ ] **Long runs show no progress without a terminal.** (p3) [feature] (added 2026-12-04) `logger.progress` draws only on a
+- [x] **Long runs show no progress without a terminal.** (p3) [feature] (added 2026-12-04) (done 2026-12-11 14:37) `logger.progress` draws only on a
       TTY, so `analyze --suggest-moods` (4751 files, about 1.5 hours on 2026-12-04), `--restyle`, and `check
       --fix` run from a script, `musicman ui`, or a background job print nothing between their first and last
       lines. Without a TTY, log a plain progress line every 5% or every minute.
@@ -890,7 +890,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       section "Side trips", and ignore as disabled; `cli/CLAUDE.md` lacks `lib/youtube/`; `pnpm download`
       and `daemon:install` run from `cli/` only; `view`, `stats`, `playlist`, `--recursive`, `--include`,
       `--exclude` and `--write` are in no doc.
-- [~] **`musicman history <song>`.** (p3) [feature] (added 2026-12-11) The `changes` table holds every
+- [x] **`musicman history <song>`.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 14:36) The `changes` table holds every
       rating and tag change since it was added, by song, never pruned (about 92 of the database's 216 MB),
       and nothing shows it. List a song's changes (when, from, to, which run) and put one back, also past
       the 50 runs undo keeps.

@@ -11,6 +11,8 @@ All notable changes to this project are documented in this file. The format is b
 - `musicman history <file>` lists a song's rating, tag and match changes from the change log, also past the
   runs undo keeps (the playing song without a file); `--put-back ID` writes the value a change replaced
   back.
+- Long runs without a terminal (a script, `musicman ui`, a service) log a progress line every 5%, or after a
+  minute without one, where the terminal shows the progress bar.
 
 ## [1.133.1] - 2026-12-11
 

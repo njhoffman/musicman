@@ -130,6 +130,59 @@ describe('Logger', () => {
     });
   });
 
+  describe('progress without a terminal', () => {
+    const { progressBar } = require('../output/progress.js');
+    const fs = require('fs');
+    const os = require('os');
+    const path = require('path');
+    const bar = done => progressBar({ done, total: 200, label: 'Analysing', unit: 'files' });
+    let directory;
+
+    beforeEach(() => {
+      directory = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-progress-'));
+      logger.configureLogFile({ name: path.join(directory, 'log'), level: 'info' });
+    });
+
+    afterEach(() => {
+      logger.progressDone();
+      logger.configureLogFile();
+      fs.rmSync(directory, { recursive: true, force: true });
+    });
+
+    it('should log the first line, then one each 5% further, or after a minute', () => {
+      const shown = [];
+      const at = (done, seconds) =>
+        shown.push(logger.progress(bar(done), { isTTY: false, now: seconds * 1000 }));
+      at(0, 0);
+      at(5, 1);
+      at(9, 2);
+      at(10, 3);
+      at(12, 70);
+      at(13, 80);
+      expect(shown).to.deep.equal([
+        'Analysing 0% 0/200 files',
+        null,
+        null,
+        'Analysing 5% 10/200 files',
+        'Analysing 6% 12/200 files',
+        null
+      ]);
+      const logged = fs.readFileSync(path.join(directory, 'log'), 'utf8').trim().split('\n');
+      expect(logged).to.have.length(3);
+      expect(logged[1]).to.match(/ INFO {2}Analysing 5% 10\/200 files$/);
+    });
+
+    it('should start again after progressDone, and go by done/total or by time alone', () => {
+      expect(logger.progress('Reading 1/10', { isTTY: false, now: 0 })).to.equal('Reading 1/10');
+      expect(logger.progress('Reading 2/10', { isTTY: false, now: 1 })).to.equal('Reading 2/10');
+      expect(logger.progress('Reading 2/10 again', { isTTY: false, now: 2 })).to.equal(null);
+      logger.progressDone();
+      expect(logger.progress('Waiting', { isTTY: false, now: 3 })).to.equal('Waiting');
+      expect(logger.progress('Waiting', { isTTY: false, now: 59000 })).to.equal(null);
+      expect(logger.progress('Waiting', { isTTY: false, now: 60003 })).to.equal('Waiting');
+    });
+  });
+
   describe('log file', () => {
     const fs = require('fs');
     const os = require('os');

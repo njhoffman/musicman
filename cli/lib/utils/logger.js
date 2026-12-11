@@ -92,15 +92,49 @@ const clearFooter = () => {
 
 // single updating status line on stderr below a dim rule, only shown when stderr is a terminal; log
 // messages are printed above both so they stay on the last two lines
-const progress = message => {
-  if (process.stderr.isTTY) {
+// without a terminal (a script, musicman ui, a service) the status line is a log line now and then:
+// the first one, then one each 5% further on, or a minute after the last; null when this one is not due.
+// The percent is the message's own (progressBar), else done/total; a message with neither goes by time
+const plainProgress = (message, last, now = Date.now()) => {
+  const text = stripAnsi(message).replace(/[━─]+/g, '').replace(/ {2,}/g, '  ').trim();
+  const percent = text.match(/(\d+)%/);
+  const count = text.match(/(\d+)\/(\d+)/);
+  let step = null;
+  if (percent) {
+    step = Math.floor(Number(percent[1]) / 5);
+  } else if (count && Number(count[2]) > 0) {
+    step = Math.floor((Number(count[1]) * 20) / Number(count[2]));
+  }
+  if (
+    !last ||
+    (step !== null && last.step !== null && step > last.step) ||
+    now - last.at >= 60000
+  ) {
+    return { text, step, at: now };
+  }
+  return null;
+};
+
+// the last plain progress line of the run going on, null before the first
+let lastPlain = null;
+
+const progress = (message, { isTTY = process.stderr.isTTY, now = Date.now() } = {}) => {
+  if (isTTY) {
     footer = message;
     if (footerShown) {
       process.stderr.write(`\r\x1b[K${fitFooter(footer)}`);
     } else {
       drawFooter();
     }
+    return null;
   }
+  const due = plainProgress(message, lastPlain, now);
+  if (due) {
+    lastPlain = due;
+    // eslint-disable-next-line no-use-before-define
+    log(levelIndex('info'), due.text);
+  }
+  return due && due.text;
 };
 
 const progressDone = () => {
@@ -109,6 +143,7 @@ const progressDone = () => {
   }
   footer = null;
   footerShown = false;
+  lastPlain = null;
 };
 
 // stream is stdout, or stderr when stdout carries data (--format csv, json, ...)
@@ -239,6 +274,7 @@ module.exports = {
   stripAnsi,
   truncateAnsi,
   consoleLog,
+  plainProgress,
   progress,
   progressDone,
   ...logger
