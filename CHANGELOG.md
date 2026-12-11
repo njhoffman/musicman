@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.133.1] - 2026-12-11
+
 ### Changed
 
 - Specs cover `sort` end to end and the whole `sync --import` path with a stand-in for beets; the notify
@@ -2446,7 +2448,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.133.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.133.1...HEAD
+[1.133.1]: https://github.com/njhoffman/musicman/compare/v1.133.0...v1.133.1
 [1.133.0]: https://github.com/njhoffman/musicman/compare/v1.132.2...v1.133.0
 [1.132.2]: https://github.com/njhoffman/musicman/compare/v1.132.1...v1.132.2
 [1.132.1]: https://github.com/njhoffman/musicman/compare/v1.132.0...v1.132.1
