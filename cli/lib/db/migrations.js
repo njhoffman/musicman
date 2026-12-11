@@ -238,5 +238,31 @@ module.exports = [
     asked INTEGER NOT NULL DEFAULT 0,
     looked_up_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  `,
+  // recommend: its Spotify playlists (kind recommended, accepted or added), the songs recommended or decided on
+  // (status recommended, accepted or ignored), and the answers of its sources (JSON)
+  `
+  CREATE TABLE recommend_playlists (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    owned INTEGER NOT NULL DEFAULT 1,
+    added_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE recommendations (
+    track_id TEXT PRIMARY KEY,
+    artist TEXT,
+    title TEXT,
+    isrc TEXT,
+    reason TEXT,
+    status TEXT NOT NULL,
+    recommended_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE recommend_cache (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
   `
 ];

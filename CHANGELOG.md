@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman recommend` adds songs like the one playing, those of a search, a Spotify playlist or a smart playlist to
+  the Spotify playlist Recommended, from ListenBrainz, Deezer, Spotify's genre playlists, and Last.fm with an API key.
+  `--genre "trip hop"` takes a genre's songs, `--queue` those Spotify plays next (a radio), and `--new-artists` keeps to
+  artists the library does not have. Songs you have, ignored, or were recommended before are left out.
+- `musicman recommend add PLAYLIST` treats the songs of a playlist of yours (a copy of Discover Weekly, of a radio) as
+  recommendations. Liking or rating one, in the menu or in Spotify, puts it in Liked Songs and in Accepted
+  Recommendations; ignoring one takes it out of those playlists for good (docs/13-recommend.md).
+
 ## [1.123.0] - 2026-12-10
 
 ### Added

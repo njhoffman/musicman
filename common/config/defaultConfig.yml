@@ -157,6 +157,13 @@ sync:
   # slowest part of it) to fetch afterwards with: beet lyrics <unsorted folder>
   importLyrics: true
 
+# Recommended songs (musicman recommend): the Spotify playlist they are added to, the one for those you like or
+# rate, and how many songs a run adds
+recommend:
+  playlist: Recommended
+  acceptedPlaylist: Accepted Recommendations
+  limit: 20
+
 # Backup of the library files with musicman sync --backup: everything in mpd.baseDirectory is mirrored to
 # backup.directory. Files only in the backup are moved to <directory>/.musicman-removed/<date>, never deleted.
 backup:

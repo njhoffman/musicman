@@ -510,6 +510,59 @@ describe('Menu song actions', () => {
       expect(again.entry).to.include({ label: 'unlike', active: true });
     });
 
+    describe('of a recommended song', () => {
+      const weekly = 'weekly0000000000000000';
+      const add = (id, kind, trackIds) => {
+        db.prepare(
+          'INSERT INTO recommend_playlists (id, name, kind, owned) VALUES (?, ?, ?, 1)'
+        ).run(id, id, kind);
+        cache(id, trackIds);
+      };
+      const did = () =>
+        requests.map(([method, url]) => `${method} ${url.replace('/playlists/', '')}`);
+      beforeEach(() => {
+        add(weekly, 'added', ['tz', 'ta']);
+        add('accepted', 'accepted', []);
+        likedOnSpotify = new Set();
+      });
+
+      it('should accept it when it is liked or rated: liked, and in the accepted playlist', async () => {
+        const liked = await press(remote, 'y');
+        likedOnSpotify = new Set();
+        const result = await liked.run();
+        expect(did()).to.include.members(['PUT /me/tracks', 'POST accepted/items']);
+        expect(result.notice).to.equal('Accepted: in Liked Songs and accepted');
+        requests = [];
+        db.prepare("DELETE FROM spotify_playlist_tracks WHERE playlist_id = 'accepted'").run();
+        const rating = await press(remote, '2');
+        await rating.run();
+        expect(did()).to.deep.equal([
+          `POST ${rated45}/items`,
+          'PUT /me/tracks',
+          'POST accepted/items'
+        ]);
+      });
+
+      it('should take it out when it is ignored', async () => {
+        const result = await (await press(remote, 'x')).run();
+        expect(did()).to.deep.equal([`POST ${ignore}/items`, `DELETE ${weekly}/items`]);
+        expect(tracksIn(weekly)).to.deep.equal(['ta']);
+        expect(result.notice).to.equal(`Ignored: removed from ${weekly}`);
+      });
+
+      it('should accept a library song that is rated, leaving Liked Songs to its rating', async () => {
+        await (await press(linked, '2')).run();
+        expect(did()).to.include('POST accepted/items');
+        expect(writes).to.deep.equal([['/music/a.mp3', { rating: '4.5' }]]);
+      });
+
+      it('should decide nothing when a like or an ignore is taken back', async () => {
+        likedOnSpotify = new Set(['tz']);
+        await (await press(remote, 'y')).run();
+        expect(did()).to.deep.equal(['DELETE /me/tracks']);
+      });
+    });
+
     it('should show Liked Songs as Spotify has it now and correct the cache', async () => {
       likedOnSpotify = new Set(['tz']);
       const liked = await press(remote, 'y');

@@ -25,6 +25,7 @@ musicman spotify repeat next                # step Spotify's repeat mode
 musicman check                              # report library problems (below), changes nothing
 musicman musixmatch                         # moods and themes of the songs' lyrics, to the mx_ fields
 musicman charts gb                          # a country's top tracks, those in the library marked
+musicman recommend mood:Mellow rating:4.5   # songs like these, added to the Spotify playlist Recommended
 musicman ui                                 # the management page at http://127.0.0.1:6660/ (below)
 musicman --help                             # every command and switch
 ```
@@ -235,6 +236,7 @@ Configuration: defaults in `common/config/defaultConfig.yml`, your overrides in 
 | Contract for other tools   | [docs/09-contract.md](docs/09-contract.md)                         |
 | Songs from YouTube         | [docs/11-youtube.md](docs/11-youtube.md)                           |
 | Musixmatch and charts      | [docs/12-musixmatch.md](docs/12-musixmatch.md)                     |
+| Recommended songs          | [docs/13-recommend.md](docs/13-recommend.md)                       |
 | Changes by version         | [CHANGELOG.md](CHANGELOG.md)                                       |
 | Known issues and plans     | [TODO.md](TODO.md)                                                 |
 

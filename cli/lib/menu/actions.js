@@ -20,6 +20,7 @@ const { filterTag } = require('../sync/membership.js');
 const { refreshPlaylist } = require('../sync/cache.js');
 const { cachedIn, changeTrack, pushSong } = require('../sync/song.js');
 const { copyText } = require('../utils/clipboard.js');
+const { decide } = require('../recommend/decide.js');
 const { ignorePlaylistId, likedId, playlistTargets } = require('../sync/targets.js');
 
 // keys of the main menu's song buttons, besides the playback controls, shuffle (u), repeat (r),
@@ -500,6 +501,14 @@ const songActions = ({
     };
   };
 
+  // carries out what a press decided on a recommended song (accept, ignore; null: nothing), as { notice }
+  const settle = async (db, track, decision, options = {}) => {
+    const settled = decision
+      ? await decide({ db, client: client(), config, track, decision, ...options })
+      : null;
+    return settled ? { recommendation: settled.changes, notice: settled.notice } : {};
+  };
+
   // a local tag change, pushed to Spotify right away for a Spotify song
   const writeLocal = async ({ player, track, song: current }, assignments) => {
     const label = `${_.map(assignments, (value, field) => `${field}=${[].concat(value).join(',')}`).join(' ')}`;
@@ -521,7 +530,12 @@ const songActions = ({
         })
       );
       const skipped = _.map(_.filter(pushed, { action: 'skip' }), 'name');
+      // a rating puts the song in Liked Songs or not by itself
+      const settled = Number(assignments.rating)
+        ? await withDb(db => settle(db, track, 'accept', { like: false }))
+        : {};
       return {
+        ...settled,
         file: current.file,
         assignments,
         pushed,
@@ -569,8 +583,8 @@ const songActions = ({
   };
 
   // adds a Spotify-only track to a target or removes it, the playlist refreshed first so it is never
-  // added twice
-  const toggleRemote = (track, targetId, add, label) =>
+  // added twice; decision is what that decides on a recommended song (settle)
+  const toggleRemote = (track, targetId, add, label, decision = null) =>
     withRun(`${label} ${track.artist} - ${track.title}`, () =>
       withDb(async db => {
         const spotify = client();
@@ -580,9 +594,9 @@ const songActions = ({
         const live = targetId === likedId ? await likedNow(db, track.trackId) : null;
         const present = live === null ? cachedIn(db, targetId, track.trackId) : live;
         if (present === add) {
-          return { unchanged: targetId };
+          return { unchanged: targetId, ...(await settle(db, track, decision)) };
         }
-        return changeTrack({
+        const change = await changeTrack({
           db,
           client: spotify,
           targetId,
@@ -591,6 +605,7 @@ const songActions = ({
           meta: track,
           synced: false
         });
+        return { ...change, ...(await settle(db, track, decision)) };
       })
     );
 
@@ -837,7 +852,7 @@ const songActions = ({
           for (const other of others) {
             await toggleRemote(track, other.playlistId, false, `rating=-${other.value}`);
           }
-          return toggleRemote(track, button.playlistId, true, `rating=${button.value}`);
+          return toggleRemote(track, button.playlistId, true, `rating=${button.value}`, 'accept');
         }
       };
     });
@@ -864,7 +879,8 @@ const songActions = ({
         active: liked,
         // songs in the library are in Liked Songs by their rating, or as local files in the app
         disabled: !remote,
-        run: () => toggleRemote(track, likedId, !liked, liked ? 'unlike' : 'like')
+        run: () =>
+          toggleRemote(track, likedId, !liked, liked ? 'unlike' : 'like', liked ? null : 'accept')
       },
       {
         icon: icons.ignore,
@@ -874,7 +890,14 @@ const songActions = ({
         tone: tones.ignore,
         active: ignored,
         disabled: !remote || !ignoreId,
-        run: () => toggleRemote(track, ignoreId, !ignored, ignored ? 'unignore' : 'ignore')
+        run: () =>
+          toggleRemote(
+            track,
+            ignoreId,
+            !ignored,
+            ignored ? 'unignore' : 'ignore',
+            ignored ? null : 'ignore'
+          )
       }
     ];
   };

@@ -351,6 +351,46 @@ module.exports = {
       return { order: optionList[i + 1] };
     }
   },
+  playlist: {
+    description: 'recommend: songs like those of a Spotify playlist',
+    alias: '-pl',
+    value: 'playlist',
+    examples: ['--playlist "Dubstep"'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { playlist: optionList[i + 1] };
+    }
+  },
+  smart: {
+    description: 'recommend: songs like those of a smart playlist',
+    alias: '-sm',
+    value: 'name',
+    examples: ['--smart blue'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { smart: optionList[i + 1] };
+    }
+  },
+  genre: {
+    description: "recommend: songs of a genre, from Spotify's The Sound of playlists",
+    alias: '-ge',
+    value: 'genre',
+    examples: ['--genre "trip hop"'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { genre: optionList[i + 1] };
+    }
+  },
+  queue: {
+    description: 'recommend: the songs next in the Spotify queue',
+    alias: '-qu',
+    func: () => ({ queue: true })
+  },
+  'new-artists': {
+    description: 'recommend: only artists the library does not have',
+    alias: '-na',
+    func: () => ({ newArtists: true })
+  },
   all: {
     description: 'sort: list every waiting song instead of the first 10',
     alias: '-A',

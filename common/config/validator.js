@@ -150,6 +150,15 @@ const configSchema = {
       name: { type: 'string', required: false }
     }
   },
+  recommend: {
+    type: 'object',
+    required: false,
+    properties: {
+      playlist: { type: 'string', required: false },
+      acceptedPlaylist: { type: 'string', required: false },
+      limit: { type: 'number', min: 1, max: 100, required: false }
+    }
+  },
   musixmatch: {
     type: 'object',
     required: false,
