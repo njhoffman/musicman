@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.129.0] - 2026-12-10
+
 ### Added
 
 - `musicman recommend --files` looks for songs like those whose paths it reads on stdin (fzx's music module uses it).
@@ -2290,7 +2292,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.128.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.129.0...HEAD
+[1.129.0]: https://github.com/njhoffman/musicman/compare/v1.128.1...v1.129.0
 [1.128.1]: https://github.com/njhoffman/musicman/compare/v1.128.0...v1.128.1
 [1.128.0]: https://github.com/njhoffman/musicman/compare/v1.127.0...v1.128.0
 [1.127.0]: https://github.com/njhoffman/musicman/compare/v1.126.0...v1.127.0
