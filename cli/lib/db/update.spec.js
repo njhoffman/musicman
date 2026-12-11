@@ -5,6 +5,7 @@ const NodeId3 = require('node-id3');
 const { expect } = require('chai');
 
 const { openDatabase } = require('./database.js');
+const { excludeSong } = require('./exclusions.js');
 const { movedTo } = require('./moved.js');
 const { syncTagDefinitions } = require('./tags.js');
 const { frameRows, updateDatabase } = require('./update.js');
@@ -391,6 +392,36 @@ describe('Database Update', () => {
         insert.run(`gone/${i}.mp3`);
       }
       expect((await update(library, { force: true })).removed).to.equal(40);
+    });
+  });
+
+  describe('with songs taken out of the library', () => {
+    const excluded = () =>
+      db
+        .prepare('SELECT path, kept FROM excluded_songs ORDER BY path')
+        .all()
+        .map(row => ({ ...row }));
+    const at = name => path.join(library, name);
+
+    it('should keep a moved copy out, and follow the copy kept', async () => {
+      await update();
+      fs.cpSync(at('dir1/testFile01.mp3'), at('copy.mp3'));
+      excludeSong(db, { path: 'copy.mp3', kept: 'dir1/testFile02.mp3' });
+      await update();
+      fs.renameSync(at('copy.mp3'), at('elsewhere.mp3'));
+      fs.renameSync(at('dir1/testFile02.mp3'), at('kept.mp3'));
+      const summary = await update();
+      expect(summary).to.include({ added: 0, moved: 1 });
+      expect(excluded()).to.deep.equal([{ path: 'elsewhere.mp3', kept: 'kept.mp3' }]);
+      expect(paths()).to.not.include('elsewhere.mp3');
+    });
+
+    it('should take a new file with the audio of a trashed copy for a song', async () => {
+      await update();
+      fs.cpSync(at('dir1/testFile01.mp3'), at('copy.mp3'));
+      // in the trash by the time the library is read
+      excludeSong(db, { path: 'trashed.mp3', kept: 'dir1/testFile01.mp3' });
+      expect((await update()).added).to.equal(1);
     });
   });
 });

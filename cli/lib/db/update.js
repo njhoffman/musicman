@@ -187,6 +187,10 @@ const updateDatabase = async (
        updated_at = datetime('now') WHERE id = ?`
     ),
     movedByHash: db.prepare('SELECT id, path FROM songs WHERE audio_hash = ?'),
+    // a copy taken out of the library is known by its audio (hashed below), and the copy kept by its path
+    excludedByHash: db.prepare('SELECT path FROM excluded_songs WHERE audio_hash = ?'),
+    moveExcluded: db.prepare('UPDATE excluded_songs SET path = ? WHERE path = ?'),
+    moveKept: db.prepare('UPDATE excluded_songs SET kept = ? WHERE kept = ?'),
     setHash: db.prepare('UPDATE songs SET audio_hash = ? WHERE id = ?'),
     movedSongs: db.prepare('SELECT id, path FROM songs WHERE mb_track_id = ?'),
     // the fallbacks for songs without a MusicBrainz id: the Spotify id, else artist, title and length
@@ -288,6 +292,15 @@ const updateDatabase = async (
     );
   };
 
+  // the path of the one excluded song with this audio whose file went from there, else null
+  const excludedAway = hash => {
+    const away = _.filter(
+      hash ? statements.excludedByHash.all(hash) : [],
+      row => !fs.existsSync(path.join(baseDirectory, row.path))
+    );
+    return away.length === 1 ? away[0].path : null;
+  };
+
   const writeSong = ({ file, rawTags, hash }) => {
     const rows = frameRows(rawTags, multiFrames);
     const mbTrackId = _.get(
@@ -309,6 +322,12 @@ const updateDatabase = async (
     // another process may have added or removed it since the rows were read
     const existing = statements.songAt.get(file.path);
     const moved = existing ? null : findMoved(mbTrackId, rows, rawTags.duration, hash);
+    const left = existing || moved ? null : excludedAway(hash);
+    if (left) {
+      statements.moveExcluded.run(file.path, left);
+      onFile('excluded', file.path, left);
+      return;
+    }
     let songId;
     let action;
     if (existing) {
@@ -321,6 +340,7 @@ const updateDatabase = async (
       relinkHistory(db, [{ from: path.join(baseDirectory, moved.path), to: file.file }], {
         baseDirectory
       });
+      statements.moveKept.run(file.path, moved.path);
       relinked.add(moved.id);
       moves.push([moved.path, file.path]);
       songId = moved.id;
@@ -412,6 +432,23 @@ const updateDatabase = async (
         })
       );
     }
+  }
+
+  // the audio of excluded songs, so they are known again where they are moved
+  if (!fileList) {
+    const unhashed = db.prepare('SELECT path FROM excluded_songs WHERE audio_hash IS NULL').all();
+    const here = new Set(_.map(listed, relativePath));
+    const setExcluded = db.prepare('UPDATE excluded_songs SET audio_hash = ? WHERE path = ?');
+    await mapLimit(
+      _.filter(unhashed, row => here.has(row.path)),
+      async row => {
+        const audio = await hashOf(path.join(baseDirectory, row.path));
+        if (audio) {
+          setExcluded.run(audio, row.path);
+        }
+      },
+      concurrency
+    );
   }
 
   const summary = {

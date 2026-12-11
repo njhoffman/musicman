@@ -827,47 +827,47 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       before `busy_timeout` (`cli/lib/db/database.js:87`), so 6 to 9 of 200 opens failed with 3 processes, 0
       the other way around; and `transaction` uses plain `BEGIN`, which fails at once when it reads first.
       Set the timeout first, and use `BEGIN IMMEDIATE`.
-- [ ] **Exclusions do not follow a moved file.** (p3) [bug] (added 2026-12-11) An excluded copy beets moves
+- [x] **Exclusions do not follow a moved file.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:45) An excluded copy beets moves
       comes back as a new song, and `excluded_songs.kept` goes stale when the kept one moves
       (`cli/lib/db/update.js:281`). Update `kept` there, and know excluded files by their audio hash.
-- [ ] **A timed out POST to Spotify is sent again.** (p3) [bug] (added 2026-12-11) `cli/lib/spotify/api.js:74`
+- [~] **A timed out POST to Spotify is sent again.** (p3) [bug] (added 2026-12-11) `cli/lib/spotify/api.js:74`
       retries any method, so tracks Spotify did add come twice (no exact duplicates on 2026-12-11). Retry a
       POST only after a 429, or read the playlist first.
-- [ ] **One failed ReccoBeats request loses the whole `sync --features` run.** (p3) [bug] (added 2026-12-11)
+- [~] **One failed ReccoBeats request loses the whole `sync --features` run.** (p3) [bug] (added 2026-12-11)
       Tags are written only after all lookups (`cli/lib/sync/features.js:66`). Retry, and write per batch.
-- [ ] **`sync --export` stays broken after it was stopped.** (p3) [bug] (added 2026-12-11) Links are made in
+- [~] **`sync --export` stays broken after it was stopped.** (p3) [bug] (added 2026-12-11) Links are made in
       `stage/` before `export.json` is written, and the next run fails on them with EEXIST (`applyExport`,
       `cli/lib/sync/localFiles.js`). Remove a target before linking it.
-- [ ] **`sync --import` overwrites tracks added to the manifest meanwhile.** (p3) [bug] (added 2026-12-11)
+- [~] **`sync --import` overwrites tracks added to the manifest meanwhile.** (p3) [bug] (added 2026-12-11)
       It writes back the manifest it read at its start, so what a pull or the page adds during a long import
       is gone. Read it again, and set only `importedAt`.
-- [ ] **The Spotify token file is written in place.** (p3) [bug] (added 2026-12-11) A reader during another
+- [~] **The Spotify token file is written in place.** (p3) [bug] (added 2026-12-11) A reader during another
       process's refresh, or after a crash, sees an empty file and fails with a JSON error until `sync
       --login` (`cli/lib/spotify/auth.js:114`). Write and rename, and take a broken file for not logged in.
-- [ ] **Internet radio breaks `status` and notifications.** (p3) [bug] (added 2026-12-11) A stream url in
+- [~] **Internet radio breaks `status` and notifications.** (p3) [bug] (added 2026-12-11) A stream url in
       MPD's queue is joined to the music directory and read as a file (ENOENT), and a new title on the same
       station is not noticed (`cli/lib/player/players.js`, `status/nowPlaying.js`). Mark it as a stream
       without a file, with its title in `trackKey`.
-- [ ] **Taking a rare tag off removes it from the open tags menu.** (p3) [bug] (added 2026-12-11) A tag
+- [~] **Taking a rare tag off removes it from the open tags menu.** (p3) [bug] (added 2026-12-11) A tag
       fewer than `menu.tagMinSongs` songs have is listed only while the song has it (`tagList`,
       `cli/lib/menu/actions.js`), so a mistaken press cannot be taken back with another. Keep what the menu
       showed when it opened.
-- [ ] **A title starting with `-` gets no notification.** (p3) [bug] (added 2026-12-11) notify-send takes it
+- [~] **A title starting with `-` gets no notification.** (p3) [bug] (added 2026-12-11) notify-send takes it
       for options (`cli/lib/notify/notification.js:126`, and `notifyError`, `notifyNotice` in
       `menu/menu.js`). Put `--` before it.
-- [ ] **Clearing a value in the details editor does nothing.** (p3) [bug] (added 2026-12-11) docs/07 says
+- [~] **Clearing a value in the details editor does nothing.** (p3) [bug] (added 2026-12-11) docs/07 says
       empty removes the tag; `edit` in `cli/lib/menu/menu.js` ignores it. Remove it (not the rating or
       `instrumental`).
 - [x] **Command line mistakes show as "Unhandled Rejection".** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:26) `view -i` (no
       value) and `view --format=xml` (`cli/lib/cli.js`, switches parsed outside the `try`). Have
       `parseSwitches` say which switch needs a value.
-- [ ] **Closing a pipe early is an unhandled error.** (p3) [bug] (added 2026-12-11) `musicman view DIR
+- [~] **Closing a pipe early is an unhandled error.** (p3) [bug] (added 2026-12-11) `musicman view DIR
       --format=csv | head -1` prints `write EPIPE`, and a command that writes stops halfway with its report
       left running. Exit quietly, or go on without output when the run is archived.
-- [ ] **An empty section in `~/.musicmanrc.yml` crashes every command.** (p3) [bug] (added 2026-12-11)
+- [~] **An empty section in `~/.musicmanrc.yml` crashes every command.** (p3) [bug] (added 2026-12-11)
       A bare `logger:` is null and replaces the defaults (`buildConfig`, `common/config/index.js`). Take it
       for absent, and expand `~` in `mpd.baseDirectory` and `playlist.outputDirectory`.
-- [ ] **Ctrl-c in `musicman ui` closes the database under a running action.** (p3) [bug] (added 2026-12-11)
+- [~] **Ctrl-c in `musicman ui` closes the database under a running action.** (p3) [bug] (added 2026-12-11)
       `cli/lib/commands/ui.js` does not await the action queue before `db.close()`, and handles no SIGHUP.
 - [ ] **Each sync fetches all of Liked Songs, each push every playlist.** (p3) [perf] (added 2026-12-11)
       `fetchLiked` never compares the `snapshot_id` it gets (38 pages), and `saveSnapshot` refetches what

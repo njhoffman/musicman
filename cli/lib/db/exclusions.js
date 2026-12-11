@@ -37,7 +37,7 @@ const excludeSong = (db, { path, trackId = null, kept = null, reason = null }) =
   db.prepare(
     `INSERT INTO excluded_songs (path, track_id, kept, reason) VALUES (?, ?, ?, ?)
      ON CONFLICT (path) DO UPDATE SET track_id = excluded.track_id, kept = excluded.kept,
-       reason = excluded.reason, excluded_at = datetime('now')`
+       reason = excluded.reason, audio_hash = NULL, excluded_at = datetime('now')`
   ).run(path, trackId, kept, reason);
   db.prepare('DELETE FROM songs WHERE path = ?').run(path);
 };

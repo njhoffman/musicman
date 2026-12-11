@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A duplicate taken out of the library stays out when its file is moved, and the copy kept is followed.
+
 ## [1.132.1] - 2026-12-11
 
 ### Changed
