@@ -10,6 +10,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - `playlist.scope`: a filter every local playlist (`musicman playlist`, smart playlists) keeps to, as
   `sync.scope` does for Spotify; `rating:1-5` leaves out the copies `check --fix` unrated.
+- A spec writes the three systemd units and has `systemd-analyze --user verify` check them, failing on any
+  complaint about them.
 
 ### Removed
 

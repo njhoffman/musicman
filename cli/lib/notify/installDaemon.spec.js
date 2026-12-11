@@ -102,6 +102,32 @@ describe('notify daemon install', () => {
     expect(onPath('uv', { PATH: '/a:/b' }, file => file === '/b/uv')).to.equal('/b/uv');
   });
 
+  it('should write units systemd reads without a complaint', function () {
+    const { spawnSync } = require('child_process');
+    if (spawnSync('systemd-analyze', ['--version']).status !== 0) {
+      this.skip();
+    }
+    withBuild();
+    install({
+      home,
+      env: { PATH: process.env.PATH },
+      nodePath: process.execPath,
+      run: () => {},
+      log: () => {}
+    });
+    const { unitPath, analyzeServicePath, analyzeTimerPath } = paths({ home, env: {} });
+    const units = [unitPath, analyzeServicePath, analyzeTimerPath];
+    const result = spawnSync('systemd-analyze', ['--user', 'verify', ...units], {
+      encoding: 'utf8'
+    });
+    // verify exits 0 for unknown keys and only says so: every line about these units is a fault
+    const complaints = `${result.stdout}${result.stderr}`
+      .split('\n')
+      .filter(line => units.some(unit => line.includes(path.basename(unit))));
+    expect(complaints).to.deep.equal([]);
+    expect(result.status).to.equal(0);
+  });
+
   it('should refuse without an installed build, and leave out credentials the shell lacks', () => {
     expect(() => install({ home, env, run: () => {}, log: () => {} })).to.throw(
       /No installed build/

@@ -590,7 +590,7 @@ Reviewed: 2026-12-11
       and turning it off would drop CHANGELOG.md from the commit. The leaks were the shared [Unreleased]
       section and staged files: the release now takes HEAD's [Unreleased] entries, keeps uncommitted ones
       under [Unreleased] in the working copy, and refuses to run while anything is staged.
-- [~] **Test the systemd units `just install` writes.** (p3) [test] (added 2026-11-15) the `musicman-notify` service and the
+- [x] **Test the systemd units `just install` writes.** (p3) [test] (added 2026-11-15) (done 2026-12-11 14:51) the `musicman-notify` service and the
       `musicman-analyze` service and timer are printf lines in the Justfile with no test; a typo shows only
       when systemd refuses them. Run `systemd-analyze --user verify` on them in `install-check`, or write them
       from a script with a spec.
