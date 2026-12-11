@@ -214,7 +214,9 @@ describe('Completion', () => {
           const tag = db.prepare(
             'INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, ?, ?)'
           );
-          ['Dreamy', 'Driving', 'Calm'].forEach(value => tag.run(song, 'TXXX.Mood', value));
+          ['Dreamy', 'Driving', 'Calm', 'Night Drive'].forEach(value =>
+            tag.run(song, 'TXXX.Mood', value)
+          );
           tag.run(song, "TXXX.it's Type", 'Live');
           // an album artist with no Artists folder: the folders are what discography completes
           tag.run(song, 'TPE2', 'Unsorted Artist');
@@ -272,7 +274,10 @@ describe('Completion', () => {
             'musicman spotify ',
             'musicman spotify repeat ',
             'musicman smart ',
-            'musicman discography '
+            'musicman discography ',
+            'musicman discography a',
+            'musicman view mood:Ni',
+            "musicman shuffle '[Ro"
           ];
           const output = execFileSync(
             'zsh',
@@ -293,7 +298,11 @@ describe('Completion', () => {
                 return [line, groups.map(group => group.replace(/^HIT /, '').split('|'))];
               })
           );
-          expect(hits['musicman mood:']).to.deep.equal([['Calm', 'Dreamy', 'Driving']]);
+          // names with spaces or brackets in single quotes, the rest bare
+          expect(hits['musicman mood:']).to.deep.equal([
+            ['Calm', 'Dreamy', 'Driving', "'Night Drive'"]
+          ]);
+          expect(hits['musicman view mood:Ni']).to.deep.equal([["'Night Drive'"]]);
           expect(hits['musicman view mood:Calm,Dr']).to.deep.equal([['Dreamy', 'Driving']]);
           expect(hits['musicman edit mood=-C']).to.deep.equal([['Calm']]);
           expect(hits['musicman type:']).to.deep.equal([['Live']]);
@@ -305,7 +314,9 @@ describe('Completion', () => {
             '20261102-020202-db'
           ]);
           expect(hits['musicman shuffle ']).to.deep.include(['liked']);
-          expect(hits['musicman shuffle ']).to.deep.include(['\\[Rock\\]\\ Folk-Rock']);
+          expect(hits['musicman shuffle ']).to.deep.include(["'[Rock] Folk-Rock'"]);
+          // after a quote typed, zsh quotes the name itself
+          expect(hits["musicman shuffle '[Ro"]).to.deep.equal([['[Rock] Folk-Rock']]);
           expect(hits['musicman spotify ']).to.deep.equal([['shuffle', 'repeat']]);
           expect(hits['musicman smart ']).to.deep.include([
             'list',
@@ -321,8 +332,10 @@ describe('Completion', () => {
           expect(hits['musicman smart ']).to.deep.include(['study', 'night-drive.2']);
           // each artist once, sorted, files left out
           expect(hits['musicman discography ']).to.deep.equal([
-            ['A\\ Perfect\\ Circle', 'Beck', 'Nas']
+            ["'A Perfect Circle'", 'Beck', 'Nas']
           ]);
+          // a prefix typed matches regardless of case
+          expect(hits['musicman discography a']).to.deep.equal([["'A Perfect Circle'"]]);
           expect(hits['musicman spotify repeat ']).to.deep.equal([
             ['off', 'playlist', 'track', 'next']
           ]);

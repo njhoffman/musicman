@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- zsh completion shows names with spaces or brackets (playlists, artists, tag values) in single quotes
+  (`'[Rock] Folk-Rock'`) instead of backslashes; a typed prefix matches regardless of case.
+
 ### Fixed
 
 - `discography --suggest --limit N` says how many artists there are in all (`8 of 397 artists ...`), not
