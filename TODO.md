@@ -789,10 +789,10 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [ ] **The smart playlist builder loses its draft on a colon in free text.** (p2) [bug] (added 2026-12-11)
       `re:stacks` as a word throws from `service.preview` outside the loop's `try`
       (`cli/lib/smart/builder.js:186`). Tell the error and go back to the draft.
-- [~] **`GET //` ends `musicman ui`.** (p2) [bug] (added 2026-12-11) `new URL(req.url, ...)` is outside the
+- [x] **`GET //` ends `musicman ui`.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:27) `new URL(req.url, ...)` is outside the
       `try` and before the origin check (`cli/lib/ui/server.js`, `createHandler`), so any web page with an
       image at that address can stop it, even during a repair. Parse it inside.
-- [~] **`musicman ui` leaks open files, and dies on one it cannot read.** (p2) [bug] (added 2026-12-11)
+- [x] **`musicman ui` leaks open files, and dies on one it cannot read.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:27)
       `createReadStream().pipe(res)` (`cli/lib/ui/server.js:85`, `105`, `122`) leaves the file open when the
       browser aborts (20 aborted requests, 20 open files), and an error on opening ends the process. Use
       `stream.pipeline`.

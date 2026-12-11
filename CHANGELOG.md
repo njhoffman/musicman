@@ -20,6 +20,8 @@ All notable changes to this project are documented in this file. The format is b
   `edit` asked its question was lost.
 - `edit`, the menu and `sync --pull` say so when a file cannot be written.
 - `musicman youtube` takes words that look like a video id (`bruce springsteen`) for a search.
+- `musicman ui` no longer stops on a malformed address or a file it cannot read, and closes the files of
+  requests the browser gives up.
 
 ## [1.132.0] - 2026-12-11
 

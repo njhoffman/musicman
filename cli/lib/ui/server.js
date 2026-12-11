@@ -3,6 +3,8 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
+const { pipeline } = require('stream');
+
 const { candidateOf, looseQuery, matchSimilarity, searchQuery } = require('../spotify/match.js');
 const { addToManifest, downloadStatus } = require('../sync/pull.js');
 const { searchTracks, songFields } = require('../sync/match.js');
@@ -71,25 +73,36 @@ const readBody = req =>
     req.on('error', reject);
   });
 
+// answers with a file, or a part of it ({ start, end }); rejects when it cannot be opened, and closes it
+// when the browser hangs up
+const sendFile = (res, file, status, headers, range = {}) =>
+  new Promise((resolve, reject) => {
+    const stream = fs.createReadStream(file, range);
+    stream.once('error', reject);
+    stream.once('open', () => {
+      res.writeHead(status, headers);
+      pipeline(stream, res, () => resolve());
+    });
+  });
+
 // a file of the page, never outside the public directory
-const sendStatic = (res, urlPath) => {
+const sendStatic = async (res, urlPath) => {
   const relative = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
   const file = path.resolve(publicDirectory, relative);
   if (!file.startsWith(`${publicDirectory}${path.sep}`) || !fs.existsSync(file)) {
     throw new HttpError(404, `Not found: ${urlPath}`);
   }
-  res.writeHead(200, {
+  await sendFile(res, file, 200, {
     'Content-Type': contentTypes[path.extname(file)] || 'application/octet-stream',
     'Cache-Control': 'no-cache'
   });
-  fs.createReadStream(file).pipe(res);
 };
 
 /**
  * Streams a library file, the whole of it or the byte range the browser asks for (seeking in an audio
  * element). The file must resolve inside the library directory.
  */
-const sendAudio = (req, res, baseDirectory, songPath) => {
+const sendAudio = async (req, res, baseDirectory, songPath) => {
   const file = path.resolve(baseDirectory, songPath);
   if (!file.startsWith(`${baseDirectory}${path.sep}`)) {
     throw new HttpError(403, 'Outside the library');
@@ -101,8 +114,11 @@ const sendAudio = (req, res, baseDirectory, songPath) => {
   const type = contentTypes[path.extname(file).toLowerCase()] || 'application/octet-stream';
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   if (!range) {
-    res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes' });
-    fs.createReadStream(file).pipe(res);
+    await sendFile(res, file, 200, {
+      'Content-Type': type,
+      'Content-Length': size,
+      'Accept-Ranges': 'bytes'
+    });
     return;
   }
   // bytes=-500 is the last 500 bytes
@@ -113,13 +129,18 @@ const sendAudio = (req, res, baseDirectory, songPath) => {
     res.end();
     return;
   }
-  res.writeHead(206, {
-    'Content-Type': type,
-    'Content-Length': end - start + 1,
-    'Content-Range': `bytes ${start}-${end}/${size}`,
-    'Accept-Ranges': 'bytes'
-  });
-  fs.createReadStream(file, { start, end }).pipe(res);
+  await sendFile(
+    res,
+    file,
+    206,
+    {
+      'Content-Type': type,
+      'Content-Length': end - start + 1,
+      'Content-Range': `bytes ${start}-${end}/${size}`,
+      'Accept-Ranges': 'bytes'
+    },
+    { start, end }
+  );
 };
 
 // the names the page is reached by; any other Host is a DNS rebinding site that resolves to 127.0.0.1
@@ -146,6 +167,15 @@ const checkOrigin = req => {
   const { origin } = req.headers;
   if (origin !== undefined && !hosts.map(host => `http://${host}`).includes(origin)) {
     throw new HttpError(403, `Origin ${origin} is not this page`);
+  }
+};
+
+// the address asked for; GET // is none
+const pathOf = req => {
+  try {
+    return new URL(req.url, 'http://localhost');
+  } catch {
+    throw new HttpError(400, 'Not an address');
   }
 };
 
@@ -507,7 +537,7 @@ const createHandler = ({
         if (!row) {
           throw new HttpError(404, `No song ${id}`);
         }
-        sendAudio(req, res, baseDirectory, row.path);
+        await sendAudio(req, res, baseDirectory, row.path);
         return undefined;
       }
     ],
@@ -536,9 +566,9 @@ const createHandler = ({
   ];
 
   return async (req, res) => {
-    const { pathname } = new URL(req.url, 'http://localhost');
     try {
       checkOrigin(req);
+      const { pathname } = pathOf(req);
       const route = _.find(
         routes,
         ([method, pattern]) => method === req.method && pattern.test(pathname)
@@ -554,7 +584,7 @@ const createHandler = ({
       if (req.method !== 'GET' || pathname.startsWith('/api/')) {
         throw new HttpError(404, `No route ${req.method} ${pathname}`);
       }
-      sendStatic(res, pathname);
+      await sendStatic(res, pathname);
     } catch (err) {
       if (res.headersSent) {
         res.destroy(err);

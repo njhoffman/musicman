@@ -1,6 +1,7 @@
 const _ = require('lodash');
 const fs = require('fs');
 const http = require('http');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 const NodeId3 = require('node-id3');
@@ -608,6 +609,31 @@ describe('musicman ui', () => {
       });
       expect(beyond.status).to.equal(416);
       expect((await fetch(`${base}/api/songs/99999/audio`)).status).to.equal(404);
+    });
+
+    it('should outlive an address that is none, a file it cannot read, and a browser that hangs up', async () => {
+      const { port } = new URL(base);
+      const raw = async (requested, hangUp = false) =>
+        new Promise((resolve, reject) => {
+          const socket = net.connect(port, '127.0.0.1', () =>
+            socket.write(`GET ${requested} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\n\r\n`)
+          );
+          socket.once('data', chunk => {
+            socket.destroy();
+            resolve(String(chunk).split('\r\n')[0]);
+          });
+          socket.once('error', reject);
+          if (hangUp) {
+            socket.once('connect', () => setImmediate(() => socket.destroy(resolve())));
+          }
+        });
+      expect(await raw('//')).to.equal('HTTP/1.1 400 Bad Request');
+      const id = songId('testFile01.mp3');
+      await raw(`/api/songs/${id}/audio`, true);
+      fs.chmodSync(file('testFile01.mp3'), 0);
+      expect((await fetch(`${base}/api/songs/${id}/audio`)).status).to.equal(500);
+      fs.chmodSync(file('testFile01.mp3'), 0o644);
+      expect((await fetch(`${base}/api/songs/${id}/audio`)).status).to.equal(200);
     });
 
     it('should refuse a song whose path leaves the library', async () => {
