@@ -84,8 +84,19 @@ describe('YouTube Command', () => {
       '--query',
       'mazzy star'
     ]);
+    // words that look like an id are a search, unless all of them do
+    spawn.resetHistory();
+    youtubeCommand.pickVideos(['bruce', 'springsteen'], { spawn });
+    expect(spawn.firstCall.args[1]).to.include('bruce springsteen');
+    expect(youtubeCommand.pickVideos(['springsteen', 'o4m5jQy5A2U'], { spawn })).to.have.length(2);
+    expect(
+      youtubeCommand.pickVideos(['springsteen', 'https://youtu.be/o4m5jQy5A2U'], { spawn })
+    ).to.have.length(2);
+    expect(
+      youtubeCommand.pickVideos(['the', 'springsteen', 'https://youtu.be/o4m5jQy5A2U'], { spawn })
+    ).to.deep.equal(['o4m5jQy5A2U']);
     youtubeCommand.pickVideos([], { spawn });
-    expect(spawn.secondCall.args[1]).to.deep.equal(['-m', 'youtube', '--print']);
+    expect(spawn.lastCall.args[1]).to.deep.equal(['-m', 'youtube', '--print']);
     expect(
       youtubeCommand.pickVideos([], { spawn: () => ({ error: new Error('ENOENT') }) })
     ).to.equal(null);

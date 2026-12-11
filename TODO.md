@@ -796,7 +796,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `createReadStream().pipe(res)` (`cli/lib/ui/server.js:85`, `105`, `122`) leaves the file open when the
       browser aborts (20 aborted requests, 20 open files), and an error on opening ends the process. Use
       `stream.pipeline`.
-- [~] **`musicman youtube` takes any 11 letter word for a video id.** (p2) [bug] (added 2026-12-11)
+- [x] **`musicman youtube` takes any 11 letter word for a video id.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26)
       `youtube bruce springsteen` looks up the video `springsteen` and drops the rest
       (`cli/lib/youtube/links.js:6`). Take bare ids only when every term is an id or url.
 - [x] **A switch's value that is also a file name becomes the target.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26)

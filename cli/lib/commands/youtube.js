@@ -9,12 +9,8 @@ const { openLibrary, updateDatabase } = require('../db/index.js');
 const { readBeetsConfig } = require('../spotify/beets.js');
 const { unsortedFolder } = require('../beets/sort.js');
 const { queueNext, updateFolder } = require('../clients/mpd.js');
-const {
-  downloadAndImport,
-  libraryPaths,
-  prepareVideos,
-  videoIdOf
-} = require('../youtube/import.js');
+const { downloadAndImport, libraryPaths, prepareVideos } = require('../youtube/import.js');
+const { videoIdOf, videoIdsIn } = require('../youtube/links.js');
 const { saveSearch, songIdAt } = require('../youtube/library.js');
 const { reviewVideos, searchLibrary } = require('./youtubeVideos.js');
 const logger = require('../utils/logger.js');
@@ -27,7 +23,7 @@ const label = (text, color) => chalk.hex(color)(text.padEnd(8));
  * youtube module (fzx -m youtube --print), searching for the terms. null when fzx is not installed.
  */
 const pickVideos = (terms, { spawn = spawnSync } = {}) => {
-  const ids = _.compact(_.map(terms, videoIdOf));
+  const ids = videoIdsIn(terms);
   if (ids.length > 0) {
     return ids;
   }

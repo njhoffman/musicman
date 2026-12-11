@@ -19,6 +19,7 @@ All notable changes to this project are documented in this file. The format is b
 - `edit` and the menu write only the fields assigned. They wrote every field back, so a rating given while
   `edit` asked its question was lost.
 - `edit`, the menu and `sync --pull` say so when a file cannot be written.
+- `musicman youtube` takes words that look like a video id (`bruce springsteen`) for a search.
 
 ## [1.132.0] - 2026-12-11
 
