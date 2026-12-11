@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 
 const { getFilteredFiles, libraryScanOptions } = require('./common.js');
+const { playlistScope } = require('../sync/targets.js');
 const { checkExists } = require('../utils/files.js');
 const logger = require('../utils/logger.js');
 const { outputMetadata } = require('../output/index.js');
@@ -21,7 +22,10 @@ const playlistCommand = async ({ target, options, config }) => {
     throw new Error(`Target is not a directory: ${target}`);
   }
 
-  const filtered = await getFilteredFiles({ target, options: libraryScanOptions(options), config });
+  const filtered = _.filter(
+    await getFilteredFiles({ target, options: libraryScanOptions(options), config }),
+    playlistScope(config)
+  );
   // playlist entries are relative to the MPD music directory
   const baseDirectory = path.resolve(config.mpd.baseDirectory);
   const filteredPaths = _.map(_.unzip(filtered)[0], file =>

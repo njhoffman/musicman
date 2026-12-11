@@ -107,6 +107,17 @@ describe('Playlist Command', () => {
       expect(fileContents.trim().split('\n').length).to.equal(16);
     });
 
+    it('Should keep to playlist.scope, leaving out the songs outside it', async () => {
+      await playlistFunc({ target: dirTarget, options, config });
+      const all = (await readFile(playlistPath)).trim().split('\n');
+      const scoped = { ...config, playlist: { ...config.playlist, scope: 'rating:4.5-5' } };
+      await playlistFunc({ target: dirTarget, options, config: scoped });
+      const kept = (await readFile(playlistPath)).trim().split('\n');
+      expect(kept.length).to.be.above(0);
+      expect(kept.length).to.be.below(all.length);
+      expect(all).to.include.members(kept);
+    });
+
     // it('Should output current playlist with id3 info if no target provided', async () => {});
     // it('Should output playlist for target without writing if -w not provided', async () => {});
     // it ('Should use playlist as a target for source files for new playlist if matching filename of target', () => {})

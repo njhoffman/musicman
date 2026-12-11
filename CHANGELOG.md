@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `playlist.scope`: a filter every local playlist (`musicman playlist`, smart playlists) keeps to, as
+  `sync.scope` does for Spotify; `rating:1-5` leaves out the copies `check --fix` unrated.
+
 ## [1.134.0] - 2026-12-11
 
 ### Added

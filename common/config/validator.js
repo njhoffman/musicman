@@ -18,7 +18,8 @@ const configSchema = {
     type: 'object',
     properties: {
       outputPath: { type: 'string', required: false },
-      outputDirectory: { type: 'string', required: false }
+      outputDirectory: { type: 'string', required: false },
+      scope: { type: 'string', required: false }
     }
   },
   mpd: {

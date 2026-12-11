@@ -96,7 +96,7 @@ Reviewed: 2026-12-11
       (single version) to "Aquarius (Version 3)" on the Balance 026 compilation at 96%, a wrong recording.
       The Cypress Hill pair (5 s longer on Something for the Blunted) may be the album recordings after
       all; clear their `recording` field if so.
-- [ ] **Grouping-only playlists include unrated duplicate copies.** (p3) [bug] (added 2026-11-27) Copies unrated by
+- [x] **Grouping-only playlists include unrated duplicate copies.** (p3) [bug] (added 2026-11-27) (done 2026-12-11 14:50) Copies unrated by
       `check --fix` stay in the library, so local playlists filtered on grouping alone
       (`grouping:IndieRock.Artists`) list a compilation copy beside its album copy. Spotify sync is safe
       (`sync.scope: rating:4`). Add a rating term to those filters, or a scope for local playlists.
@@ -420,7 +420,7 @@ Reviewed: 2026-12-11
 - [x] **Menu keys, modes, save, edit and lyrics line.** (p2) [feature] (added 2026-12-10) (done 2026-12-10 11:05) hjkl and H/L, `,` `.` `<` `>`,
       Spotify and MPD modes, saving a temporary playlist, where the song plays from, lyrics timing, editing details,
       new suggestions in gold. See `docs/07-menu.md`.
-- [ ] **Menu: queue tag presses, redraw at once.** (p3) [perf] (added 2026-11-15) after the playlist snapshot fix (2026-11-15)
+- [~] **Menu: queue tag presses, redraw at once.** (p3) [perf] (added 2026-11-15) after the playlist snapshot fix (2026-11-15)
       a press still waits for the tag write, the Spotify push (two requests) and a beets move, about 0.5 to 1
       second. Draw the change from memory at once and run each press (still its own undo run) from a queue
       kept in `~/.local/state/musicman/menu-queue.jsonl` until done, so a killed menu loses nothing (the next
@@ -590,13 +590,13 @@ Reviewed: 2026-12-11
       and turning it off would drop CHANGELOG.md from the commit. The leaks were the shared [Unreleased]
       section and staged files: the release now takes HEAD's [Unreleased] entries, keeps uncommitted ones
       under [Unreleased] in the working copy, and refuses to run while anything is staged.
-- [ ] **Test the systemd units `just install` writes.** (p3) [test] (added 2026-11-15) the `musicman-notify` service and the
+- [~] **Test the systemd units `just install` writes.** (p3) [test] (added 2026-11-15) the `musicman-notify` service and the
       `musicman-analyze` service and timer are printf lines in the Justfile with no test; a typo shows only
       when systemd refuses them. Run `systemd-analyze --user verify` on them in `install-check`, or write them
       from a script with a spec.
 - [x] **Drop the `profile` script.** (p3) [chore] (added 2026-11-15) (done 2026-12-11 11:09) `cli/package.json`'s `profile` runs `ndb`, which is not
       installed; `node --cpu-prof lib/cli.js` (or `--prof`) does the same without it.
-- [ ] **Remove `common/config/musicrater.service`.** (p3) [chore] (added 2026-11-15) a leftover systemd template from the old
+- [~] **Remove `common/config/musicrater.service`.** (p3) [chore] (added 2026-11-15) a leftover systemd template from the old
       name (`ExecStart=/var/www/myapp/app.js`, user nobody); nothing uses it, the units come from `just install`.
 - [x] **cli dev scripts run repo code on the live database.** (p2) [chore] (added 2026-11-27) (done 2026-12-11 10:55) `start`, `start:stats` (`dev` is
       gone since 1.131.1). In `cli/package.json` they (`node lib/cli.js`, `node lib/cli.js stats`)
@@ -674,7 +674,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       first and refuses when it fails (`--force`), so a host never pushes playlists without the other's ratings.
 - [ ] **Daemon runs host sync.** (p3) [feature] (added 2026-11-14) the notify daemon runs `sync --hosts` at start and every
       `hostSync.interval`, and `musicman db` shows unpushed entries and the last pull.
-- [ ] **Compact the change log once every host has an entry.** (p3) [perf] (added 2026-11-15) `changes` is never pruned; the
+- [~] **Compact the change log once every host has an entry.** (p3) [perf] (added 2026-11-15) `changes` is never pruned; the
       background analyze alone adds about 10 entries per song (some 70,000 for the library). Once push and
       pull exist, entries every host has applied (by `hosts/<host>.json` positions) can be dropped or folded
       into the latest value per song and field, keeping a recent window for history.

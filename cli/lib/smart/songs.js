@@ -1,4 +1,6 @@
 const _ = require('lodash');
+
+const { playlistScope } = require('../sync/targets.js');
 const fs = require('fs');
 const path = require('path');
 
@@ -84,14 +86,14 @@ const sortSongs = (songs, order, { added = new Map(), random = Math.random } = {
 };
 
 /**
- * The songs of a smart playlist now: those its terms find, in its order, up to its limit. Resolves to
+ * The songs of a smart playlist now: those its terms find within playlist.scope, in its order, up to its limit. Resolves to
  * { songs, found }, found the number before the limit.
  */
 const smartSongs = async (
   { terms, order = null, limit = null },
   { config, find, dates = addedDates, random }
 ) => {
-  const all = await find({ terms, config });
+  const all = _.filter(await find({ terms, config }), playlistScope(config));
   const isAdded = /^-?added$/.test(order || '');
   const sorted = sortSongs(all, order, { added: isAdded ? dates(config) : undefined, random });
   return { songs: limit ? _.take(sorted, limit) : sorted, found: all.length };

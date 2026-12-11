@@ -26,6 +26,20 @@ describe('Smart playlist songs', () => {
     expect([...names('random')].sort()).to.deep.equal(['a', 'b', 'c', 'd']);
   });
 
+  it('should keep to playlist.scope, before the limit', async () => {
+    const config = {
+      playlist: { scope: 'rating:4.5-5' },
+      rating: { tag: 'POPM', max: 5 },
+      library: { tags: [] },
+      tags: []
+    };
+    const result = await smartSongs({ terms: [], limit: 5 }, { config, find: async () => songs });
+    expect(result.songs.map(([file]) => file)).to.deep.equal(['/a', '/b', '/d']);
+    expect(result.found).to.equal(3);
+    const all = await smartSongs({ terms: [] }, { config: {}, find: async () => songs });
+    expect(all.songs).to.have.length(4);
+  });
+
   it('should take the first ones up to the limit, reading the dates only for added', async () => {
     let read = 0;
     const deps = {

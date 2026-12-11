@@ -8,6 +8,9 @@ playlist:
   outputPath: default.m3u
   # Directory where playlists are saved (relative to user home or absolute path)
   outputDirectory: ".mpd/playlists/"
+  # A filter every local playlist (musicman playlist, smart playlists) is kept within, as sync.scope is for
+  # Spotify: rating:1-5 leaves out the copies check --fix unrated. Empty: every song
+  scope:
 
 # MPD (Music Player Daemon) connection settings
 mpd:

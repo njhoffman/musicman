@@ -39,6 +39,13 @@ const ignoredTracks = (db, config) => {
   return new Set(_.map(rows, 'track_id'));
 };
 
+// the songs local playlists hold (musicman playlist, smart playlists): those matching playlist.scope,
+// e.g. rating:1-5 to leave out copies check --fix unrated; every song without one
+const playlistScope = config => {
+  const scope = `${_.get(config, 'playlist.scope') || ''}`.trim();
+  return scope ? filterMatcher(scope, config) : () => true;
+};
+
 // whether a song takes part in sync at all: songs matching sync.scope, every song without one
 const scopeMatcher = config => {
   const scope = `${_.get(config, 'sync.scope') || ''}`.trim();
@@ -106,6 +113,7 @@ const conflictingTargets = (groups, targetsPerCopy) =>
   );
 
 module.exports = {
+  playlistScope,
   conflictingTargets,
   exclusiveGroups,
   filterMatcher,
