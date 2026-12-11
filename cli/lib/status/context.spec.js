@@ -1,8 +1,24 @@
 const { expect } = require('chai');
 
-const { withShuffleSource } = require('./context.js');
+const { spotifyContextOf, withShuffleSource } = require('./context.js');
 
 describe('Spotify Context', () => {
+  it('should ask for the name of a playlist once', async () => {
+    const asked = [];
+    const contextOf = spotifyContextOf(() => ({
+      get: async url => {
+        asked.push(url);
+        return url === '/me/player'
+          ? { context: { type: 'playlist', uri: 'spotify:playlist:p1' }, item: { id: 't1' } }
+          : { name: 'Mix' };
+      }
+    }));
+    const expected = { type: 'playlist', name: 'Mix', uri: 'spotify:playlist:p1' };
+    expect(await contextOf({ trackId: 't1' })).to.deep.equal(expected);
+    expect(await contextOf({ trackId: 't1' })).to.deep.equal(expected);
+    expect(asked).to.deep.equal(['/me/player', '/playlists/p1?fields=name', '/me/player']);
+  });
+
   describe('withShuffleSource', () => {
     const shuffled = {
       source: { terms: ['liked'], name: 'Liked Songs' },

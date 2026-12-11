@@ -3,7 +3,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { currentPath, playsFrom, readSongs, writeSong } = require('./menu.js');
+const { currentPath, keepAnswer, playsFrom, readSongs, writeSong } = require('./menu.js');
 const { openLibrary } = require('../db/index.js');
 const { rememberMoves } = require('../db/moved.js');
 
@@ -47,6 +47,55 @@ describe('Menu songs that moved', () => {
       error = err;
     });
     expect(error.message).to.equal(`Not found: ${inLibrary('gone.mp3')}`);
+  });
+});
+
+describe('Answers the menu waits for', () => {
+  const later = (value, ms) => new Promise(resolve => setTimeout(resolve, ms, value));
+
+  it('should not hold up a drawing, and give a late answer to the next one', async () => {
+    let asks = 0;
+    const answer = keepAnswer(
+      () => {
+        asks += 1;
+        return later('Mix', 40);
+      },
+      key => key,
+      { patience: 10 }
+    );
+    expect(await answer('a')).to.equal(null);
+    await later(null, 50);
+    expect(await answer('a')).to.equal('Mix');
+    expect(asks).to.equal(1);
+  });
+
+  it('should ask again for another song, and some time after the answer came', async () => {
+    let asks = 0;
+    let clock = 0;
+    const answer = keepAnswer(
+      async () => {
+        asks += 1;
+        clock += 100;
+        return asks;
+      },
+      key => key,
+      { ms: 50, now: () => clock }
+    );
+    expect(await answer('a')).to.equal(1);
+    expect(await answer('a')).to.equal(1);
+    expect(await answer('b')).to.equal(2);
+    clock += 51;
+    expect(await answer('b')).to.equal(3);
+  });
+
+  it('should pass on an error', async () => {
+    const answer = keepAnswer(
+      async () => {
+        throw new Error('not logged in');
+      },
+      key => key
+    );
+    expect(await answer('a').catch(err => err.message)).to.equal('not logged in');
   });
 });
 

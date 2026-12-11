@@ -931,6 +931,7 @@ class Menu {
     return {
       item,
       entries,
+      actions,
       build,
       shownKey: trackKey(active),
       menu: {
@@ -954,6 +955,17 @@ class Menu {
           { key: picked.key }
         );
     return entry && !entry.disabled ? entry : null;
+  }
+
+  // whether a pick is of a button that acts on the song, not on the player
+  actsOnSong(drawn, picked) {
+    if (picked === null || picked.redraw) {
+      return false;
+    }
+    const entry = stepKeys[picked.key]
+      ? drawn.entries[picked.index]
+      : this.pickedEntry(drawn, picked);
+    return _.some(drawn.actions, shown => [shown, ...(shown.direct || [])].includes(entry));
   }
 
   // whether a pick opens the entry's menu of choices: its own key does what the entry runs, when it runs
@@ -1016,6 +1028,26 @@ class Menu {
     const session = this.view.open(drawn.menu);
     try {
       let next = session.next();
+      // draws the menu again; what was picked for a song that is not shown any more is dropped. Resolves to
+      // whether it could
+      const redraw = async () => {
+        const before = drawn;
+        drawn = await this.draw();
+        if (!(await session.update(drawn.menu))) {
+          return false;
+        }
+        if (drawn.shownKey !== before.shownKey) {
+          const stale = pick => this.actsOnSong(before, pick);
+          if (session.drop) {
+            session.drop(stale);
+          }
+          const early = await Promise.race([next, new Promise(resolve => setImmediate(resolve))]);
+          if (early !== undefined && stale(early)) {
+            next = session.next();
+          }
+        }
+        return true;
+      };
       for (;;) {
         const watched = this.watch(drawn.shownKey);
         let picked;
@@ -1048,16 +1080,16 @@ class Menu {
                 )
               ]);
           await this.attempt(action);
-          drawn = await this.draw();
-          if (!(await session.update(drawn.menu))) {
+          // the next pick is asked for once the new drawing is up, see redraw
+          next = new Promise(_.noop);
+          if (!(await redraw())) {
             return {};
           }
           done();
           next = session.next();
           continue;
         }
-        drawn = await this.draw();
-        if (!(await session.update(drawn.menu))) {
+        if (!(await redraw())) {
           return {};
         }
       }

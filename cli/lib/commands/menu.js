@@ -19,6 +19,7 @@ const { rofiUi } = require('../smart/rofiUi.js');
 const { smartService } = require('../smart/service.js');
 const { spotifyContextOf, withShuffleSource } = require('../status/context.js');
 const { beginJournal, endJournal } = require('../history/journal.js');
+const { within } = require('../utils/promise.js');
 const { finishRun, startRun } = require('../utils/runs.js');
 const {
   assignedFields,
@@ -187,16 +188,27 @@ const backButton = (config, env, { player = playerCommand.run } = {}) => ({
   run: () => player({ options: { terms: ['back'], switches: {} }, config, env })
 });
 
-// answers kept for a moment: a drawing of the menu asks where the song plays from twice
+// answers kept for a moment after they came: a drawing of the menu asks where the song plays from twice.
+// A drawing does not wait longer than patience ms for one, null until it is there
 const contextKept = 1500;
-const keepAnswer = (ask, keyOf, { ms = contextKept, now = Date.now } = {}) => {
+const contextPatience = 1000;
+const keepAnswer = (
+  ask,
+  keyOf,
+  { ms = contextKept, patience = contextPatience, now = Date.now } = {}
+) => {
   let kept = null;
   return input => {
     const key = keyOf(input);
     if (!kept || kept.key !== key || now() - kept.at > ms) {
-      kept = { key, at: now(), answer: ask(input) };
+      const mine = { key, asked: now(), at: Infinity, answer: ask(input) };
+      const came = () => {
+        mine.at = now();
+      };
+      mine.answer.then(came, came);
+      kept = mine;
     }
-    return kept.answer;
+    return within(kept.answer, Math.max(0, kept.asked + patience - now()));
   };
 };
 
@@ -346,6 +358,7 @@ module.exports = {
   defaultTarget,
   targetArgs: false,
   contextName,
+  keepAnswer,
   playsFrom,
   readSongs,
   reshuffleSource,

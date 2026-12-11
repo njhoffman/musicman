@@ -26,4 +26,16 @@ const mapLimit = async (items, fn, concurrency = Infinity) => {
   return results;
 };
 
-module.exports = { mapLimit };
+/**
+ * What promise resolves to, or fallback when that takes longer than ms. The promise goes on, and what
+ * becomes of it later is ignored.
+ */
+const within = (promise, ms, fallback = null) =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    Promise.resolve(promise)
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer));
+  });
+
+module.exports = { mapLimit, within };

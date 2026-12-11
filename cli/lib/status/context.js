@@ -6,28 +6,36 @@ const _ = require('lodash');
  * plays a list of tracks without a context (musicman shuffle), plays something else than track (another
  * device), or reports nothing.
  */
-const spotifyContextOf = getClient => async track => {
-  const client = getClient();
-  const playing = await client.get('/me/player');
-  // Spotify's smart shuffle, which only the Web API shows
-  const smart = playing && playing.smart_shuffle ? { smartShuffle: true } : {};
-  const context = playing && playing.context;
-  if (!context || !context.uri) {
-    return null;
-  }
-  const playingId = _.get(playing, 'item.id');
-  if (track.trackId && playingId && playingId !== track.trackId) {
-    return null;
-  }
-  const id = context.uri.split(':').pop();
-  const names = {
-    playlist: async () => (await client.get(`/playlists/${id}?fields=name`)).name,
-    album: async () => _.get(playing, 'item.album.name') || track.album || null,
-    artist: async () => (await client.get(`/artists/${id}`)).name,
-    collection: async () => 'Liked Songs'
+const spotifyContextOf = getClient => {
+  // names of playlists and artists asked for before, by their uri
+  const known = new Map();
+  return async track => {
+    const client = getClient();
+    const playing = await client.get('/me/player');
+    // Spotify's smart shuffle, which only the Web API shows
+    const smart = playing && playing.smart_shuffle ? { smartShuffle: true } : {};
+    const context = playing && playing.context;
+    if (!context || !context.uri) {
+      return null;
+    }
+    const playingId = _.get(playing, 'item.id');
+    if (track.trackId && playingId && playingId !== track.trackId) {
+      return null;
+    }
+    const id = context.uri.split(':').pop();
+    const names = {
+      playlist: async () => (await client.get(`/playlists/${id}?fields=name`)).name,
+      album: async () => _.get(playing, 'item.album.name') || track.album || null,
+      artist: async () => (await client.get(`/artists/${id}`)).name,
+      collection: async () => 'Liked Songs'
+    };
+    const name =
+      known.get(context.uri) || (names[context.type] ? await names[context.type]() : null) || null;
+    if (name) {
+      known.set(context.uri, name);
+    }
+    return { type: context.type, name, uri: context.uri, ...smart };
   };
-  const name = names[context.type] ? await names[context.type]() : null;
-  return { type: context.type, name: name || null, uri: context.uri, ...smart };
 };
 
 /**

@@ -2,7 +2,7 @@ const _ = require('lodash');
 const { EventEmitter } = require('events');
 const { expect } = require('chai');
 
-const { Menu, clock, progressBar } = require('./menu.js');
+const { Menu, clock, controlKeys, progressBar } = require('./menu.js');
 const { panelView } = require('./rofi.js');
 
 describe('Menu', () => {
@@ -1018,6 +1018,56 @@ describe('Menu', () => {
     };
     await menuWith({ players: [player], view, follow: 2 }).open();
     expect(log).to.deep.equal(['open First', 'update Second', 'update Third', 'open Third']);
+  });
+
+  it('should drop a song button picked while another song is being drawn, and keep the playback keys', async () => {
+    const tracks = ['First', 'Second', 'Third'].map(title => ({ ...track, title, trackId: title }));
+    let playing = 0;
+    const toggled = [];
+    const rated = [];
+    const player = {
+      ...fakePlayer('spotify', 'playing'),
+      state: async () => ({ state: 'playing', volume: 50, track: tracks[playing] }),
+      toggle: async () => toggled.push(tracks[playing].title)
+    };
+    let picked;
+    let dropped = 0;
+    // pressed as the new song is being drawn
+    const pressed = { Second: { key: '5' }, Third: { key: controlKeys.toggle } };
+    const view = () => expect.fail('no second menu');
+    view.open = () => {
+      setTimeout(() => (playing = 1), 10);
+      return {
+        next: () => new Promise(resolve => (picked = resolve)),
+        drop: () => {
+          dropped += 1;
+        },
+        update: async () => true,
+        wait: async () => () => {},
+        close: async () => {}
+      };
+    };
+    const songActions = {
+      song: async ({ track: { title } }) => {
+        if (pressed[title]) {
+          picked(pressed[title]);
+          delete pressed[title];
+          if (title === 'Second') {
+            setTimeout(() => (playing = 2), 10);
+          } else {
+            setTimeout(() => picked(null), 30);
+          }
+        }
+        return {};
+      },
+      entries: async ({ track: { title } }) => [
+        { label: '5', key: '5', run: async () => rated.push(title) }
+      ]
+    };
+    await menuWith({ players: [player], view, songActions, follow: 2 }).open();
+    expect(rated).to.be.empty;
+    expect(toggled).to.deep.equal(['Third']);
+    expect(dropped).to.equal(2);
   });
 
   it('should format times as m:ss', () => {

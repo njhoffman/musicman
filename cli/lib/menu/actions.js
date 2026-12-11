@@ -20,6 +20,7 @@ const { filterTag } = require('../sync/membership.js');
 const { refreshPlaylist } = require('../sync/cache.js');
 const { cachedIn, changeTrack, pushSong } = require('../sync/song.js');
 const { copyText } = require('../utils/clipboard.js');
+const { within } = require('../utils/promise.js');
 const { decide } = require('../recommend/decide.js');
 const { ignorePlaylistId, likedId, playlistTargets } = require('../sync/targets.js');
 
@@ -353,6 +354,9 @@ const playlistNames = (db, trackId) =>
       )
     : [];
 
+// how long (ms) a drawing waits for Spotify to say whether a song is liked
+const likedPatience = 1000;
+
 /**
  * The song buttons of the menu (see Menu songActions): details, genre (the grouping tag), tags (a
  * submenu of the menu.tagFields values, menu.buttons pinned first), a rating button per menu.ratings
@@ -378,7 +382,8 @@ const songActions = ({
   stat = fs.statSync,
   plainKeys = false,
   currentFile = file => file,
-  copy = copyText
+  copy = copyText,
+  likePatience = likedPatience
 }) => {
   const buttons = menuButtons(config);
   const fields = tagFields(config);
@@ -552,12 +557,13 @@ const songActions = ({
    * Whether Spotify has the track in Liked Songs now, with the cached Liked Songs corrected to match;
    * null (the cache stays as it is) when Spotify cannot be asked. The cache is refreshed only by sync,
    * so a song liked in the app since would show as not liked, and pressing like would record an add
-   * that undo then removes.
+   * that undo then removes. A drawing gives patience: the ms it waits for the answer.
    */
-  const likedNow = async (db, trackId) => {
+  const likedNow = async (db, trackId, { patience = null } = {}) => {
     let liked;
     try {
-      [liked] = await client().get(`/me/tracks/contains?ids=${encodeURIComponent(trackId)}`);
+      const asked = client().get(`/me/tracks/contains?ids=${encodeURIComponent(trackId)}`);
+      [liked] = patience === null ? await asked : await within(asked, patience, []);
     } catch {
       return null;
     }
@@ -625,7 +631,9 @@ const songActions = ({
         ? new Set(_.filter(_.uniq(ids), id => cachedIn(db, id, track.trackId)))
         : new Set();
     });
-    const likedLive = remote ? await withDb(db => likedNow(db, track.trackId)) : null;
+    const likedLive = remote
+      ? await withDb(db => likedNow(db, track.trackId, { patience: likePatience }))
+      : null;
     // a library song without a Spotify id can only be in Liked Songs as a local file, whatever its rating
     const likedLocal =
       local && !(track && track.trackId) && !_.get(current, 'meta.sp_track_id')

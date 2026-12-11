@@ -777,12 +777,12 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **playerctl ended by a signal is never started again.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:27) `cli/lib/notify/notification.js:419`
       takes `code === null` for a stop, so Spotify notifications and scrobbles end until the daemon
       restarts. Return only when `stopped`.
-- [~] **The menu waits for Spotify's Web API before it opens.** (p2) [perf] (added 2026-12-11) `draw` awaits
+- [x] **The menu waits for Spotify's Web API before it opens.** (p2) [perf] (added 2026-12-11) (done 2026-12-11 12:39) `draw` awaits
       where the song plays from, the reshuffle source and the like, each with its retries: 24.4 s to the
       first drawing with a client whose requests fail, and an answer slower than 1.5 s is asked for again
       (`keepAnswer`, `cli/lib/commands/menu.js:188`). Cap them at about a second, date an answer from when
       it came, and keep playlist names.
-- [~] **A key pressed as the song changes rates the next song.** (p2) [bug] (added 2026-12-11) While
+- [x] **A key pressed as the song changes rates the next song.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:39) While
       `liveMenu` redraws, rofi shows the old song but the pick is looked up in the new drawing
       (`cli/lib/menu/menu.js`). Drop the picks of song buttons made before the new drawing is up; keep
       playback keys.

@@ -39,6 +39,8 @@ All notable changes to this project are documented in this file. The format is b
 - A match rejected in review is removed from Spotify only where musicman added it.
 - The menu's push no longer adds a song whose other release is in the playlist already.
 - `recommend check` leaves the like of a library song to its rating.
+- The menu no longer waits more than a second or two for Spotify to answer before it opens.
+- A rating or tag key pressed in the menu as the song changes is dropped. It changed the next song.
 
 ## [1.132.0] - 2026-12-11
 
