@@ -18,6 +18,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - The background analyze suggests moods again after a run that analysed songs, and once a day when none are
   left, so songs added later and moods given since are counted.
+- `sync --push --yes` and `sync --pull --yes` apply without asking, as `--import --yes` does, so scripts and
+  `musicman ui` can run them.
 
 ## [1.133.1] - 2026-12-11
 

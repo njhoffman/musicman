@@ -903,7 +903,8 @@ const recoverInterrupted = async ({ config, manifest, beets }) => {
 };
 
 // tag downloads from the manifest with their Spotify fields and playlist tags, then import with beets
-// the import's question: answered by --yes (musicman ui runs the import, without a terminal), else asked
+// the questions of the import, push and pull: answered by --yes (musicman ui runs the import, without a
+// terminal), else asked
 const importConfirm = (switches, confirm) =>
   switches.yes ? async () => true : confirm || confirmPrompt;
 
@@ -1527,7 +1528,9 @@ const syncCommand = async ({
       exportFiles: Boolean(switches.export),
       confirmLiked: Boolean(switches.confirm),
       dryRun: Boolean(switches.dryRun),
-      confirm,
+      // --yes answers the push's and the pull's questions, for scripts and musicman ui; the dry run
+      // stays the place to read the plan first
+      confirm: importConfirm(switches, confirm),
       switches
     });
     return {

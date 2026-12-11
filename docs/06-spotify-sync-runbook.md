@@ -98,7 +98,7 @@ musicman sync --match --recheck   # move existing matches that fail the current 
 ```sh
 musicman sync                     # refreshes the Spotify cache and shows the plan per target
 musicman sync --push --dry-run    # what would be added
-musicman sync --push              # adds after a confirmation
+musicman sync --push              # adds after a confirmation (--yes: without, as --pull)
 ```
 
 - Before changing anything, every push saves Liked Songs and the mapped playlists as they were to

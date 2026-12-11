@@ -307,7 +307,7 @@ module.exports = {
   },
   yes: {
     description:
-      'Answer yes to the question: sync --import (musicman ui runs it, without a terminal), sync --features, db --restore, analyze, check --fix',
+      'Answer yes to the question: sync --import (musicman ui runs it, without a terminal), sync --push and --pull, sync --features, db --restore, analyze, check --fix',
     alias: '-Q',
     func: () => ({ yes: true })
   },

@@ -446,6 +446,17 @@ describe('Sync Command', () => {
       ]);
     });
 
+    it('should push without asking with --yes, and push nothing when the answer is no', async () => {
+      const asked = sinon.stub().resolves(false);
+      await push({}, asked);
+      expect(asked).to.have.been.calledOnce;
+      expect(writes()).to.deep.equal([]);
+      const unasked = sinon.stub().resolves(false);
+      await push({ yes: true }, unasked);
+      expect(unasked).to.not.have.been.called;
+      expect(writes()).to.deep.equal([['PUT', 'https://api.spotify.com/v1/me/tracks']]);
+    });
+
     it('should record what it pushed even when Spotify still answers with the playlists before it', async () => {
       config.sync.playlists = [
         {

@@ -274,7 +274,7 @@ Reviewed: 2026-12-11
 - [x] **Suggest `mood` values from the Essentia moods.** (p3) [feature] (done 2026-12-04 02:08) once `analyze` has run, offer `mood` values
       for songs whose `es_mood_*` probabilities are high (e.g. relaxed above 0.8 and no mood yet), to accept in
       the page or a picker, never written on their own.
-- [ ] **`--yes` does not answer the pull's and push's questions.** (p3) [feature] (added 2026-11-28) `sync --pull --yes` still asks
+- [x] **`--yes` does not answer the pull's and push's questions.** (p3) [feature] (added 2026-11-28) (done 2026-12-11 14:41) `sync --pull --yes` still asks
       "Apply the playlist changes made on Spotify to the tags of N songs?" (`cli/lib/commands/sync.js:286`)
       and cancels without a terminal, and the same goes for the push's "Add N tracks ..." (`sync.js:179`).
       `switches.yes` only reaches `importConfirm` (`sync.js:865`) and `--features`. Pass the same
