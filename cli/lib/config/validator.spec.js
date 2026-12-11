@@ -1,3 +1,5 @@
+const os = require('os');
+const path = require('path');
 const { expect } = require('chai');
 const {
   filterProblems,
@@ -107,6 +109,19 @@ describe('configured filters', () => {
     const errorsOf = search => validateConfig({ player: { search } }).errors;
     expect(errorsOf({ order: 'shuffle', repeat: 'track', backWhenDone: false })).to.deep.equal([]);
     expect(errorsOf({ order: 'sideways' })).to.have.length(1);
+  });
+});
+
+describe('loadConfig', () => {
+  const { loadConfig } = require('musicman-common/config');
+
+  it('should take an empty section for absent, and expand ~ in folders', () => {
+    const config = loadConfig({
+      userConfig: { logger: null, menu: { theme: null }, mpd: { baseDirectory: '~/Music' } }
+    });
+    expect(config.logger.colors).to.be.an('object');
+    expect(config.mpd.baseDirectory).to.equal(path.join(os.homedir(), 'Music'));
+    expect(config.db.path).to.equal(path.join(os.homedir(), 'Music/musicman.sqlite'));
   });
 });
 

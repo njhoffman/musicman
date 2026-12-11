@@ -146,6 +146,16 @@ const registerAnalysisTags = config => {
   );
 };
 
+// a config without its empty sections (a bare `logger:` is null), which would replace the defaults
+const withoutEmpty = (config, defaults) =>
+  _.mapValues(
+    _.omitBy(config, (value, key) => value === null && _.isPlainObject(_.get(defaults, [key]))),
+    (value, key) =>
+      _.isPlainObject(value) && _.isPlainObject(_.get(defaults, [key]))
+        ? withoutEmpty(value, defaults[key])
+        : value
+  );
+
 // merged config with all validation errors and warnings, nothing is reported or exited here
 const buildConfig = ({
   userConfigPath = getUserConfigPath(),
@@ -156,7 +166,7 @@ const buildConfig = ({
   if (create && !userConfig) {
     ensureUserConfig(userConfigPath);
   }
-  const loadedConfig = userConfig || readUserConfig(userConfigPath);
+  const loadedConfig = withoutEmpty(userConfig || readUserConfig(userConfigPath), baseConfig);
   const { errors, warnings } = validateConfig(loadedConfig);
 
   // Arrays from the user config replace default arrays instead of merging by index
@@ -173,6 +183,11 @@ const buildConfig = ({
   // database files default to the music library directory
   const expandHome = file =>
     file && file.startsWith('~/') ? path.join(os.homedir(), file.slice(2)) : file;
+  ['mpd.baseDirectory', 'playlist.outputDirectory'].forEach(key => {
+    if (_.isString(_.get(config, key))) {
+      _.set(config, key, expandHome(_.get(config, key)));
+    }
+  });
   const baseDirectory = _.get(config, 'mpd.baseDirectory');
   const libraryFile = name => (baseDirectory ? path.join(baseDirectory, name) : null);
   config.db = {
