@@ -907,7 +907,7 @@ const recoverInterrupted = async ({ config, manifest, beets }) => {
 const importConfirm = (switches, confirm) =>
   switches.yes ? async () => true : confirm || confirmPrompt;
 
-const runImport = async ({ credentials, fetchImpl, config, dryRun, confirm }) => {
+const runImport = async ({ credentials, fetchImpl, config, dryRun, confirm, runBeet }) => {
   const manifest = readManifest(config);
   if (!manifest) {
     throw new Error(`No manifest at ${manifestPath(config)}, run: musicman sync --pull`);
@@ -957,6 +957,7 @@ const runImport = async ({ credentials, fetchImpl, config, dryRun, confirm }) =>
       files,
       beetsLog,
       dryRun,
+      ...(runBeet ? { runBeet } : {}),
       onFile: (status, item, detail) => {
         if (status === 'unknown') {
           logger.warn(`${label('SKIP', '#DD7744')} ${path.basename(item.file)}: ${detail}`);
@@ -1448,6 +1449,7 @@ const syncCommand = async ({
   open,
   confirm,
   pick,
+  runBeet,
   env = process.env,
   file = tokenPath(env)
 }) => {
@@ -1501,7 +1503,8 @@ const syncCommand = async ({
         fetchImpl,
         config,
         dryRun: Boolean(switches.dryRun),
-        confirm: importConfirm(switches, confirm)
+        confirm: importConfirm(switches, confirm),
+        runBeet
       });
     }
     if (switches.review) {

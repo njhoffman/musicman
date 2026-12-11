@@ -814,7 +814,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **`pnpm test` runs the real sleeve and beets.** (p2) [test] (added 2026-12-11) (done 2026-12-11 12:39) `notify/barPublisher.spec.js`
       does not inject `instrumental` (11 calls of `sleeve now`), and `beets/lyrics.spec.js` runs `beet
       version` with the user's config. Inject the first, give the second a temporary `BEETSDIR`.
-- [ ] **Cover the risky commands.** (p2) [test] (added 2026-12-11) 93.5% of statements are covered, but
+- [x] **Cover the risky commands.** (p2) [test] (added 2026-12-11) (done 2026-12-11 13:03) 93.5% of statements are covered, but
       `commands/sort.js` 31%, `ui.js` 33%, `cli.js` 48%, `menu.js` 56%, `sync.js` 58% (export, phone, match,
       import, review) and `notify-daemon.js` 0% (it runs when required). Start with `sort` and `sync
       --import`, which move files; put `run()` behind `require.main === module`.

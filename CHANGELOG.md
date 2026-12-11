@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Specs cover `sort` end to end and the whole `sync --import` path with a stand-in for beets; the notify
+  daemon starts only when run, not when required.
+
 ## [1.133.0] - 2026-12-11
 
 ### Added

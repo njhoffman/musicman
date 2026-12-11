@@ -122,6 +122,105 @@ describe('Sync Command', () => {
       expect(confirm).to.have.been.calledOnce;
     });
 
+    it('should say what is missing: the manifest, the beets config, or downloads', async () => {
+      const config = importConfig();
+      fs.rmSync(path.join(config.sync.downloadDirectory, 'manifest.json'));
+      expect(await run({ import: true }, { config })).to.be.false;
+      fs.writeFileSync(path.join(config.sync.downloadDirectory, 'manifest.json'), '{"tracks":[]}');
+      fs.rmSync(config.sync.beetsConfig);
+      expect(await run({ import: true }, { config })).to.be.false;
+      expect(process.exitCode).to.equal(1);
+      fs.writeFileSync(config.sync.beetsConfig, `directory: ${directory}/music\n`);
+      Object.assign(config, {
+        db: { path: path.join(directory, 'musicman.sqlite') },
+        library: { tags: [] },
+        tags: []
+      });
+      require('../db/index.js').openLibrary(config).close();
+      const confirm = sinon.stub().resolves(true);
+      expect(await run({ import: true }, { config, confirm })).to.deep.equal({ import: null });
+      expect(confirm).to.not.have.been.called;
+    });
+
+    it('should tag a download, have beets file it, mark it imported, and add it to the database', async () => {
+      const trackId = 'AAAAAAAAAAAAAAAAAAAAAA';
+      const config = {
+        ...importConfig(),
+        db: {
+          path: path.join(directory, 'musicman.sqlite'),
+          backupDirectory: path.join(directory, 'b')
+        },
+        rating: { tag: 'POPM', max: 5 },
+        library: { tags: [{ id: 'TXXX.sp_track_id', name: 'spTrackId' }] },
+        tags: []
+      };
+      fs.mkdirSync(config.mpd.baseDirectory);
+      require('../db/index.js').openLibrary(config).close();
+      const downloads = config.sync.downloadDirectory;
+      fs.appendFileSync(
+        config.sync.beetsConfig,
+        "paths:\n  default: 'Unrated/_Singles/$artist - $title'\n"
+      );
+      fs.writeFileSync(
+        path.join(downloads, 'manifest.json'),
+        JSON.stringify({ tracks: [{ trackId, artists: 'Artist', name: 'Song', tags: {} }] })
+      );
+      const download = path.join(downloads, `Artist - Song [${trackId}].mp3`);
+      fs.copyFileSync(path.join(process.cwd(), 'test/data/source/dir1/testFile01.mp3'), download);
+      const filed = path.join(directory, 'music', 'Unrated', '_Singles', 'Artist - Song.mp3');
+      const runBeet = sinon.stub().callsFake(async args => {
+        fs.mkdirSync(path.dirname(filed), { recursive: true });
+        fs.renameSync(args[args.length - 1], filed);
+      });
+      // Spotify refuses the app: the download still gets its id, sync --match fills the fields later
+      const refused = { error: 'invalid_client' };
+      const fetchImpl = sinon.stub().resolves({
+        ok: false,
+        status: 400,
+        headers: { get: () => null },
+        json: async () => refused,
+        text: async () => JSON.stringify(refused)
+      });
+      const result = await run(
+        { import: true },
+        { config, confirm: async () => true, runBeet, fetchImpl }
+      );
+      expect(runBeet).to.have.been.calledOnce;
+      expect(runBeet.firstCall.args[0].slice(-7, -1)).to.deep.equal([
+        'import',
+        '-s',
+        '-q',
+        '-A',
+        '-l',
+        path.join(downloads, 'beets-import.log')
+      ]);
+      expect(result.import).to.include({ tagged: 1, imported: 1 });
+      expect(result.import.detailsError).to.be.a('string');
+      const manifest = JSON.parse(fs.readFileSync(path.join(downloads, 'manifest.json'), 'utf8'));
+      expect(manifest.tracks[0].importedAt).to.be.a('string');
+      const db = new DatabaseSync(config.db.path, { readOnly: true });
+      try {
+        expect(
+          db
+            .prepare(
+              `SELECT s.path, t.value FROM songs s JOIN song_tags t ON t.song_id = s.id
+               WHERE t.frame_id = 'TXXX.sp_track_id'`
+            )
+            .all()
+            .map(row => ({ ...row }))
+        ).to.deep.equal([{ path: 'Unrated/_Singles/Artist - Song.mp3', value: trackId }]);
+      } finally {
+        db.close();
+      }
+      // a second run finds nothing left to import
+      expect(
+        await run({ import: true }, { config, confirm: async () => true, runBeet })
+      ).to.deep.equal({
+        import: null
+      });
+      expect(runBeet).to.have.been.calledOnce;
+    });
+
     it('should answer the question itself with --yes', async () => {
       const asked = sinon.stub().resolves(false);
       expect(await importConfirm({ yes: true }, asked)('Import?')).to.equal(true);

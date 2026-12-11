@@ -21,17 +21,8 @@ const { lazyUserClient } = require('./spotify/userClient.js');
 const { fetchIsrc, learnIsrc } = require('./sync/releases.js');
 const { publishPaths } = require('./utils/paths.js');
 
-const config = loadConfig({ create: true });
-logger.configure(config.output);
-logger.configureLogFile(config.logger.file);
-logger.configureColors(config.logger.colors);
-
-// paths.json for other programs (sleeve), also when only the daemon runs after a config change
-try {
-  publishPaths(config);
-} catch (err) {
-  logger.warn(`Could not write paths.json: ${err.message}`);
-}
+// the config, loaded by main
+let config = null;
 
 // the parsed tags of one file, read from the file
 const readSong = async file => {
@@ -146,17 +137,38 @@ const exit = code => {
   process.exit(code);
 };
 
-run();
+// loads the config and runs until stopped; only when run as the daemon, so requiring it starts nothing
+const main = () => {
+  config = loadConfig({ create: true });
+  logger.configure(config.output);
+  logger.configureLogFile(config.logger.file);
+  logger.configureColors(config.logger.colors);
 
-process.on('unhandledRejection', err => {
-  logger.error(`Unhandled Rejection ${err.name}: ${err.message}\n`, err.stack);
-  exit(1);
-});
+  // paths.json for other programs (sleeve), also when only the daemon runs after a config change
+  try {
+    publishPaths(config);
+  } catch (err) {
+    logger.warn(`Could not write paths.json: ${err.message}`);
+  }
 
-process.on('uncaughtException', err => {
-  logger.error(`Unhandled Exception ${err.name}: ${err.message}\n`, err.stack);
-  exit(1);
-});
+  process.on('unhandledRejection', err => {
+    logger.error(`Unhandled Rejection ${err.name}: ${err.message}\n`, err.stack);
+    exit(1);
+  });
 
-process.on('SIGTERM', () => exit(0));
-process.on('SIGINT', () => exit(0));
+  process.on('uncaughtException', err => {
+    logger.error(`Unhandled Exception ${err.name}: ${err.message}\n`, err.stack);
+    exit(1);
+  });
+
+  process.on('SIGTERM', () => exit(0));
+  process.on('SIGINT', () => exit(0));
+
+  return run();
+};
+
+if (require.main === module) {
+  main();
+}
+
+module.exports = { main };
