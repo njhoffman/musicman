@@ -264,5 +264,10 @@ module.exports = [
     value TEXT NOT NULL,
     fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  `,
+  // excluded_songs.audio_hash: unused (the audio of excluded files is kept in meta, db.excludedAudio), but
+  // live databases reached this schema, so it stays
+  `
+  ALTER TABLE excluded_songs ADD COLUMN audio_hash TEXT;
   `
 ];

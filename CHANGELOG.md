@@ -11,6 +11,11 @@ All notable changes to this project are documented in this file. The format is b
 - Specs cover `sort` end to end and the whole `sync --import` path with a stand-in for beets; the notify
   daemon starts only when run, not when required.
 
+### Fixed
+
+- `musicman` and the notify daemon work again on databases at schema 19: 1.132.2 left out the migration the live database had already run (an unused column), and every build since refused it.
+
+
 ## [1.133.0] - 2026-12-11
 
 ### Added
