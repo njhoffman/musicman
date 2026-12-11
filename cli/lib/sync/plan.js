@@ -51,7 +51,7 @@ const syncedTracks = db =>
  *     playlists of an exclusive group (conflictingTargets), so it is added to none of them
  * and noId (songs that belong without a Spotify id, with match: their match status or null, and tags:
  * { artist, title, album, duration }), localFiles (localTracks of the noId songs Spotify has no track
- * for: added, pending, stray, with the songs confirmed by sync --export --confirm added), reject (tracks rejected in review for a song, which push removes), and pull (tracks in the target not in the library, nor in sync.ignorePlaylist).
+ * for: added, pending, stray, with the songs confirmed by sync --export --confirm added), reject (tracks rejected in review for a song that musicman added, which push removes), and pull (tracks in the target not in the library, nor in sync.ignorePlaylist).
  * Songs marked outOfScope (outside sync.scope) are in none of these.
  *
  * A track in a target that is another release of a library song (the same ISRC, e.g. the single and
@@ -83,11 +83,9 @@ const syncPlan = (db, config, songs) => {
   // tracks rejected in review that no song is linked to any more, removed wherever they were pushed;
   // so are the tracks of songs taken out of the library (duplicate copies), in favor of the copy kept
   const baseDirectory = path.resolve(config.mpd.baseDirectory);
+  const excluded = excludedTracks(db);
   const rejected = new Map([
-    ..._.map([...excludedTracks(db)], ([trackId, songPath]) => [
-      trackId,
-      path.join(baseDirectory, songPath)
-    ]),
+    ..._.map([...excluded], ([trackId, songPath]) => [trackId, path.join(baseDirectory, songPath)]),
     ...rejectedTracks(db, config)
   ]);
   const isRejected = trackId => rejected.has(trackId) && !songByTrack.has(trackId);
@@ -139,6 +137,10 @@ const syncPlan = (db, config, songs) => {
     ignoredIds.has(trackId)
       ? trackId
       : releases.get(isrcKey(isrc));
+
+  const pushed = db.prepare(
+    "SELECT 1 FROM spotify_changes WHERE target_id = ? AND track_id = ? AND action = 'add'"
+  );
 
   return _.map(playlists, ({ id, name, snapshot_id: snapshotId }) => {
     // Liked Songs lists local tracks only when read through sync.likedPlaylistId, which gives a snapshot
@@ -202,7 +204,14 @@ const syncPlan = (db, config, songs) => {
         )
       ),
       reject: _.map(
-        _.filter(remote, ({ track_id: trackId }) => trackId && isRejected(trackId)),
+        _.filter(
+          remote,
+          ({ track_id: trackId }) =>
+            trackId &&
+            isRejected(trackId) &&
+            // a rejected one only where musicman put it, not one added by hand
+            (excluded.has(trackId) || before.has(trackId) || pushed.get(id, trackId))
+        ),
         track => ({ ...track, file: rejected.get(track.track_id) })
       ),
       pull: _.filter(
@@ -233,7 +242,9 @@ const recordSynced = (db, plan) => {
       const keep = [
         ...target.inSync,
         ..._.map(target.prune, track => track.libraryId || track.track_id),
-        ..._.map(target.spotifyRemoved, 'trackId')
+        ..._.map(target.spotifyRemoved, 'trackId'),
+        // still to be removed
+        ..._.map(target.reject, 'track_id')
       ];
       _.uniq(keep).forEach(trackId => insert.run(target.id, trackId));
     })

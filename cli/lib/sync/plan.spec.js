@@ -417,11 +417,21 @@ describe('Sync Cache and Plan', () => {
       db.prepare(
         `INSERT INTO spotify_matches (song_id, status, rejected) VALUES (?, 'rejected', '["elsewhere"]')`
       ).run(songId);
+      // added to Spotify by hand, it is neither removed nor pulled
+      const byHand = syncPlan(db, config, songs)[0];
+      expect(byHand.reject).to.be.empty;
+      expect(byHand.pull).to.be.empty;
+      db.prepare(
+        "INSERT INTO spotify_synced (playlist_id, track_id) VALUES ('liked', 'elsewhere')"
+      ).run();
       const [liked] = syncPlan(db, config, songs);
       expect(liked.reject.map(track => [track.track_id, track.file])).to.deep.equal([
         ['elsewhere', '/music/e.mp3']
       ]);
       expect(liked.pull).to.be.empty;
+      // it stays known as musicman's until it is removed
+      recordSynced(db, [liked]);
+      expect(syncPlan(db, config, songs)[0].reject).to.have.length(1);
     });
 
     describe('with several files linked to one track', () => {
@@ -623,6 +633,10 @@ describe('Sync Cache and Plan', () => {
         db.prepare(
           `INSERT INTO spotify_matches (song_id, status, rejected) VALUES (?, 'rejected', '["ta2"]')`
         ).run(songId);
+        db.prepare('INSERT INTO spotify_synced (playlist_id, track_id) VALUES (?, ?)').run(
+          other,
+          'ta2'
+        );
         const target = planFor(['liked']);
         expect(target.spotifyAdded).to.be.empty;
         expect(ids(target.reject, 'track_id')).to.deep.equal(['ta2']);

@@ -151,6 +151,45 @@ describe('Sync One Song', () => {
     expect(synced(study)).to.deep.equal(['ta']);
   });
 
+  describe('with another release of the song in the playlist', () => {
+    const isrcs = () => {
+      db.prepare(
+        "INSERT INTO song_tags (song_id, frame_id, value) SELECT id, 'TXXX.sp_isrc', 'US1' FROM songs WHERE path = 'a.mp3'"
+      ).run();
+      db.prepare(
+        "INSERT INTO spotify_playlist_tracks (playlist_id, track_id, isrc) VALUES (?, 'ta2', 'us-1')"
+      ).run(study);
+    };
+
+    it('should not add a second one', async () => {
+      isrcs();
+      const spotify = client();
+      expect(await push(spotify, { context: 'Run' }, { context: 'Run,Study' })).to.be.empty;
+      expect(spotify.requests).to.be.empty;
+      expect(synced(study)).to.deep.equal(['ta']);
+    });
+
+    it('should remove it when the song leaves the playlist', async () => {
+      isrcs();
+      const spotify = client();
+      await push(spotify, { context: 'Run,Study' }, { context: 'Run' });
+      expect(spotify.requests).to.deep.equal([
+        ['DELETE', `/playlists/${study}/items`, { items: [{ uri: 'spotify:track:ta2' }] }]
+      ]);
+      expect(tracksIn(study)).to.be.empty;
+    });
+
+    it('should add the song beside a release rejected in review', async () => {
+      isrcs();
+      db.prepare(
+        "INSERT INTO spotify_matches (song_id, status, rejected) SELECT id, 'matched', '[\"ta2\"]' FROM songs"
+      ).run();
+      const spotify = client();
+      await push(spotify, { context: 'Run' }, { context: 'Run,Study' });
+      expect(spotify.requests.map(([method]) => method)).to.deep.equal(['POST']);
+    });
+  });
+
   it('should keep the track where another copy of the song still belongs', async () => {
     addSong('copy.mp3', 'ta');
     const spotify = client();

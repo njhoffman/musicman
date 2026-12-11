@@ -3,6 +3,8 @@ const path = require('path');
 
 const { noteSnapshot, refreshPlaylist } = require('./cache.js');
 const { localSpotifyIds } = require('./plan.js');
+const { rejectedTracks } = require('./match.js');
+const { isrcKey, isrcTracks } = require('./releases.js');
 const { playlistRequest, uri } = require('./push.js');
 const { conflictingTargets, exclusiveGroups, likedId, songTargets } = require('./targets.js');
 const { recordSpotify } = require('../history/journal.js');
@@ -13,6 +15,26 @@ const cachedIn = (db, targetId, trackId) =>
     db
       .prepare('SELECT 1 FROM spotify_playlist_tracks WHERE playlist_id = ? AND track_id = ?')
       .get(targetId, trackId)
+  );
+
+/**
+ * The tracks of a target the cache has that stand for a song's track: itself, and other releases of it
+ * (the same ISRC, e.g. the single and the album track), unless they are another library song's or were
+ * rejected in review (others: the tracks that do not count).
+ */
+const cachedReleases = (db, { targetId, trackId, releases, others }) =>
+  _.map(
+    _.filter(
+      db
+        .prepare(
+          `SELECT track_id, isrc FROM spotify_playlist_tracks
+           WHERE playlist_id = ? AND track_id IS NOT NULL`
+        )
+        .all(targetId),
+      ({ track_id: id, isrc }) =>
+        id === trackId || (isrc && !others.has(id) && releases.get(isrcKey(isrc)) === trackId)
+    ),
+    'track_id'
   );
 
 const targetName = (db, id) =>
@@ -86,11 +108,21 @@ const changeTrack = async ({ db, client, targetId, trackId, action, meta, synced
   return { id: targetId, name: targetName(db, targetId), action };
 };
 
+// notes that a target and the tags agree on a track (or no longer do)
+const markSynced = (db, { targetId, trackId, synced = true }) =>
+  db
+    .prepare(
+      synced
+        ? 'INSERT OR IGNORE INTO spotify_synced (playlist_id, track_id) VALUES (?, ?)'
+        : 'DELETE FROM spotify_synced WHERE playlist_id = ? AND track_id = ?'
+    )
+    .run(targetId, trackId);
+
 /**
  * Pushes one song's tag change (before and after are its metadata) to Spotify right away, without a
  * whole sync: for each target the change moved the song into or out of (songTargets), its track is
  * added or removed, unless another copy of the song (readSongs reads them as [file, metadata]) keeps it
- * there. Playlists are refreshed first so a track is never added twice; Liked Songs is taken from the
+ * there; another release of the song in the target counts as it (cachedReleases). Playlists are refreshed first so a track is never added twice; Liked Songs is taken from the
  * cache. Songs without a Spotify id or outside sync.scope are left alone. A track is not added to a
  * rating or grouping playlist its copies disagree on (conflictingTargets), like sync --push; that
  * comes back as { action: 'skip' }. Returns the changes made.
@@ -122,13 +154,16 @@ const pushSong = async ({ db, client, config, file, before, after, readSongs }) 
     : [];
   const kept = new Set(_.flatten(copyTargets));
   const conflicts = conflictingTargets(exclusiveGroups(config), [now.targets, ...copyTargets]);
+  const releases = isrcTracks(db, config);
+  const others = new Set([...ids.values(), ...rejectedTracks(db, config).keys()]);
   const results = [];
   for (const targetId of changed) {
     const belongs = now.targets.includes(targetId) || kept.has(targetId);
     if (targetId !== likedId) {
       await refreshPlaylist(db, client, targetId);
     }
-    const present = cachedIn(db, targetId, trackId);
+    const there = cachedReleases(db, { targetId, trackId, releases, others });
+    const present = there.length > 0;
     if (belongs && !present && conflicts.has(targetId)) {
       results.push({ id: targetId, name: targetName(db, targetId), action: 'skip' });
     } else if (belongs && !present) {
@@ -136,9 +171,14 @@ const pushSong = async ({ db, client, config, file, before, after, readSongs }) 
         await changeTrack({ db, client, targetId, trackId, action: 'add', meta: after })
       );
     } else if (!belongs && present) {
-      results.push(
-        await changeTrack({ db, client, targetId, trackId, action: 'remove', meta: after })
-      );
+      for (const id of there) {
+        results.push(
+          await changeTrack({ db, client, targetId, trackId: id, action: 'remove', meta: after })
+        );
+      }
+      markSynced(db, { targetId, trackId, synced: false });
+    } else if (belongs && !there.includes(trackId)) {
+      markSynced(db, { targetId, trackId });
     } else if (belongs) {
       recordChange(db, { targetId, trackId, action: 'add', meta: after });
     }

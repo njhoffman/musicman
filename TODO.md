@@ -757,7 +757,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       An unrated `Song.mp3` and a rated `Song.1.mp3` with the same audio in an Unrated album give no copy to
       keep (`planGroup`, `cli/lib/check/duplicates.js`), and the rating is merged only into one. Keep the
       original.
-- [~] **Rejecting a review match removes a track musicman never added.** (p2) [bug] (added 2026-12-11)
+- [x] **Rejecting a review match removes a track musicman never added.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:35)
       The next `sync --push` unlikes it and takes it out of every cached playlist
       (`cli/lib/sync/plan.js:74`), also when it was added by hand; docs/06 says "when it was pushed". Count
       it only when `spotify_changes` or `spotify_synced` says musicman added it.
@@ -765,7 +765,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       A recommended library song rated 4.0 after it came in is added to Liked Songs (`likedRating` 4.5) and
       shows as DECIDE from then on (`cli/lib/recommend/decide.js`, `checkPlaylists`). Pass `like: false` for
       a song of the library, as the menu does.
-- [~] **The menu's push adds a second release of a song already there.** (p2) [bug] (added 2026-12-11)
+- [x] **The menu's push adds a second release of a song already there.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:35)
       `pushSong` (`cli/lib/sync/song.js:131`) asks `cachedIn` for the library's track id only, so another
       release (same ISRC) in the playlist is not seen; `syncPlan` does see it. 383 such pairs on 2026-12-11,
       from whatever cause. Compare by ISRC.

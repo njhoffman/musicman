@@ -32,6 +32,8 @@ All notable changes to this project are documented in this file. The format is b
 - `musicman undo` can be run again for what it could not undo or held back, and restores the tags of files
   it moves back.
 - `check --fix` keeps the rating of a numbered copy it trashes from an Unrated album.
+- A match rejected in review is removed from Spotify only where musicman added it.
+- The menu's push no longer adds a song whose other release is in the playlist already.
 
 ## [1.132.0] - 2026-12-11
 
