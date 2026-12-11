@@ -8,7 +8,15 @@ const { syncTagDefinitions } = require('../db/tags.js');
 const { updateDatabase } = require('../db/update.js');
 const { updateTags } = require('../metadata/write.js');
 const { beginJournal, endJournal, journaledMatch, pruneHistory } = require('./journal.js');
-const { fieldChanges, hostName, matchDecision, songIdentity } = require('./changes.js');
+const {
+  compactChanges,
+  fieldChanges,
+  hostName,
+  isFilledField,
+  matchDecision,
+  recordChanges,
+  songIdentity
+} = require('./changes.js');
 
 describe('Change log', () => {
   let db;
@@ -168,6 +176,59 @@ describe('Change log', () => {
       mbid: null,
       spotify: null,
       path: 'new/song.mp3'
+    });
+  });
+
+  describe('compactChanges', () => {
+    const now = new Date('2026-12-20T00:00:00Z');
+    const log = (at, entries) =>
+      recordChanges(db, {
+        config,
+        song: { hash: 'h', mbid: null, spotify: null, path: 'a.mp3' },
+        entries,
+        now: new Date(at)
+      });
+
+    it('should tell the fields analyze and sync fill in from those edited by hand', () => {
+      expect(
+        [
+          'es_danceability',
+          'sp_popularity',
+          'mx_moods',
+          'rb_energy',
+          'key',
+          'bpm',
+          'video_url'
+        ].every(isFilledField)
+      ).to.equal(true);
+      expect(
+        ['rating', 'mood', 'grouping', 'title', 'keys', 'esprit', null].some(isFilledField)
+      ).to.equal(false);
+    });
+
+    it('should remove old entries of filled-in fields only, keeping edits by hand and recent ones', () => {
+      log('2026-11-01T00:00:00Z', [
+        { kind: 'set', field: 'es_danceability', value: '0.5' },
+        { kind: 'set', field: 'bpm', value: '120' },
+        { kind: 'add', field: 'mx_moods', value: 'Calm' },
+        { kind: 'set', field: 'rating', value: '4.5' },
+        { kind: 'add', field: 'mood', value: 'Chill' },
+        // an underscore in the pattern is no wildcard: esXdanceability is no Essentia field
+        { kind: 'set', field: 'esXdanceability', value: '1' }
+      ]);
+      log('2026-11-01T00:00:00Z', [{ kind: 'match', value: 'trackid' }]);
+      log('2026-12-10T00:00:00Z', [{ kind: 'set', field: 'es_danceability', value: '0.6' }]);
+      expect(compactChanges(db, { days: 14, now })).to.equal(3);
+      expect(changes().map(({ kind, field, value }) => [kind, field, value])).to.deep.equal([
+        ['set', 'rating', '4.5'],
+        ['add', 'mood', 'Chill'],
+        ['set', 'esXdanceability', '1'],
+        ['match', null, 'trackid'],
+        ['set', 'es_danceability', '0.6']
+      ]);
+      expect(compactChanges(db, { days: 14, now })).to.equal(0);
+      // with no days to keep, the recent ones go too
+      expect(compactChanges(db, { days: 0, now })).to.equal(1);
     });
   });
 });

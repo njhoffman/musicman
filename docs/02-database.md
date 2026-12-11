@@ -44,8 +44,9 @@ The library database: an index of the mp3 files, the Spotify sync state, and the
 - `changes`: the change log (schema 13, `cli/lib/history/changes.js`): every change of a library field (by
   field name: `set`, or `add` / `remove` for one value of a multi value field) and of a Spotify match
   decision (`match`), with the song's audio hash, MusicBrainz and Spotify ids and path, the computer
-  (`host`), the time, and the run. Never pruned with the undo history; `origin` and `pushed_at` are for host
-  sync (`docs/10-host-sync.md`).
+  (`host`), the time, and the run. Not pruned with the undo history; entries of filled-in fields (`es_*`,
+  `sp_*`, `mx_*`, key, bpm, ...) older than `history.changeDays` are removed (`db --compact`, and the
+  background analyze once a day). `origin` and `pushed_at` are for host sync (`docs/10-host-sync.md`).
 
 - `spotify_matches`: the Spotify track of each song (`sync --match`): `status`, `track_id`, `source`, the best
   `candidate` of an unsure match, when it was checked and reviewed, and the track ids `rejected` in review.

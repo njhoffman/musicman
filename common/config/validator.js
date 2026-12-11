@@ -43,7 +43,8 @@ const configSchema = {
   history: {
     type: 'object',
     properties: {
-      keep: { type: 'number', min: 1, required: false }
+      keep: { type: 'number', min: 1, required: false },
+      changeDays: { type: 'number', min: 0, required: false }
     }
   },
   sync: {

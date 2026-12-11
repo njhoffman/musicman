@@ -5,6 +5,7 @@ const path = require('path');
 const { backupDatabase, getMeta, openLibrary, updateDatabase } = require('../db/index.js');
 const { excludedSongs, exclusionOf, includeSong } = require('../db/exclusions.js');
 const { findRestorable, listRestorable, restoreDatabase } = require('../db/restore.js');
+const { compactChanges, defaultChangeDays } = require('../history/changes.js');
 const { recordFileMove } = require('../history/journal.js');
 const { formatProgress, outputDbStats, outputUpdateSummary } = require('../output/db.js');
 const { pickWithFzf } = require('../output/fzf.js');
@@ -283,6 +284,23 @@ const dbCommand = async ({
     if (options.switches.excluded) {
       return { excluded: listExcluded(db, { config }) };
     }
+    if (options.switches.compact) {
+      const days = _.get(config, 'history.changeDays', defaultChangeDays);
+      // what it removes cannot be undone: a backup first
+      logBackup(backupDatabase(db, config));
+      const size = () => fileSize(config.db.path) + fileSize(`${config.db.path}-wal`);
+      const before = size();
+      const removed = compactChanges(db, { days });
+      // the space freed goes back to the file system only with VACUUM, which rewrites the file (into the
+      // write-ahead log, so a checkpoint after it)
+      db.exec('VACUUM');
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+      const after = size();
+      logger.info(
+        `Removed ${removed} change log entries of filled-in fields older than ${days} days; the database went from ${Math.round(before / 1048576)} to ${Math.round(after / 1048576)} MB`
+      );
+      return { compacted: removed, before, after };
+    }
     if (options.switches.readmit) {
       return { readmitted: await readmit(db, { config, target, pick }) };
     }
@@ -310,10 +328,12 @@ module.exports = {
   description:
     'Show library database stats, update it from the files, back it up or restore a backup, or list and readmit excluded songs',
   usage:
-    'musicman db [--update [target]] [--backup] [--excluded] [--readmit [path]] [--restore [name] [--yes]]',
-  switches: ['update', 'backup', 'excluded', 'readmit', 'restore', 'yes', 'force'],
+    'musicman db [--update [target]] [--backup] [--compact] [--excluded] [--readmit [path]] [--restore [name] [--yes]]',
+  switches: ['update', 'backup', 'compact', 'excluded', 'readmit', 'restore', 'yes', 'force'],
   switchHelp: {
     backup: 'Back up the library database now',
+    compact:
+      'Back up, then remove the change log entries of filled-in fields (es_*, sp_*, mx_*, key, bpm, ...) older than history.changeDays, and shrink the file',
     yes: 'With --restore, replace the database without asking',
     force: 'With --update, also remove the songs that are gone when they are most of the library'
   },

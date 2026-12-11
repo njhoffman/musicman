@@ -9,7 +9,8 @@ const { trackIdName } = require('../spotify/fields.js');
  * The change log: every change of a library field (a tag write) and of a Spotify match decision, by
  * field rather than by frame, with the song named by its audio hash (and its MusicBrainz and Spotify ids
  * as hints), so another computer can apply it to its own copy (docs/10-host-sync.md). Written by the
- * undo journal's choke points (journaledWrite, journaledMatch), never pruned with the undo history.
+ * undo journal's choke points (journaledWrite, journaledMatch), never pruned with the undo history;
+ * compactChanges drops the old entries of fields filled in by analyze and sync.
  *
  * Kinds: set (a single value field: value and previous, null for none), add and remove (one value of a
  * multi value field), match (the song's spotify_matches decision after the change, JSON, null when
@@ -124,7 +125,40 @@ const matchDecision = row =>
     ? JSON.stringify(_.pick(row, ['status', 'track_id', 'source', 'reviewed_at', 'rejected']))
     : null;
 
+// fields analyze, sync and the lookups fill in, not edited by hand: their values are in the tags as well
+const filledPrefixes = ['es_', 'sp_', 'mx_', 'rb_'];
+const filledNames = ['key', 'bpm', 'gain', 'video_url'];
+const isFilledField = field =>
+  _.some(filledPrefixes, prefix => `${field || ''}`.startsWith(prefix)) ||
+  filledNames.includes(field);
+
+const defaultChangeDays = 14;
+
+/**
+ * Removes the entries of filled-in fields (isFilledField) older than days, resolving to how many. Their
+ * values stay in the tags and song_tags; only their history goes. Entries of fields edited by hand and
+ * match decisions are kept whole.
+ */
+const compactChanges = (db, { days = defaultChangeDays, now = new Date() } = {}) => {
+  const before = new Date(now.getTime() - days * 86400000).toISOString();
+  const like = _.map(filledPrefixes, () => "field LIKE ? ESCAPE '\\'");
+  const { changes } = db
+    .prepare(
+      `DELETE FROM changes WHERE at < ? AND (${like.join(' OR ')}
+         OR field IN (${_.map(filledNames, () => '?').join(', ')}))`
+    )
+    .run(
+      before,
+      ..._.map(filledPrefixes, prefix => `${prefix.replace('_', '\\_')}%`),
+      ...filledNames
+    );
+  return Number(changes);
+};
+
 module.exports = {
+  compactChanges,
+  defaultChangeDays,
+  isFilledField,
   fieldChanges,
   fieldValues,
   hostName,

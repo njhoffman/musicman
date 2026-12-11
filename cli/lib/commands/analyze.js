@@ -38,6 +38,7 @@ const {
 } = require('../analyze/moods.js');
 const { getMeta, setMeta } = require('../db/database.js');
 const { openLibrary, updateDatabase } = require('../db/index.js');
+const { compactChanges, defaultChangeDays } = require('../history/changes.js');
 const { readTagBuffer } = require('../metadata/tagBuffer.js');
 const { updateTags } = require('../metadata/write.js');
 const { progressBar } = require('../output/progress.js');
@@ -75,6 +76,29 @@ const suggestEvery = 24 * 60 * 60 * 1000;
 const suggestionsDue = (db, now = Date.now()) => {
   const at = getMeta(db, suggestedKey);
   return !at || now - Date.parse(at) >= suggestEvery;
+};
+
+// when the change log was last compacted, kept in meta: the background run compacts it once a day
+const compactedKey = 'history.compactedAt';
+
+/**
+ * Compacts the change log (compactChanges, history.changeDays) when a day has passed since the last time:
+ * resolves to the entries removed, null when it was not due.
+ */
+const compactLog = (db, config, now = Date.now()) => {
+  const at = getMeta(db, compactedKey);
+  if (at && now - Date.parse(at) < suggestEvery) {
+    return null;
+  }
+  const days = _.get(config, 'history.changeDays', defaultChangeDays);
+  const removed = compactChanges(db, { days, now: new Date(now) });
+  setMeta(db, compactedKey, new Date(now).toISOString());
+  if (removed > 0) {
+    logger.info(
+      `Change log: removed ${removed} entries of filled-in fields older than ${days} days`
+    );
+  }
+  return removed;
 };
 
 const idleCheck = (
@@ -177,6 +201,18 @@ const analyzeCommand = async ({
   }
   let left = null;
   if (idle) {
+    // the change log is compacted whether or not there is anything to analyse
+    let db;
+    try {
+      db = openDb();
+      compactLog(db, config);
+    } catch (err) {
+      logger.warn(`Change log not compacted: ${err.message}`);
+    } finally {
+      if (db) {
+        db.close();
+      }
+    }
     const { ready, reason, songs } = check();
     if (!ready) {
       logger.info(`Not analysing now: ${reason}`);
@@ -572,6 +608,7 @@ const analyzeSongs = async ({
 const defaultTarget = baseDirectory => baseDirectory;
 
 module.exports = {
+  compactLog,
   name: 'analyze',
   description:
     'Analyse the library files with Essentia: tempo and key where missing, danceability, mood probabilities, and Discogs styles',

@@ -254,6 +254,12 @@ module.exports = {
     alias: '-K',
     func: () => ({ excluded: true })
   },
+  compact: {
+    description:
+      'With db, remove the change log entries of filled-in fields (es_*, sp_*, mx_*, key, bpm, ...) older than history.changeDays, and shrink the file',
+    alias: '-cp',
+    func: () => ({ compact: true })
+  },
   readmit: {
     description:
       'With db, let an excluded song back into the library: the file given, or picked with fzf from a directory',

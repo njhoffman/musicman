@@ -85,6 +85,37 @@ describe('Db Command', () => {
     expect(stats.lastBackup).to.include({ file: backup.file });
   });
 
+  it('Should back up, compact the change log and shrink the file with the compact switch', async () => {
+    await dbFunc({ target: config.mpd.baseDirectory, options: options({ update: true }), config });
+    const { openDatabase } = require('../../../lib/db/database.js');
+    const db = openDatabase(config.db.path);
+    const add = db.prepare(
+      "INSERT INTO changes (at, host, kind, field, value) VALUES (?, 'charon', 'set', ?, ?)"
+    );
+    // enough old entries to free pages
+    for (let i = 0; i < 2000; i += 1) {
+      add.run('2026-01-01T00:00:00.000Z', 'es_danceability', 'x'.repeat(200));
+    }
+    add.run('2026-01-01T00:00:00.000Z', 'rating', '4.5');
+    db.close();
+    const result = await dbFunc({
+      target: config.mpd.baseDirectory,
+      options: options({ compact: true }),
+      config
+    });
+    expect(result.compacted).to.equal(2000);
+    expect(result.after).to.be.lessThan(result.before);
+    expect(fs.readdirSync(config.db.backupDirectory)).to.have.length(1);
+    const after = openDatabase(config.db.path);
+    expect(
+      after
+        .prepare('SELECT field FROM changes')
+        .all()
+        .map(({ field }) => field)
+    ).to.deep.equal(['rating']);
+    after.close();
+  });
+
   it('Should stop with an error when a stored custom field definition changed', async () => {
     await dbFunc({ target: config.mpd.baseDirectory, options: options({}), config });
     const changedConfig = { ...config, tags: [{ id: 'TXXX.Mood', name: 'mood' }] };

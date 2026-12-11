@@ -38,6 +38,10 @@ db:
 history:
   # Number of runs whose changes are kept, older ones are removed
   keep: 50
+  # Days the change log keeps entries of fields analyze and sync fill in (es_*, sp_*, mx_*, key, bpm, ...);
+  # older ones are removed once a day by the background analyze, or by musicman db --compact. Changes made
+  # by hand are kept for good
+  changeDays: 14
 
 # Spotify app credentials; SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, and SPOTIFY_REDIRECT_URI in the
 # environment take precedence. Login tokens are stored in $XDG_STATE_HOME/musicman, not here.

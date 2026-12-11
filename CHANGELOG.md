@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- The change log is compacted: entries of fields analyze and sync fill in (`es_*`, `sp_*`, `mx_*`, `rb_*`,
+  key, bpm, gain, video_url) older than `history.changeDays` (14) are removed by the background analyze once
+  a day, and by `musicman db --compact`, which backs up first and shrinks the file. Changes made by hand are
+  kept for good.
+
 ## [1.137.0] - 2026-12-11
 
 ### Added

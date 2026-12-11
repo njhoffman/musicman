@@ -24,15 +24,15 @@ caused two real bugs already (mtimes stamped on close, case-insensitive names).
 
 ## What is shared
 
-| State                                      | Where it lives today        | Shared as                       |
-| ------------------------------------------ | --------------------------- | ------------------------------- |
-| tags (rating, grouping, context, mood, ...) | the files' ID3 frames       | change log entries              |
-| Spotify matches and review decisions        | `spotify_matches` (db only) | change log entries              |
-| new songs (imports)                         | the files                   | an entry plus the audio in S3   |
-| deleted songs (removed from the library)    | gone                        | change log entries              |
+| State                                       | Where it lives today        | Shared as                                                  |
+| ------------------------------------------- | --------------------------- | ---------------------------------------------------------- |
+| tags (rating, grouping, context, mood, ...) | the files' ID3 frames       | change log entries                                         |
+| Spotify matches and review decisions        | `spotify_matches` (db only) | change log entries                                         |
+| new songs (imports)                         | the files                   | an entry plus the audio in S3                              |
+| deleted songs (removed from the library)    | gone                        | change log entries                                         |
 | file layout (Rated, groupings)              | beets, from the tags        | not shared: each host's beets files songs by the same tags |
-| Spotify playlist cache, sync state          | db tables                   | not shared: each host reads Spotify |
-| undo history, run reports                   | db, runs directory          | not shared: undo on one host makes new entries |
+| Spotify playlist cache, sync state          | db tables                   | not shared: each host reads Spotify                        |
+| undo history, run reports                   | db, runs directory          | not shared: undo on one host makes new entries             |
 
 ## Song identity
 
@@ -50,8 +50,11 @@ unknown song in `sync --hosts --status`, and `--relink HASH FILE` points the old
 
 One JSON object per change, written by the paths every change already goes through (the undo journal's
 `journaledWrite` and `journaledMatch`, `cli/lib/history/changes.js`; imports and removed duplicates come with
-step 5), so nothing new can skip it. Locally they are rows of the `changes` table, which is never pruned with
-the undo history; `origin` marks a row that applied another computer's entry, so it is not pushed back:
+step 5), so nothing new can skip it. Locally they are rows of the `changes` table, which is not pruned with
+the undo history. Entries of fields analyze and sync fill in (`es_*`, `sp_*`, `mx_*`, `rb_*`, key, bpm, gain,
+video_url) are removed after `history.changeDays` (14) by the background analyze, once a day, or by
+`musicman db --compact`: their values are in the files' tags, which travel with the files. Changes made by hand
+are kept for good. `origin` marks a row that applied another computer's entry, so it is not pushed back:
 
 ```json
 {
@@ -164,9 +167,9 @@ musicman sync --hosts --dry-run   what a pull would change
 
 ```yaml
 hostSync:
-  name:            # this host's name in the log, default the hostname
+  name: # this host's name in the log, default the hostname
   bucket: musicman-sync
   profile: musicman-sync
   interval: 15 minutes
-  audio: s3        # or lan
+  audio: s3 # or lan
 ```

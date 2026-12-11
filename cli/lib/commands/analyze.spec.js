@@ -57,4 +57,30 @@ describe('Analyze Command in the background', () => {
     expect(result.analyze).to.deep.equal({ songs: 0, written: 0, idle: 'on battery' });
     expect(getMeta(db, 'analyze.moodsSuggestedAt')).to.equal('2026-01-01T00:00:00.000Z');
   });
+
+  it('should compact the change log once a day, also when there is nothing to analyse', async () => {
+    const add = at =>
+      db
+        .prepare(
+          "INSERT INTO changes (at, host, kind, field, value) VALUES (?, 'charon', 'set', 'es_bpm', '1')"
+        )
+        .run(at);
+    add('2026-01-01T00:00:00.000Z');
+    add(new Date().toISOString());
+    const count = () => db.prepare('SELECT COUNT(*) AS n FROM changes').get().n;
+    await background(() => ({ ready: false, reason: 'on battery' }));
+    expect(count()).to.equal(1);
+    expect(Date.parse(getMeta(db, 'history.compactedAt'))).to.be.closeTo(Date.now(), 5000);
+    // not again within a day
+    add('2026-01-01T00:00:00.000Z');
+    await background(() => ({ ready: false, reason: 'on battery' }));
+    expect(count()).to.equal(2);
+  });
+
+  it('should go on when the change log cannot be compacted', async () => {
+    db.exec('DROP TABLE changes');
+    const result = await background(() => ({ ready: false, reason: 'on battery' }));
+    expect(result.analyze.idle).to.equal('on battery');
+    expect(logger.warn.firstCall.args[0]).to.match(/^Change log not compacted/);
+  });
 });
