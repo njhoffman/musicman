@@ -108,12 +108,25 @@ const appTokenGetter = (credentials, { fetchImpl, now = Date.now } = {}) => {
   };
 };
 
-const readTokens = file => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null);
+// the saved tokens; null without any, or when the file is damaged (not logged in)
+const readTokens = file => {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    if (err.code === 'ENOENT' || err instanceof SyntaxError) {
+      return null;
+    }
+    throw err;
+  }
+};
 
 const writeTokens = (file, tokens) => {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(file, JSON.stringify(tokens, null, 2), { mode: 0o600 });
-  fs.chmodSync(file, 0o600);
+  // in one step: other processes read it at any time
+  const temporary = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, JSON.stringify(tokens, null, 2), { mode: 0o600 });
+  fs.chmodSync(temporary, 0o600);
+  fs.renameSync(temporary, file);
 };
 
 /**

@@ -9,6 +9,8 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - A duplicate taken out of the library stays out when its file is moved, and the copy kept is followed.
+- A request to Spotify that timed out no longer adds the same tracks twice.
+- A Spotify login file read while it is written, or damaged, no longer fails every command.
 
 ## [1.132.1] - 2026-12-11
 

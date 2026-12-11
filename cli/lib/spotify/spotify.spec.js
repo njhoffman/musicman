@@ -10,6 +10,7 @@ const {
   appToken,
   authorizeUrl,
   exchangeCode,
+  readTokens,
   scopes,
   userAccessToken,
   writeTokens
@@ -174,6 +175,10 @@ describe('Spotify', () => {
 
     it('should refresh an expiring token, keep the refresh token, and save it privately', async () => {
       const file = path.join(directory, 'state', 'token.json');
+      // a damaged file is not logged in
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '');
+      expect(readTokens(file)).to.equal(null);
       writeTokens(file, { access_token: 'old', refresh_token: 'r', expires_at: 30 * 1000 });
       const fetchImpl = sinon
         .stub()

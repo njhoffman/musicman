@@ -16,6 +16,9 @@ const parseBody = (text, ok) => {
   }
 };
 
+// errors of a request that never reached Spotify
+const unsent = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH']);
+
 // a 429 whose Retry-After is too long to wait for, e.g. Spotify's multi-hour app bans
 class RateLimitError extends Error {
   constructor(retryAfter) {
@@ -30,7 +33,8 @@ class RateLimitError extends Error {
  * timeoutMs. Timeouts, network errors, rate limits (429), and server errors (5xx) are retried, waiting
  * Retry-After when Spotify sends it, otherwise backing off exponentially; onWait(seconds, reason) is
  * called before each wait. A Retry-After longer than maxRetryAfter seconds throws a RateLimitError
- * instead of waiting.
+ * instead of waiting. A POST that may have been carried out (it timed out, or Spotify failed) is not sent
+ * again: it would add the same tracks twice.
  */
 const createClient = ({
   getToken,
@@ -79,7 +83,8 @@ const createClient = ({
       } catch (err) {
         const timedOut = err.name === 'TimeoutError' || err.name === 'AbortError';
         const reason = timedOut ? `timed out after ${timeoutMs / 1000}s` : err.message;
-        if (attempt >= retries) {
+        const resend = method !== 'POST' || unsent.has(_.get(err, 'cause.code'));
+        if (attempt >= retries || !resend) {
           throw new Error(`Spotify API ${method} ${url} ${reason}`, { cause: err });
         }
         await backoff(attempt, 0, reason);
@@ -90,7 +95,7 @@ const createClient = ({
         if (res.status === 429 && retryAfter > maxRetryAfter) {
           throw new RateLimitError(retryAfter);
         }
-        if (attempt < retries) {
+        if (attempt < retries && (method !== 'POST' || [429, 503].includes(res.status))) {
           await backoff(attempt, retryAfter, res.status === 429 ? 'rate limited' : `${res.status}`);
           continue;
         }

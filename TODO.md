@@ -830,7 +830,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **Exclusions do not follow a moved file.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:45) An excluded copy beets moves
       comes back as a new song, and `excluded_songs.kept` goes stale when the kept one moves
       (`cli/lib/db/update.js:281`). Update `kept` there, and know excluded files by their audio hash.
-- [~] **A timed out POST to Spotify is sent again.** (p3) [bug] (added 2026-12-11) `cli/lib/spotify/api.js:74`
+- [x] **A timed out POST to Spotify is sent again.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46) `cli/lib/spotify/api.js:74`
       retries any method, so tracks Spotify did add come twice (no exact duplicates on 2026-12-11). Retry a
       POST only after a 429, or read the playlist first.
 - [~] **One failed ReccoBeats request loses the whole `sync --features` run.** (p3) [bug] (added 2026-12-11)
@@ -841,7 +841,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [~] **`sync --import` overwrites tracks added to the manifest meanwhile.** (p3) [bug] (added 2026-12-11)
       It writes back the manifest it read at its start, so what a pull or the page adds during a long import
       is gone. Read it again, and set only `importedAt`.
-- [~] **The Spotify token file is written in place.** (p3) [bug] (added 2026-12-11) A reader during another
+- [x] **The Spotify token file is written in place.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46) A reader during another
       process's refresh, or after a crash, sees an empty file and fails with a JSON error until `sync
       --login` (`cli/lib/spotify/auth.js:114`). Write and rename, and take a broken file for not logged in.
 - [~] **Internet radio breaks `status` and notifications.** (p3) [bug] (added 2026-12-11) A stream url in

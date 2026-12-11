@@ -96,6 +96,20 @@ describe('Spotify API Client', () => {
     expect(failing.fetch.calls).to.have.length(2);
   });
 
+  it('should not send a POST again that may have been carried out', async () => {
+    const timeout = Object.assign(new Error('aborted'), { name: 'TimeoutError' });
+    const post = async responses => {
+      const { api, fetch } = client([...responses, { status: 200, body: 1 }]);
+      const result = await api.request('POST', '/playlists/p/items', {}).catch(err => err);
+      return [result instanceof Error, fetch.calls.length];
+    };
+    expect(await post([timeout])).to.deep.equal([true, 1]);
+    expect(await post([{ status: 502 }])).to.deep.equal([true, 1]);
+    const refused = Object.assign(new Error('fetch failed'), { cause: { code: 'ECONNREFUSED' } });
+    expect(await post([refused])).to.deep.equal([false, 2]);
+    expect(await post([{ status: 429, retryAfter: 1 }])).to.deep.equal([false, 2]);
+  });
+
   it('should back off exponentially on server errors', async () => {
     const { api, slept } = client([{ status: 502 }, { status: 503 }, { status: 200, body: 1 }]);
     expect(await api.get('/x')).to.equal(1);
