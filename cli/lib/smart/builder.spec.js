@@ -132,6 +132,22 @@ describe('Smart playlist builder', () => {
     expect(searched.length).to.be.below(9);
   });
 
+  it('should go back to the draft when a change cannot be searched for', async () => {
+    const preview = service.preview;
+    service.preview = draft =>
+      JSON.stringify(draft.rows).includes('re:stacks')
+        ? Promise.reject(new Error("Unknown field 're'"))
+        : preview(draft);
+    const ui = scripted([
+      ...['+ add', 'mood', ['Calm']],
+      ...['+ add', 'words', 're:stacks'],
+      ...['save', 'calm']
+    ]);
+    expect(await buildSmart({ ui, service })).to.equal('calm');
+    expect(ui.told[0]).to.equal("Unknown field 're'");
+    expect(readPresets(file)).to.deep.equal([{ name: 'calm', terms: ['mood:Calm'] }]);
+  });
+
   it('should edit and take out filters, and say what is wrong without leaving', async () => {
     await service.save({ name: 'old', rows: [{ field: 'mood', match: 'any', values: ['Gone'] }] });
     const ui = scripted([

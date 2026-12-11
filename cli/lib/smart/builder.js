@@ -183,7 +183,14 @@ const buildSmart = async ({ ui, service, name = null }) => {
 
   for (;;) {
     if (shown.draft !== draft) {
-      shown = { draft, preview: draft.rows.length ? await service.preview(draft) : null };
+      try {
+        shown = { draft, preview: draft.rows.length ? await service.preview(draft) : null };
+      } catch (err) {
+        // a change that cannot be searched for is not made; a draft that starts that way can be edited
+        await ui.tell(err.message);
+        draft = shown.draft || draft;
+        shown = shown.draft ? shown : { draft, preview: null };
+      }
     }
     const { preview } = shown;
     const current = draft;

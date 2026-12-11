@@ -786,7 +786,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `liveMenu` redraws, rofi shows the old song but the pick is looked up in the new drawing
       (`cli/lib/menu/menu.js`). Drop the picks of song buttons made before the new drawing is up; keep
       playback keys.
-- [~] **The smart playlist builder loses its draft on a colon in free text.** (p2) [bug] (added 2026-12-11)
+- [x] **The smart playlist builder loses its draft on a colon in free text.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:39)
       `re:stacks` as a word throws from `service.preview` outside the loop's `try`
       (`cli/lib/smart/builder.js:186`). Tell the error and go back to the draft.
 - [x] **`GET //` ends `musicman ui`.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:27) `new URL(req.url, ...)` is outside the
