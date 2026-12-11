@@ -57,8 +57,8 @@ describe('Notify Daemon', () => {
         '--hint=string:x-notifyd-title-end:4.5',
         '--hint=string:image-path:file:///covers/a.jpg'
       ]);
-      expect(args[7]).to.equal('Fade Into You');
-      const [artist, tags] = args[8].split('\n');
+      expect(args.slice(7, 9)).to.deep.equal(['--', 'Fade Into You']);
+      const [artist, tags] = args[9].split('\n');
       expect(artist).to.equal('<b>Mazzy Star</b>  ·  So Tonight');
       expect(tags.match(/> (\w+) </g)).to.deep.equal(['> Study <', '> Drive <', '> Mellow <']);
       // picks is not in daemon.fields

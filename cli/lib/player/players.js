@@ -40,12 +40,31 @@ const parseMpdSongs = text =>
     parseMpdReply
   );
 
+// whether an MPD song is a stream (internet radio) rather than a file of the library
+const isStream = file => /^[a-z][a-z0-9+.-]*:\/\//i.test(file);
+
+// the file and names of an MPD song; of a stream its url (stream) and no file, with the station (Name) for
+// what its stream does not say
+const songNames = (config, song) => {
+  if (isStream(song.file)) {
+    return {
+      file: null,
+      stream: song.file,
+      title: song.Title || song.Name || song.file,
+      artist: song.Artist || (song.Title && song.Name) || ''
+    };
+  }
+  return {
+    file: path.join(config.mpd.baseDirectory, song.file),
+    title: song.Title || path.basename(song.file, path.extname(song.file)),
+    artist: song.Artist || ''
+  };
+};
+
 // an MPD song as a queue entry: its place (1-based), file, title, artist, and length
 const queueEntry = (config, song) => ({
   position: Number(song.Pos) + 1,
-  file: path.join(config.mpd.baseDirectory, song.file),
-  title: song.Title || path.basename(song.file, path.extname(song.file)),
-  artist: song.Artist || '',
+  ...songNames(config, song),
   duration: Number(song.duration || song.Time) || 0
 });
 
@@ -178,9 +197,7 @@ const mpdPlayer = (
               },
         track: song.file
           ? {
-              file: path.join(config.mpd.baseDirectory, song.file),
-              title: song.Title || path.basename(song.file, path.extname(song.file)),
-              artist: song.Artist || '',
+              ...songNames(config, song),
               album: song.Album || '',
               position: Number(status.elapsed) || 0,
               duration: Number(status.duration || song.duration) || 0

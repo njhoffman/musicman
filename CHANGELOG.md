@@ -14,6 +14,8 @@ All notable changes to this project are documented in this file. The format is b
 - `sync --features` asks again when ReccoBeats fails, and keeps what it found.
 - `sync --export` works again after it was stopped.
 - `sync --import` keeps the tracks added to the download list while it runs.
+- Internet radio in MPD shows its station and song in `status`, the menu and notifications.
+- Songs whose title starts with `-` get their notification.
 
 ## [1.132.1] - 2026-12-11
 

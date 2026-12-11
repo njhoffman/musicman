@@ -74,6 +74,24 @@ describe('Menu players', () => {
       expect(parseMpdSongs('OK')).to.deep.equal([]);
     });
 
+    it('should report internet radio as a stream without a file, by the song or station', async () => {
+      const radio = async song => {
+        const { connect } = fakeConnect({
+          status: 'state: play\n',
+          currentsong: `file: http://radio.example/a.mp3\n${song}`
+        });
+        return (await mpdPlayer(config, { connect }).state()).track;
+      };
+      expect(await radio('Title: Air - Alpha\nName: FIP\n')).to.include({
+        file: null,
+        stream: 'http://radio.example/a.mp3',
+        title: 'Air - Alpha',
+        artist: 'FIP'
+      });
+      expect(await radio('Name: FIP\n')).to.include({ title: 'FIP', artist: '' });
+      expect(await radio('')).to.include({ title: 'http://radio.example/a.mp3' });
+    });
+
     it('should report the playing song with its file under mpd.baseDirectory', async () => {
       const { connect } = fakeConnect({
         status: 'state: play\nvolume: 40\nelapsed: 12.5\nduration: 200.1\n',

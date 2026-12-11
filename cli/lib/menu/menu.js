@@ -138,7 +138,10 @@ const choiceId = choice => (choice.field ? `${choice.field}=${choice.value}` : c
 const trackKey = active =>
   active && active.status.track
     ? `${active.player.source}:${
-        active.status.track.trackId || active.status.track.localUri || active.status.track.file
+        active.status.track.trackId ||
+        active.status.track.localUri ||
+        active.status.track.file ||
+        `${active.status.track.artist}-${active.status.track.title}`
       }`
     : null;
 
@@ -167,14 +170,14 @@ const progressBar = (position, duration, accent, width = progressWidth) => {
 
 const notifyError = (message, { exec = execFile } = {}) =>
   new Promise(resolve =>
-    exec('notify-send', ['-u', 'critical', '-a', 'musicman', 'musicman menu', message], () =>
+    exec('notify-send', ['-u', 'critical', '-a', 'musicman', '--', 'musicman menu', message], () =>
       resolve()
     )
   );
 
 const notifyNotice = (message, { exec = execFile } = {}) =>
   new Promise(resolve =>
-    exec('notify-send', ['-u', 'normal', '-a', 'musicman', 'musicman menu', message], () =>
+    exec('notify-send', ['-u', 'normal', '-a', 'musicman', '--', 'musicman menu', message], () =>
       resolve()
     )
   );
@@ -717,7 +720,7 @@ class Menu {
     }
   }
 
-  // asks for a new value of a choice with edit ({ value, save(text) }) and saves it
+  // asks for a new value of a choice with edit ({ value, save(text), clears: it may be empty }) and saves it
   async edit(choice, panel) {
     if (!choice || !choice.edit) {
       await this.notice(`${(choice && choice.field) || 'This line'} cannot be edited`);
@@ -728,7 +731,7 @@ class Menu {
       title: `Edit ${choice.field}`,
       value: choice.edit.value
     });
-    if (text !== null && text.trim() && text !== choice.edit.value) {
+    if (text !== null && text.trim() !== choice.edit.value && (text.trim() || choice.edit.clears)) {
       await this.attempt(() => choice.edit.save(text.trim()));
     }
   }

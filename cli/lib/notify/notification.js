@@ -123,6 +123,8 @@ const buildNotification = (
     ...(notice.player ? [`--hint=string:x-musicman-player:${notice.player}`] : []),
     ...(end ? [`--hint=string:${titleEndHint}:${end}`] : []),
     ...(icon && notice.cover ? [`--hint=string:image-path:file://${notice.cover}`] : []),
+    // a title can start with a dash
+    '--',
     notice.title || '',
     body
   ];

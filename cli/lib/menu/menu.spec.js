@@ -581,6 +581,11 @@ describe('Menu', () => {
               label: 'artist',
               field: 'artist',
               edit: { value: 'Old', save: async text => saved.push(text) }
+            },
+            {
+              label: 'genre',
+              field: 'genre',
+              edit: { value: 'Pop', clears: true, save: async text => saved.push(['genre', text]) }
             }
           ]
         }
@@ -592,12 +597,14 @@ describe('Menu', () => {
       edit(1),
       edit(1),
       edit(1),
+      edit(1),
+      edit(2),
       edit(0),
       null,
       { key: 'q' }
     ]);
     const prompts = [];
-    const answers = [' New ', 'Old', null];
+    const answers = [' New ', 'Old', null, ' ', ' '];
     view.prompt = async menu => {
       prompts.push(menu);
       return answers.shift();
@@ -608,10 +615,11 @@ describe('Menu', () => {
       songActions,
       notice: async text => notes.push(text)
     }).open();
-    expect(prompts).to.have.length(3);
+    expect(prompts).to.have.length(5);
     expect(prompts[0]).to.include({ title: 'Edit artist', value: 'Old' });
     // an unchanged value and a dismissed prompt write nothing
-    expect(saved).to.deep.equal(['New']);
+    // and an empty one takes off a tag that may be
+    expect(saved).to.deep.equal(['New', ['genre', '']]);
     expect(notes).to.deep.equal(['file cannot be edited']);
     expect(menus[2]).to.include({ plain: true, selected: 1 });
   });
