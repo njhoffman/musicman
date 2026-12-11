@@ -10,6 +10,12 @@ All notable changes to this project are documented in this file. The format is b
 
 - `musicman logs` lists the runs at once: it read 1.5 GB of reports, which took a minute. A report now keeps
   the summary of a large result, not the whole of it.
+- A rating that is none (`musicman 45`, `rating=abc`) is refused. It erased the rating.
+- `field=value` keeps what follows a second `=` (a YouTube link) and quotes that are part of the value
+  (`title=12" Mix`).
+- The value of a switch is no longer taken for the target when a file is called that (`playlist title:E -w
+  a`), and `-w "Folder/Name"` makes the folder.
+- A switch without its value and an unknown `--format` are reported as one line, without a stack trace.
 
 ## [1.132.0] - 2026-12-11
 

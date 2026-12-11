@@ -2,14 +2,16 @@ const parseSwitches = require('./options/switches.js');
 const parseFilters = require('./options/filters.js');
 const parseAssignments = require('./options/assignments.js');
 
-const getOptions = (optionList, config, commandName) => {
-  const { switches, names, unknown, remaining } = parseSwitches(optionList);
-  const filters = parseFilters(remaining, config, commandName);
-  const assignments = parseAssignments(remaining, config, commandName);
+// the options of the command line args: its switches, and what the words (args without the switches,
+// the command and its target) say
+const getOptions = (args, words, config, commandName) => {
+  const { switches, names, unknown } = parseSwitches(args);
+  const filters = parseFilters(words, config, commandName);
+  const assignments = parseAssignments(words, config, commandName);
 
-  // non-switch arguments, for commands that parse their own terms (search)
+  // the words too, for commands that parse their own terms (search)
   return {
-    options: { switches, filters, assignments, terms: remaining },
+    options: { switches, filters, assignments, terms: words },
     given: { names, unknown }
   };
 };

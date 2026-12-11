@@ -38,6 +38,18 @@ describe('Switch Parsing', () => {
     expect(remaining).to.deep.equal(['rating:4', 'Doors']);
   });
 
+  it('should take a word out only where it is a value', () => {
+    expect(parseSwitches(['a', '-w', 'a']).remaining).to.deep.equal(['a']);
+    const { remaining, switches } = parseSwitches(['--write', '-r', '-r']);
+    expect(switches).to.deep.equal({ write: '-r', recursive: true });
+    expect(remaining).to.deep.equal([]);
+  });
+
+  it('should say which switch lacks its value', () => {
+    expect(() => parseSwitches(['-i'])).to.throw('--include needs a value: --include=<fields>');
+    expect(() => parseSwitches(['--limit', '--refresh'])).to.throw('--limit needs a value');
+  });
+
   it('should not split = in switches without a value or in other arguments', () => {
     const { remaining, switches } = parseSwitches(['--fzf=1', 'mood=Upbeat']);
     expect(switches).to.deep.equal({});

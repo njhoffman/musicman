@@ -32,7 +32,7 @@ const parseFilters = (optionList, config, commandName) => {
     const tagValue = `${val}`.replace(/"/g, '');
     const type = /^~/.test(key) ? 'exclude' : 'include';
 
-    if (/^\d+(?:.\d+)?$/.test(option) && commandName !== 'edit') {
+    if (/^\d+(?:\.\d+)?$/.test(option) && commandName !== 'edit') {
       // if argument is numeric and not editing command, assume it's a rating
       filters.rating = parseRating(option, type);
     } else if (filterKey === 'rating') {

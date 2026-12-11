@@ -43,6 +43,14 @@ describe('Integration Tests', () => {
       });
     });
 
+    it('should not take the value of a switch for the target', () => {
+      // test/data is a directory here
+      const parsed = parser({ args: ['playlist', 'artist:X', '-w', 'test/data'], config });
+      expect(parsed.target).to.equal(config.mpd.baseDirectory);
+      expect(parsed.options.switches.write).to.equal('test/data');
+      expect(parsed.options.targetGiven).to.be.false;
+    });
+
     it('should tell commands whether a target argument was given', () => {
       const existing = path.join(process.cwd(), 'test/data');
       expect(parser({ args: ['stats'], config }).options.targetGiven).to.be.false;

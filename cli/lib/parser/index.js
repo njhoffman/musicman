@@ -11,6 +11,7 @@ const _ = require('lodash');
 const commands = require('../commands/index.js');
 const { filterProblems } = require('musicman-common/config/validator.js');
 const { checkExists } = require('../utils/files.js');
+const parseSwitches = require('./options/switches.js');
 
 /**
  * Error for a first argument that is a plain word but not a command, a path, a filter, or a rating, which
@@ -93,15 +94,17 @@ const parser = ({ args, currentSong, config }) => {
   ) {
     throw unknownCommand(first);
   }
-  const target = getTarget({ args, currentSong, baseDirectory, command });
+  // a switch's value (-w name) is no target, though a file may be called that
+  const { remaining } = parseSwitches(args);
+  const target = getTarget({ args: remaining, currentSong, baseDirectory, command });
 
   // drop the command word and the target argument (given relative or absolute) from the options
-  const remainingArgs = args.filter(
+  const rest = remaining.filter(
     (arg, i) => !(i === 0 && arg === command.name) && path.resolve(arg) !== target
   );
   // whether an argument named the target, or it is the command's default (or the playing song)
-  const targetGiven = remainingArgs.length < args.length - (args[0] === command.name ? 1 : 0);
-  const { options: parsed, given } = getOptions(remainingArgs, config, command.name);
+  const targetGiven = rest.length < remaining.length - (remaining[0] === command.name ? 1 : 0);
+  const { options: parsed, given } = getOptions(args, rest, config, command.name);
   checkSwitches(given, command);
   const options = { ...parsed, targetGiven };
   checkFilterFields(options.terms, config, command);

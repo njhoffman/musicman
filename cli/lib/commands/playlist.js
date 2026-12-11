@@ -7,7 +7,11 @@ const { checkExists } = require('../utils/files.js');
 const logger = require('../utils/logger.js');
 const { outputMetadata } = require('../output/index.js');
 
-const writePlaylist = (files, outPath) => fs.writeFileSync(outPath, files.join('\n'));
+const writePlaylist = (files, outPath) => {
+  // -w "Folder/Name"
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, files.join('\n'));
+};
 
 const playlistCommand = async ({ target, options, config }) => {
   const exists = checkExists(target);

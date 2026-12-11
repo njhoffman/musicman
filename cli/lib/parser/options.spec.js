@@ -218,6 +218,27 @@ describe('Options assignment', () => {
       });
     });
 
+    it('Should keep what follows a second =, and quotes that are no pair around the value', () => {
+      const { assignments } = parser({
+        args: ['title=12" Mix', 'album=a=b?v=c', 'CustomField1="A, B"'],
+        config
+      }).options;
+      expect(assignments).to.deep.equal({
+        title: '12" Mix',
+        album: 'a=b?v=c',
+        CustomField1: ['A', 'B']
+      });
+    });
+
+    it('Should refuse a rating that is none, and take half steps or none at all', () => {
+      const ratingOf = (...args) => parser({ args: ['edit', ...args], config }).options.assignments;
+      ['45', '8', '5.5', '4.3', 'rating=abc', 'rating=-1', 'rating=4:5'].forEach(text =>
+        expect(() => ratingOf(text)).to.throw(/^Not a rating: '.*', ratings go from 0 to 5 in half/)
+      );
+      expect(ratingOf('4.5')).to.deep.equal({ rating: '4.5' });
+      expect(ratingOf('rating=')).to.deep.equal({ rating: '' });
+    });
+
     it('Should parse field assignments with empty values correctly', () => {
       const test1 = parser({ args: ['album=""', 'artist='], config });
       const assignments = { album: '', artist: '' };

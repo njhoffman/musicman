@@ -722,11 +722,11 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       (`cli/lib/utils/runs.js:118`) parses every report; 64.7 s and 2 GB of memory for 770 of them on
       2026-12-11, once per cursor move in `logs --fzf`. The sync reports hold the whole plan (up to 34 MB).
       Store counts, parse only the run asked for, and shrink or prune the old ones.
-- [~] **A rating out of range or not a number erases the rating.** (p2) [bug] (added 2026-12-11) `musicman
+- [x] **A rating out of range or not a number erases the rating.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26) `musicman
       45` (for 4.5), `musicman 8` or `rating=abc` writes 0 (`cli/lib/parser/options/assignments.js:11`,
       `toRating` in `metadata/write.js`); with several files, to all of them. Refuse anything but half steps
       from 0 to `rating.max`, and escape the dot of the pattern (`4:5` passes).
-- [~] **`field=value` is cut at a second `=`, and loses its double quotes.** (p2) [bug] (added 2026-12-11)
+- [x] **`field=value` is cut at a second `=`, and loses its double quotes.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26)
       `cli/lib/parser/options/assignments.js:7`: `video_url=https://www.youtube.com/watch?v=ID` writes
       `.../watch?v`, `title=12" Mix` writes `12 Mix`. Split at the first `=`, and strip only a pair of
       quotes around the value.
@@ -799,7 +799,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [~] **`musicman youtube` takes any 11 letter word for a video id.** (p2) [bug] (added 2026-12-11)
       `youtube bruce springsteen` looks up the video `springsteen` and drops the rest
       (`cli/lib/youtube/links.js:6`). Take bare ids only when every term is an id or url.
-- [~] **A switch's value that is also a file name becomes the target.** (p2) [bug] (added 2026-12-11)
+- [x] **A switch's value that is also a file name becomes the target.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26)
       `getTarget` (`cli/lib/parser/target.js:15`) looks through the raw arguments: where a folder `a`
       exists, `playlist title:E -w a` writes over `default.m3u`. Parse the switches first. Also make the
       folder of a `-w "Folder/Name"` that does not exist, as documented.
@@ -858,7 +858,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [ ] **Clearing a value in the details editor does nothing.** (p3) [bug] (added 2026-12-11) docs/07 says
       empty removes the tag; `edit` in `cli/lib/menu/menu.js` ignores it. Remove it (not the rating or
       `instrumental`).
-- [ ] **Command line mistakes show as "Unhandled Rejection".** (p3) [bug] (added 2026-12-11) `view -i` (no
+- [x] **Command line mistakes show as "Unhandled Rejection".** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:26) `view -i` (no
       value) and `view --format=xml` (`cli/lib/cli.js`, switches parsed outside the `try`). Have
       `parseSwitches` say which switch needs a value.
 - [ ] **Closing a pipe early is an unhandled error.** (p3) [bug] (added 2026-12-11) `musicman view DIR
