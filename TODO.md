@@ -606,7 +606,7 @@ Reviewed: 2026-12-11
       in `openDatabase` (`cli/lib/db/database.js:78`) guards it. Fix: drop the two scripts. Or point them at a
       sandbox config, which needs a config path override (e.g. `MUSICMAN_CONFIG`) in
       `common/config/index.js`.
-- [ ] **Two installers write `musicman-notify.service`.** (p3) [refactor] (added 2026-11-27) `just install` and `pnpm
+- [x] **Two installers write `musicman-notify.service`.** (p3) [refactor] (added 2026-11-27) (done 2026-12-11 14:44) `just install` and `pnpm
       daemon:install` each have their own copy of the unit text. `just install` writes the unit with
       `printf` and `command -v node`, then restarts the service. `cli/scripts/install-daemon.js` writes the
       same unit through `unitText`, picks the node with `stableNode` (which skips pnpm store paths), and is

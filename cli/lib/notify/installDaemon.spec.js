@@ -3,7 +3,13 @@ const os = require('os');
 const path = require('path');
 const { expect } = require('chai');
 
-const { envFileText, install, paths, stableNode } = require('../../scripts/install-daemon.js');
+const {
+  envFileText,
+  install,
+  onPath,
+  paths,
+  stableNode
+} = require('../../scripts/install-daemon.js');
 
 describe('notify daemon install', () => {
   let home;
@@ -46,6 +52,54 @@ describe('notify daemon install', () => {
     expect(fs.readFileSync(envFile, 'utf8')).to.equal(envFileText(env));
     expect(fs.statSync(envFile).mode & 0o777).to.equal(0o600);
     expect(runs).to.deep.equal([['systemctl', ['--user', 'daemon-reload']]]);
+  });
+
+  it('should write the analyze service and timer, with uv on its PATH, and enable all with enable', () => {
+    withBuild();
+    const runs = [];
+    install({
+      home,
+      env,
+      nodePath: '/opt/node/bin/node',
+      uvPath: '/home/u/.local/bin/uv',
+      enable: true,
+      run: (...args) => runs.push(args),
+      log: () => {}
+    });
+    const { analyzeServicePath, analyzeTimerPath, cliPath } = paths({ home, env: {} });
+    const service = fs.readFileSync(analyzeServicePath, 'utf8');
+    expect(service).to.include(`ExecStart=/opt/node/bin/node ${cliPath} analyze --idle`);
+    expect(service).to.include(
+      'Environment=PATH=/home/u/.local/bin:/opt/node/bin:/usr/local/bin:/usr/bin:/bin'
+    );
+    expect(service).to.include('CPUSchedulingPolicy=idle');
+    expect(fs.readFileSync(analyzeTimerPath, 'utf8')).to.include('OnCalendar=*:0/15');
+    expect(runs).to.deep.equal([
+      ['systemctl', ['--user', 'daemon-reload']],
+      ['systemctl', ['--user', 'enable', 'musicman-notify.service']],
+      ['systemctl', ['--user', 'restart', 'musicman-notify.service']],
+      ['systemctl', ['--user', 'enable', '--now', 'musicman-analyze.timer']]
+    ]);
+  });
+
+  it('should leave uv off the PATH it cannot find, and put the units under XDG_CONFIG_HOME', () => {
+    withBuild();
+    const configHome = path.join(home, 'xdg');
+    const logs = [];
+    install({
+      home,
+      env: { XDG_CONFIG_HOME: configHome, PATH: '' },
+      nodePath: '/usr/bin/node',
+      run: () => {},
+      log: line => logs.push(line)
+    });
+    const { analyzeServicePath, unitPath } = paths({ home, env: { XDG_CONFIG_HOME: configHome } });
+    expect(unitPath.startsWith(configHome)).to.equal(true);
+    expect(fs.readFileSync(analyzeServicePath, 'utf8')).to.include(
+      'Environment=PATH=/usr/bin:/usr/local/bin:/usr/bin:/bin'
+    );
+    expect(logs.join('\n')).to.include('No uv on PATH');
+    expect(onPath('uv', { PATH: '/a:/b' }, file => file === '/b/uv')).to.equal('/b/uv');
   });
 
   it('should refuse without an installed build, and leave out credentials the shell lacks', () => {

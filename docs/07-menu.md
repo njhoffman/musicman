@@ -209,8 +209,9 @@ takes back one press at a time: the tag change and what it pushed.
 
 ### Song change notifications
 
-The `musicman-notify` user service (`pnpm daemon:install` in `cli/`, then
-`systemctl --user enable --now musicman-notify`) runs the node on your PATH (outside `node_modules` and the
+The `musicman-notify` user service (`just install` from the root, which also enables it and the
+`musicman-analyze` timer; or `pnpm daemon:install` in `cli/`, then `systemctl --user enable --now
+musicman-notify`; both write the same units) runs the node on your PATH (outside `node_modules` and the
 pnpm store, whose versioned paths an upgrade removes) and the installed build (`~/.local/share/musicman/current`,
 published by every commit), never the repo, since it opens the library database; the publish restarts it
 when it runs, so it follows each commit.

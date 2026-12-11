@@ -22,6 +22,9 @@ All notable changes to this project are documented in this file. The format is b
   `musicman ui` can run them.
 - `docs/02-database.md` lists every table and the `db` commands as they are, and the outline names
   `lib/config/`, `essentia-analyze.py` and the keeplrc plugin.
+- `just install` writes the systemd units through `cli/scripts/install-daemon.js` (`--enable`), the same
+  script as `pnpm daemon:install`, which now writes the `musicman-analyze` service and timer too and puts
+  the units under `$XDG_CONFIG_HOME`.
 
 ### Removed
 

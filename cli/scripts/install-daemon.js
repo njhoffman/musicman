@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Installs the musicman-notify systemd user service. It runs the installed build
+// Installs the musicman systemd user units: the musicman-notify service, and the musicman-analyze service
+// and timer (analyze --idle every 15 minutes). `just install` runs it with --enable, which also enables
+// them and restarts the daemon. The units run the installed build
 // ($MUSICMAN_HOME/current, ~/.local/share/musicman/current by default, which every commit publishes),
 // never the repo being worked on, since the daemon opens the library database. The Spotify app
 // credentials of the shell running this (SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET,
@@ -12,15 +14,22 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const serviceName = 'musicman-notify.service';
+const analyzeService = 'musicman-analyze.service';
+const analyzeTimer = 'musicman-analyze.timer';
 const credentialNames = ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'SPOTIFY_REDIRECT_URI'];
 
 // where the pieces go, under home (and MUSICMAN_HOME for the builds)
 const paths = ({ home = os.homedir(), env = process.env } = {}) => {
   const musicmanHome = env.MUSICMAN_HOME || path.join(home, '.local', 'share', 'musicman');
+  const configHome = env.XDG_CONFIG_HOME || path.join(home, '.config');
+  const units = path.join(configHome, 'systemd', 'user');
   return {
-    unitPath: path.join(home, '.config', 'systemd', 'user', serviceName),
-    envFile: path.join(home, '.config', 'musicman', 'spotify.env'),
-    daemonPath: path.join(musicmanHome, 'current', 'cli', 'lib', 'notify-daemon.js')
+    unitPath: path.join(units, serviceName),
+    analyzeServicePath: path.join(units, analyzeService),
+    analyzeTimerPath: path.join(units, analyzeTimer),
+    envFile: path.join(configHome, 'musicman', 'spotify.env'),
+    daemonPath: path.join(musicmanHome, 'current', 'cli', 'lib', 'notify-daemon.js'),
+    cliPath: path.join(musicmanHome, 'current', 'cli', 'lib', 'cli.js')
   };
 };
 
@@ -39,6 +48,49 @@ RestartSec=5
 [Install]
 WantedBy=default.target
 `;
+
+// analyze --idle starts only when the computer is idle and on AC power (analyze.idle), at idle CPU and IO
+// priority for the whole process tree (node, uv, the Essentia workers); uv's directory is on PATH, since
+// user units do not get the login shell's
+const analyzeServiceText = ({ nodePath, cliPath, uvPath }) => `[Unit]
+Description=musicman analyze in the background while the computer is idle
+
+[Service]
+Type=oneshot
+ExecStart=${nodePath} ${cliPath} analyze --idle
+Environment=PATH=${[
+  uvPath && path.dirname(uvPath),
+  path.dirname(nodePath),
+  '/usr/local/bin:/usr/bin:/bin'
+]
+  .filter(Boolean)
+  .join(':')}
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+TimeoutStartSec=infinity
+# stopped (systemctl stop) it is archived as interrupted, exit 130
+SuccessExitStatus=130
+`;
+
+const analyzeTimerText = () => `[Unit]
+Description=musicman analyze --idle every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
+`;
+
+// the first program of that name on PATH, null when there is none
+const onPath = (name, env = process.env, exists = fs.existsSync) =>
+  `${env.PATH || ''}`
+    .split(path.delimiter)
+    .filter(Boolean)
+    .map(dir => path.join(dir, name))
+    .find(candidate => exists(candidate)) || null;
 
 /**
  * The node binary for the unit: the first node on PATH outside node_modules/.bin and the pnpm store,
@@ -77,10 +129,15 @@ const install = ({
   home = os.homedir(),
   env = process.env,
   nodePath = stableNode(env) || process.execPath,
+  uvPath = onPath('uv', env),
+  enable = false,
   run = execFileSync,
   log = console.log
 } = {}) => {
-  const { unitPath, envFile, daemonPath } = paths({ home, env });
+  const { unitPath, analyzeServicePath, analyzeTimerPath, envFile, daemonPath, cliPath } = paths({
+    home,
+    env
+  });
   if (!fs.existsSync(daemonPath)) {
     throw new Error(
       `No installed build at ${daemonPath}: commit (the post-commit hook publishes one) or run scripts/publish-local.sh`
@@ -103,20 +160,43 @@ const install = ({
       `${credentialNames.join(', ')} are not all set: no ${envFile}, so the daemon cannot use the Spotify Web API`
     );
   }
+  if (!uvPath) {
+    log('No uv on PATH: musicman-analyze fails until it is there');
+  }
   fs.mkdirSync(path.dirname(unitPath), { recursive: true });
   fs.writeFileSync(unitPath, unitText({ nodePath, daemonPath, envFile }));
+  fs.writeFileSync(analyzeServicePath, analyzeServiceText({ nodePath, cliPath, uvPath }));
+  fs.writeFileSync(analyzeTimerPath, analyzeTimerText());
   run('systemctl', ['--user', 'daemon-reload']);
-  log(`Installed ${unitPath}, running ${daemonPath}`);
-  log(`Start with: systemctl --user enable --now ${serviceName} (or restart it)`);
+  log(`Installed ${unitPath}, running ${daemonPath}, and ${analyzeTimer}`);
+  if (enable) {
+    run('systemctl', ['--user', 'enable', serviceName]);
+    run('systemctl', ['--user', 'restart', serviceName]);
+    run('systemctl', ['--user', 'enable', '--now', analyzeTimer]);
+    log(`${serviceName} enabled and restarted, ${analyzeTimer} enabled`);
+  } else {
+    log(
+      `Start with: systemctl --user enable --now ${serviceName} ${analyzeTimer} (or restart the daemon)`
+    );
+  }
 };
 
 if (require.main === module) {
   try {
-    install();
+    install({ enable: process.argv.includes('--enable') });
   } catch (err) {
     console.error(err.message);
     process.exitCode = 1;
   }
 }
 
-module.exports = { envFileText, install, paths, stableNode, unitText };
+module.exports = {
+  analyzeServiceText,
+  analyzeTimerText,
+  envFileText,
+  install,
+  onPath,
+  paths,
+  stableNode,
+  unitText
+};
