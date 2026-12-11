@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Removed
+
+- The `dev`, `test:watch` and `lint:watch` scripts, with `nodemon` and `chokidar-cli`.
+
+### Fixed
+
+- Dependencies are updated (glob to 15), which clears every critical and high security alert.
+
 ## [1.131.0] - 2026-12-11
 
 ### Changed

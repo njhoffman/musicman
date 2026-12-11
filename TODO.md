@@ -602,13 +602,12 @@ Reviewed: 2026-12-04
       installed; `node --cpu-prof lib/cli.js` (or `--prof`) does the same without it.
 - [ ] **Remove `common/config/musicrater.service`.** (p3) [chore] (added 2026-11-15) a leftover systemd template from the old
       name (`ExecStart=/var/www/myapp/app.js`, user nobody); nothing uses it, the units come from `just install`.
-- [ ] **cli dev scripts run repo code on the live database.** (p2) [chore] (added 2026-11-27) `pnpm dev`, `start`, `start:stats`.
-      `cli/package.json` lines 6-8 (`nodemon ... lib/cli.js`, `node lib/cli.js`, `node lib/cli.js stats`)
+- [ ] **cli dev scripts run repo code on the live database.** (p2) [chore] (added 2026-11-27) `start`, `start:stats` (`dev` is
+      gone since 1.131.1). In `cli/package.json` they (`node lib/cli.js`, `node lib/cli.js stats`)
       load `~/.musicmanrc.yml` (`loadConfig` has no other path), so `db.path` is opened from the working tree.
       On a branch with a new migration that migrates the live database and breaks the installed build.
       `cli/CLAUDE.md` lists `pnpm start` as a command right above its rule against exactly this. Nothing
-      in `openDatabase` (`cli/lib/db/database.js:78`) guards it. Fix: drop the three scripts, plus `nodemon`
-      and `cli/nodemon.json` (whose `ignore: src` names a folder that does not exist). Or point them at a
+      in `openDatabase` (`cli/lib/db/database.js:78`) guards it. Fix: drop the two scripts. Or point them at a
       sandbox config, which needs a config path override (e.g. `MUSICMAN_CONFIG`) in
       `common/config/index.js`.
 - [ ] **Two installers write `musicman-notify.service`.** (p3) [refactor] (added 2026-11-27) `just install` and `pnpm
