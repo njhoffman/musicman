@@ -133,6 +133,18 @@ describe('YouTube videos of the library', () => {
     expect(shown[0]).to.match(/^1\/3 {2}X - a.mp3/);
   });
 
+  it('should only list the unsure videos with --review --dry-run', async () => {
+    saveSearch(db, 1, [candidate]);
+    const { result, written } = await runWith(
+      reviewVideos,
+      { dryRun: true },
+      { pick: () => expect.fail('asked') }
+    );
+    expect(result.reviewed).to.deep.equal({ written: 0, rejected: 0, left: 1 });
+    expect(written).to.have.length(0);
+    expect(status(1)).to.equal('review');
+  });
+
   describe('videoFor', () => {
     const song = { artist: 'X', title: 'Song', own: [], links: [] };
     const find = async () => ({ video: null, candidates: [] });

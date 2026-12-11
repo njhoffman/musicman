@@ -218,5 +218,28 @@ describe('Edit Command', () => {
 
       expect(outputStub.calledOnce).to.be.true;
     });
+
+    it('should only show the differences in a dry run, without asking', async () => {
+      checkExistsStub.returns(true);
+      getFilteredFilesStub.resolves([
+        ['file1.mp3', { artist: 'Old', mood: 'Calm' }],
+        ['file2.mp3', { artist: 'Old' }]
+      ]);
+      const result = await editCommand.func({
+        target: '/path',
+        options: { assignments: { artist: 'New', mood: ['+Hot'] }, switches: { dryRun: true } },
+        config: mockConfig
+      });
+      expect(result.dryRun).to.equal(true);
+      expect(saveMetadataStub.called).to.be.false;
+      expect(confirmStub.called).to.be.false;
+      expect(getFilteredFilesStub.calledOnce).to.be.true;
+      expect(outputStub.firstCall.args[1]).to.deep.equal([
+        { artist: 'New', mood: 'Hot,Calm' },
+        { artist: 'New', mood: 'Hot' }
+      ]);
+      expect(editCommand.archive({ dryRun: true })).to.equal(false);
+      expect(editCommand.archive({})).to.equal(true);
+    });
   });
 });

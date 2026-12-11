@@ -247,7 +247,8 @@ Configuration: defaults in `common/config/defaultConfig.yml`, your overrides in 
 | Known issues and plans     | [TODO.md](TODO.md)                                                 |
 
 `musicman COMMAND --help` and `man musicman` describe every command and switch; every build has the manpage, linked
-into `~/.local/share/man`. `musicman completion zsh` prints the zsh completion.
+into `~/.local/share/man`. `musicman completion zsh` prints the zsh completion. A command refuses a switch it
+does not have; a word that starts with `--` goes after a `--`.
 
 Development: `pnpm install`, then `pnpm test` and `pnpm lint` from the root; `cli/CLAUDE.md` describes
 the code.

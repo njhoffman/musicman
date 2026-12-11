@@ -29,6 +29,19 @@ const editCommand = async ({ target, options, config }) => {
     return false;
   }
 
+  // assign new metadata fields
+  const newFilesMetadata = _.map(filtered, assignMetadata(assignments));
+
+  if (_.get(options, 'switches.dryRun')) {
+    // several values are read back as one string
+    const after = _.map(newFilesMetadata, ([, meta]) =>
+      _.mapValues(meta, value => (_.isArray(value) ? value.join(',') : value))
+    );
+    outputDifferences(_.map(filtered, 1), after);
+    logger.info(`Dry run, ${filtered.length} files not updated`);
+    return { oldFiles: filtered, newFiles: newFilesMetadata, dryRun: true };
+  }
+
   // editing several files at once asks first
   if (filtered.length > 1 && !isTest) {
     if (!(await confirm(`You are about to apply changes to ${filtered.length} files, proceed?`))) {
@@ -36,9 +49,6 @@ const editCommand = async ({ target, options, config }) => {
       return false;
     }
   }
-
-  // assign new metadata fields, map to Id3 tag names and save
-  const newFilesMetadata = _.map(filtered, assignMetadata(assignments));
 
   // transform to id3 tags and write to files
   saveMetadata(newFilesMetadata, config);
@@ -61,9 +71,10 @@ const editCommand = async ({ target, options, config }) => {
 module.exports = {
   name: 'edit',
   description: 'Write field=value assignments, or a rating number, to files',
-  usage: 'musicman [edit] [target] field=value ... | musicman 4.5',
-  switches: ['recursive', 'norecursive', 'files'],
+  usage: 'musicman [edit] [target] field=value ... [--dry-run] | musicman 4.5',
+  switches: ['recursive', 'norecursive', 'files', 'dry-run'],
+  switchHelp: { 'dry-run': 'Show what the files would say without writing them' },
   completes: ['paths', 'filters', 'assignments'],
   func: editCommand,
-  archive: true
+  archive: switches => !switches.dryRun
 };

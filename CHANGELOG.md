@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `edit --dry-run` shows what the files would say without writing them.
+
 ### Fixed
 
 - Only Liked Songs and the playlists of `sync.playlists` take part in `sync`. A playlist taken out of
@@ -17,6 +21,9 @@ All notable changes to this project are documented in this file. The format is b
 - A run that takes hours (`youtube --videos`, `analyze`) keeps its undo history when many others end
   meanwhile, and menu presses are counted apart from `history.keep`, so they no longer push out the other
   runs.
+- A switch a command does not have, or a mistyped one such as `--dryrun`, is refused. It was ignored, so a
+  run meant to be dry wrote files. Words that start with `--` go after a `--`. `youtube --videos --review
+  --dry-run` only lists the songs to review.
 
 ## [1.131.2] - 2026-12-11
 

@@ -51,12 +51,12 @@ describe('Options assignment', () => {
     });
 
     it('Should parse playlist write switch correctly', () => {
-      const test1 = parser({ args: ['-w', 'party'], config });
+      const test1 = parser({ args: ['playlist', '-w', 'party'], config });
       expect(test1.options.switches).to.deep.equal({ write: 'party' });
     });
 
     it('Should parse long form switches by name', () => {
-      const test1 = parser({ args: ['--update'], config });
+      const test1 = parser({ args: ['db', '--update'], config });
       const test2 = parser({ args: ['--recursive'], config });
       expect(test1.options.switches).to.include({ update: true });
       expect(test2.options.switches).to.include({ recursive: true });
@@ -73,13 +73,48 @@ describe('Options assignment', () => {
     });
 
     it('Should parse backup switch', () => {
-      expect(parser({ args: ['--backup'], config }).options.switches).to.include({ backup: true });
-      expect(parser({ args: ['-b'], config }).options.switches).to.include({ backup: true });
+      expect(parser({ args: ['db', '--backup'], config }).options.switches).to.include({
+        backup: true
+      });
+      expect(parser({ args: ['sync', '-b'], config }).options.switches).to.include({
+        backup: true
+      });
     });
 
     it('Should parse update switch alias', () => {
-      const test1 = parser({ args: ['-u'], config });
+      const test1 = parser({ args: ['db', '-u'], config });
       expect(test1.options.switches).to.include({ update: true });
+    });
+
+    it('Should refuse switches the command does not have, which it would ignore', () => {
+      const refusal = (...args) => {
+        try {
+          parser({ args, config });
+        } catch (err) {
+          return err.message;
+        }
+        return null;
+      };
+      expect(refusal('stats', '--dry-run')).to.equal(
+        "musicman stats does not take '--dry-run', its switches are --recursive --norecursive --files --format --fzf"
+      );
+      expect(refusal('stats', '-n')).to.match(/does not take '--dry-run'/);
+      expect(refusal('ui', '--files')).to.equal(
+        "musicman ui does not take '--files', it has no switches"
+      );
+      // mistyped, also where words are free text, and one given a value it does not take
+      expect(refusal('check', '--fix', '--dryrun', '--yes')).to.match(/does not take '--dryrun'/);
+      expect(refusal('search', '--shufle=1', 'Doors')).to.match(/does not take '--shufle'/);
+      expect(refusal('check', '--dry-run=true')).to.equal(
+        "musicman check does not take '--dry-run=', which takes no value"
+      );
+      expect(refusal('edit', 'artist=X', '--dry-run')).to.equal(null);
+    });
+
+    it('Should take everything after -- as words', () => {
+      const { options } = parser({ args: ['search', '--files', '--', '--fzf', 'Doors'], config });
+      expect(options.switches).to.deep.equal({ files: true });
+      expect(options.terms).to.deep.equal(['--fzf', 'Doors']);
     });
 
     it('Should parse exclusion output fields switch correctly', () => {

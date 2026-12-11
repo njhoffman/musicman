@@ -56,6 +56,30 @@ const checkFilterFields = (terms, config, command) => {
   }
 };
 
+/**
+ * Refuses switches the command does not have, which it would ignore: a --dry-run it does not know, or a
+ * mistyped one, would change files.
+ */
+const checkSwitches = ({ names, unknown }, command) => {
+  const own = command.switches || [];
+  const refused = [
+    ..._.map(_.difference(names, own), name => `--${name}`),
+    ..._.map(unknown, word => word.replace(/=.*$/, ''))
+  ][0];
+  if (!refused) {
+    return;
+  }
+  const known = own.includes(refused.slice(2));
+  const hint = known
+    ? 'which takes no value'
+    : own.length > 0
+      ? `its switches are ${_.map(own, name => `--${name}`).join(' ')}`
+      : 'it has no switches';
+  throw new Error(
+    `musicman ${command.name} does not take '${known ? `${refused}=` : refused}', ${hint}`
+  );
+};
+
 const parser = ({ args, currentSong, config }) => {
   const { baseDirectory } = config.mpd;
   const command = getCommand(args, currentSong);
@@ -77,7 +101,9 @@ const parser = ({ args, currentSong, config }) => {
   );
   // whether an argument named the target, or it is the command's default (or the playing song)
   const targetGiven = remainingArgs.length < args.length - (args[0] === command.name ? 1 : 0);
-  const options = { ...getOptions(remainingArgs, config, command.name), targetGiven };
+  const { options: parsed, given } = getOptions(remainingArgs, config, command.name);
+  checkSwitches(given, command);
+  const options = { ...parsed, targetGiven };
   checkFilterFields(options.terms, config, command);
   // commands that take only switches reject other words, e.g. sync push for sync --push
   if (command.terms === false && options.terms.length > 0) {

@@ -246,6 +246,7 @@ const searchLibrary = async ({
 /**
  * youtube --videos --review: the songs matching the terms whose videos are unsure, one at a time in fzf:
  * Enter keeps the video under the cursor or says that none is right, Ctrl-o plays it first, Esc stops.
+ * --dry-run only lists them.
  */
 const reviewVideos = async ({
   options,
@@ -267,6 +268,14 @@ const reviewVideos = async ({
     if (songs.length === 0) {
       logger.info('No videos to review');
       return { reviewed: { written: 0, rejected: 0, left: 0 } };
+    }
+    if (_.get(options, 'switches.dryRun')) {
+      _.each(songs, song => {
+        logger.info(`${song.artist} - ${song.title}`);
+        _.each(candidatesOf(db, song.id), video => logger.info(`  ${describeVideo(video)}`));
+      });
+      logger.info(`Dry run, ${songs.length} songs to review`);
+      return { reviewed: { written: 0, rejected: 0, left: songs.length } };
     }
     for (const [index, song] of songs.entries()) {
       const lines = [

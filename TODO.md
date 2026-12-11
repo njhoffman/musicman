@@ -704,7 +704,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       changes then fail their foreign key and only log. Each menu press is a run, and `youtube --videos` and
       `analyze` take hours. Never prune a run that is going (`runningRuns`), insert its row again when it is
       gone, and do not count menu presses against `history.keep`.
-- [~] **Unknown and unsupported switches are ignored, so `--dry-run` writes.** (p1) [bug] (added 2026-12-11)
+- [x] **Unknown and unsupported switches are ignored, so `--dry-run` writes.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:15)
       `edit t.mp3 title=X --dry-run` changes the file, and `check --fix --dryrun --yes` (a typo) would
       repair for real: `cli/lib/parser/options/switches.js` takes every switch for every command, and a
       mistyped one is a search term. Refuse a switch the command does not list and any other `--word`
