@@ -16,6 +16,9 @@ All notable changes to this project are documented in this file. The format is b
 - The value of a switch is no longer taken for the target when a file is called that (`playlist title:E -w
   a`), and `-w "Folder/Name"` makes the folder.
 - A switch without its value and an unknown `--format` are reported as one line, without a stack trace.
+- `edit` and the menu write only the fields assigned. They wrote every field back, so a rating given while
+  `edit` asked its question was lost.
+- `edit`, the menu and `sync --pull` say so when a file cannot be written.
 
 ## [1.132.0] - 2026-12-11
 

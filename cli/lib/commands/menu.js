@@ -21,7 +21,7 @@ const { spotifyContextOf, withShuffleSource } = require('../status/context.js');
 const { beginJournal, endJournal } = require('../history/journal.js');
 const { finishRun, startRun } = require('../utils/runs.js');
 const {
-  assignMetadata,
+  assignedFields,
   getFilteredFiles,
   saveMetadata,
   sortEditedFiles,
@@ -65,7 +65,10 @@ const writeSong =
     if (!song) {
       throw new Error(`Not found: ${file}`);
     }
-    saveMetadata([assignMetadata(assignments)(song)], config);
+    const [failed] = saveMetadata([assignedFields(assignments)(song)], config);
+    if (failed) {
+      throw failed.error;
+    }
     await updateLibraryFiles({ files: [currentPath(config)(file)], options: {}, config });
     const [[, after]] = await readSongs(config)([file]);
     const sorted = await sortFiles({ files: [currentPath(config)(file)], options: {}, config });

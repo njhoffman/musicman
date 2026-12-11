@@ -15,11 +15,26 @@ const {
   mergeAssignments
 } = require('../metadata.js');
 
-const saveMetadata = (files, config) => _.map([files], writeFiles(config));
+/**
+ * Writes the fields of [file, fields] pairs to their files. Returns the writes that failed, as
+ * { file, error } each.
+ */
+const saveMetadata = (files, config) =>
+  _.compact(
+    _.map(writeFiles(config)(files), (result, index) =>
+      result instanceof Error ? { file: files[index][0], error: result } : null
+    )
+  );
 
 const assignMetadata =
   assignments =>
   ([file, meta]) => [file, mergeAssignments(meta, assignments)];
+
+// [file, the fields assignments change] of [file, metadata], the other fields left as the file has them
+const assignedFields = assignments => song => {
+  const [file, meta] = assignMetadata(assignments)(song);
+  return [file, _.pick(meta, _.keys(assignments))];
+};
 
 // [file, parsed metadata], with raw id3 frames appended as a third element when withRaw is set
 const readFileMetadata = (files, fullMetadata) =>
@@ -179,6 +194,7 @@ const reportErrors = func => async args => {
 
 module.exports = {
   assignMetadata,
+  assignedFields,
   getFilteredFiles,
   libraryScanOptions,
   parseFileMetadata,

@@ -89,7 +89,7 @@ const {
   songsForFeatures
 } = require('../sync/features.js');
 const {
-  assignMetadata,
+  assignedFields,
   getFilteredFiles,
   saveMetadata,
   updateLibraryFiles
@@ -310,13 +310,18 @@ const pullMembership = async ({ config, plan, dryRun, confirm }) => {
     return { assignments, decide, tagged: 0 };
   }
   const songs = await getFilteredFiles({ options: {}, config }, files);
-  saveMetadata(
-    _.map(songs, ([file, meta]) => assignMetadata(assignments[file])([file, meta])),
+  const failed = saveMetadata(
+    _.map(songs, ([file, meta]) => assignedFields(assignments[file])([file, meta])),
     config
   );
+  _.each(failed, ({ file, error }) => logger.error(`Could not write ${file}: ${error.message}`));
+  if (failed.length > 0) {
+    process.exitCode = 1;
+  }
   await updateLibraryFiles({ files, options: {}, config });
-  logger.info(`Tagged ${files.length} songs from their Spotify playlists`);
-  return { assignments, decide, tagged: files.length };
+  const tagged = files.length - failed.length;
+  logger.info(`Tagged ${tagged} songs from their Spotify playlists`);
+  return { assignments, decide, tagged };
 };
 
 // songs in the targets without a Spotify id, each once though it belongs in several targets

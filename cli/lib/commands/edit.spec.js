@@ -8,14 +8,16 @@ describe('Edit Command', () => {
   let checkExistsStub;
   let confirmStub;
   let outputStub;
+  let errorStub;
   let editCommand;
 
   beforeEach(() => {
     getFilteredFilesStub = sinon.stub();
-    saveMetadataStub = sinon.stub();
+    saveMetadataStub = sinon.stub().returns([]);
     checkExistsStub = sinon.stub();
     confirmStub = sinon.stub();
     outputStub = sinon.stub();
+    errorStub = sinon.stub();
 
     // Default edit command for most tests (with isTest = true)
     editCommand = proxyquire('./edit.js', {
@@ -31,7 +33,7 @@ describe('Edit Command', () => {
       },
       '../utils/confirm.js': { confirm: confirmStub },
       // the command's progress lines go to a stub, not stdout, which mocha's reporter writes to
-      '../utils/logger.js': { info: sinon.stub() }
+      '../utils/logger.js': { info: sinon.stub(), error: errorStub }
     });
   });
 
@@ -62,7 +64,7 @@ describe('Edit Command', () => {
       checkExistsStub.returns(true);
       const mockFiles = [['file1.mp3', { artist: 'Old Artist' }]];
       getFilteredFilesStub.resolves(mockFiles);
-      saveMetadataStub.returns(true);
+      saveMetadataStub.returns([]);
 
       const result = await editCommand.func({
         target: '/path/file.mp3',
@@ -102,7 +104,7 @@ describe('Edit Command', () => {
       ];
       getFilteredFilesStub.resolves(mockFiles);
       confirmStub.resolves(true);
-      saveMetadataStub.returns(true);
+      saveMetadataStub.returns([]);
 
       const result = await editCommandNonTest.func({
         target: '/path/dir',
@@ -208,7 +210,7 @@ describe('Edit Command', () => {
 
       getFilteredFilesStub.onFirstCall().resolves(mockFiles);
       getFilteredFilesStub.onSecondCall().resolves(savedFiles);
-      saveMetadataStub.returns(true);
+      saveMetadataStub.returns([]);
 
       await editCommand.func({
         target: '/path/file.mp3',
@@ -217,6 +219,26 @@ describe('Edit Command', () => {
       });
 
       expect(outputStub.calledOnce).to.be.true;
+    });
+
+    it('should write only the fields assigned, and fail when a file cannot be written', async () => {
+      checkExistsStub.returns(true);
+      const mockFiles = [['file1.mp3', { artist: 'Old', mood: 'Calm', rating: '4.0' }]];
+      getFilteredFilesStub.resolves(mockFiles);
+      saveMetadataStub.returns([{ file: 'file1.mp3', error: new Error('read-only') }]);
+      const exitCode = process.exitCode;
+      const result = await editCommand.func({
+        target: '/path/file1.mp3',
+        options: { assignments: { mood: ['+Hot'] } },
+        config: mockConfig
+      });
+      expect(saveMetadataStub.firstCall.args[0]).to.deep.equal([
+        ['file1.mp3', { mood: ['Hot', 'Calm'] }]
+      ]);
+      expect(process.exitCode).to.equal(1);
+      process.exitCode = exitCode;
+      expect(errorStub.firstCall.args[0]).to.equal('Could not write file1.mp3: read-only');
+      expect(result.failed).to.deep.equal(['file1.mp3']);
     });
 
     it('should only show the differences in a dry run, without asking', async () => {

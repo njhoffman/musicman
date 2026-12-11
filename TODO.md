@@ -730,10 +730,10 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `cli/lib/parser/options/assignments.js:7`: `video_url=https://www.youtube.com/watch?v=ID` writes
       `.../watch?v`, `title=12" Mix` writes `12 Mix`. Split at the first `=`, and strip only a pair of
       quotes around the value.
-- [~] **`edit` and the menu report success when the write failed.** (p2) [bug] (added 2026-12-11) Both drop
+- [x] **`edit` and the menu report success when the write failed.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26) Both drop
       the Errors `saveMetadata` returns (`cli/lib/commands/edit.js:44`, `commands/menu.js:68`): a read only
       file keeps its tags, exit 0. Log each, set the exit code, throw in the menu.
-- [~] **`edit` writes every library field back.** (p2) [bug] (added 2026-12-11) `mergeAssignments`
+- [x] **`edit` writes every library field back.** (p2) [bug] (added 2026-12-11) (done 2026-12-11 12:26) `mergeAssignments`
       (`cli/lib/metadata/write.js:87`) returns all the fields read before the question, so a rating or tag
       set while it waits is reverted, and POPM's play counter is reset. Write the assigned fields only,
       reading the file again for `+` and `-`.
