@@ -67,6 +67,23 @@ const writeManifest = (config, manifest) => {
 };
 
 /**
+ * Marks the tracks of manifest that were imported (importedAt) in the manifest as it is now, which a
+ * pull or the page may have added tracks to since it was read.
+ */
+const markImported = (config, manifest) => {
+  const current = readManifest(config);
+  const importedAt = new Map(
+    _.map(_.filter(manifest.tracks, 'importedAt'), track => [track.trackId, track.importedAt])
+  );
+  _.each(_.get(current, 'tracks'), track => {
+    if (!track.importedAt && importedAt.has(track.trackId)) {
+      track.importedAt = importedAt.get(track.trackId);
+    }
+  });
+  return writeManifest(config, current || manifest);
+};
+
+/**
  * Adds tracks of the sync plan's pull lists (by track id) to the download manifest, with the targets
  * and tags sync --pull would give them, keeping the tracks already in it. Returns the track ids added,
  * and those not in any pull list (unknown).
@@ -110,4 +127,11 @@ const downloadStatus = config => {
   );
 };
 
-module.exports = { addToManifest, buildManifest, downloadStatus, filterTags, writeManifest };
+module.exports = {
+  addToManifest,
+  buildManifest,
+  downloadStatus,
+  filterTags,
+  markImported,
+  writeManifest
+};

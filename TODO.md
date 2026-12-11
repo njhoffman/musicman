@@ -833,12 +833,12 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **A timed out POST to Spotify is sent again.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46) `cli/lib/spotify/api.js:74`
       retries any method, so tracks Spotify did add come twice (no exact duplicates on 2026-12-11). Retry a
       POST only after a 429, or read the playlist first.
-- [~] **One failed ReccoBeats request loses the whole `sync --features` run.** (p3) [bug] (added 2026-12-11)
+- [x] **One failed ReccoBeats request loses the whole `sync --features` run.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46)
       Tags are written only after all lookups (`cli/lib/sync/features.js:66`). Retry, and write per batch.
-- [~] **`sync --export` stays broken after it was stopped.** (p3) [bug] (added 2026-12-11) Links are made in
+- [x] **`sync --export` stays broken after it was stopped.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46) Links are made in
       `stage/` before `export.json` is written, and the next run fails on them with EEXIST (`applyExport`,
       `cli/lib/sync/localFiles.js`). Remove a target before linking it.
-- [~] **`sync --import` overwrites tracks added to the manifest meanwhile.** (p3) [bug] (added 2026-12-11)
+- [x] **`sync --import` overwrites tracks added to the manifest meanwhile.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46)
       It writes back the manifest it read at its start, so what a pull or the page adds during a long import
       is gone. Read it again, and set only `importedAt`.
 - [x] **The Spotify token file is written in place.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46) A reader during another

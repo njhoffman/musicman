@@ -419,6 +419,8 @@ const applyExport = (exported, { uploadDirectory, previous = {}, now = new Date(
   const staged = exported.staged ? exported.staged.pending : [];
   const sourceOf = _.fromPairs(_.map(exported.songs, song => [song.name, song.file]));
   _.each(staged, name => {
+    // an export that was stopped leaves links export.json does not know of
+    fs.rmSync(path.join(stageDir, name), { force: true });
     linkOrCopy(sourceOf[name], path.join(stageDir, name));
     counts.staged += 1;
   });

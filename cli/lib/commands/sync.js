@@ -34,7 +34,7 @@ const { mirrorToPhone } = require('../sync/phone.js');
 const { membershipChanges } = require('../sync/membership.js');
 const { pushPlan } = require('../sync/push.js');
 const { smartFile } = require('../smart/presets.js');
-const { buildManifest, writeManifest } = require('../sync/pull.js');
+const { buildManifest, markImported, writeManifest } = require('../sync/pull.js');
 const { downloadedFiles, manifestPath, readManifest } = require('../sync/download.js');
 const {
   importDownloads,
@@ -887,7 +887,7 @@ const recoverInterrupted = async ({ config, manifest, beets }) => {
     });
     const recovered = recoverImports({ db, config, manifest, stale });
     if (recovered.length > 0) {
-      writeManifest(config, manifest);
+      markImported(config, manifest);
       logger.info(
         `Finished ${recovered.length} downloads an interrupted import moved into the library ` +
           '(marked imported, undo history pointed at them)'
@@ -986,7 +986,7 @@ const runImport = async ({ credentials, fetchImpl, config, dryRun, confirm }) =>
     }
     let database = null;
     if (!dryRun) {
-      writeManifest(config, manifest);
+      markImported(config, manifest);
       const added = [];
       const databaseStart = new Date();
       database = await updateDatabase(db, {
@@ -1078,14 +1078,22 @@ const runFeatures = async ({ config, dryRun, refresh, confirm, fetchImpl = fetch
       return { features: { songs: 0 } };
     }
     const startedAt = new Date();
+    let unasked = new Set();
     const found = await fetchFeatures(_.map(songs, 'trackId'), {
       fetchImpl,
       onBatch: (done, total) =>
-        logger.progress(progressBar({ done, total, startedAt, label: 'Looking up' }))
+        logger.progress(progressBar({ done, total, startedAt, label: 'Looking up' })),
+      onFail: (err, ids) => {
+        unasked = new Set(ids);
+        logger.progressDone();
+        logger.warn(
+          `${err.message}: ${ids.length} songs not looked up, run musicman sync --features again for them`
+        );
+      }
     });
     logger.progressDone();
     const known = _.filter(songs, ({ trackId }) => found.has(trackId));
-    const unknown = _.reject(songs, ({ trackId }) => found.has(trackId));
+    const unknown = _.reject(songs, ({ trackId }) => found.has(trackId) || unasked.has(trackId));
     logger.info(`ReccoBeats knows ${known.length} of them, not ${unknown.length}`);
     if (dryRun || known.length === 0) {
       return { features: { songs: songs.length, found: known.length, written: 0, dryRun } };
@@ -1103,13 +1111,19 @@ const runFeatures = async ({ config, dryRun, refresh, confirm, fetchImpl = fetch
     known.forEach(({ path: songPath, trackId }, i) => {
       const file = path.join(baseDirectory, songPath);
       const { custom, standard } = featureWrites(found.get(trackId), fields, now);
-      const result = updateTags(
-        {
-          userDefinedText: _.map(custom, ({ name, value }) => ({ description: name, value })),
-          ...standard
-        },
-        file
-      );
+      let result;
+      try {
+        result = updateTags(
+          {
+            userDefinedText: _.map(custom, ({ name, value }) => ({ description: name, value })),
+            ...standard
+          },
+          file
+        );
+      } catch (err) {
+        // e.g. moved since it was looked up
+        result = err;
+      }
       if (result instanceof Error) {
         failed.push({ file: songPath, error: result.message });
       } else {

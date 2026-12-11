@@ -50,26 +50,60 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
  * The audio features of Spotify track ids, as a Map of track id to the ReccoBeats item (tracks it does
- * not know are left out). onBatch(done, total) after each request.
+ * not know are left out). onBatch(done, total) after each request. A request that fails is sent again up
+ * to retries times; onFail(err, the ids not looked up) then keeps what was found, else it throws.
  */
 const fetchFeatures = async (
   ids,
-  { fetchImpl = fetch, baseUrl = reccoBeatsUrl, pause = pauseMs, onBatch = _.noop } = {}
+  {
+    fetchImpl = fetch,
+    baseUrl = reccoBeatsUrl,
+    pause = pauseMs,
+    retries = 3,
+    onBatch = _.noop,
+    onFail = null
+  } = {}
 ) => {
+  const askOnce = async batch => {
+    const res = await fetchImpl(`${baseUrl}/audio-features?ids=${batch.join(',')}`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(30000)
+    });
+    if (!res.ok) {
+      throw Object.assign(new Error(`ReccoBeats audio-features failed (${res.status})`), {
+        refused: res.status < 500 && res.status !== 429
+      });
+    }
+    return res.json();
+  };
+  const ask = async batch => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await askOnce(batch);
+      } catch (err) {
+        if (err.refused || attempt >= retries) {
+          throw err;
+        }
+        await wait(pause * 4 ** (attempt + 1));
+      }
+    }
+  };
   const found = new Map();
   const batches = _.chunk(_.uniq(ids), batchSize);
   for (const [i, batch] of batches.entries()) {
     if (i > 0 && pause > 0) {
       await wait(pause);
     }
-    const res = await fetchImpl(`${baseUrl}/audio-features?ids=${batch.join(',')}`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(30000)
-    });
-    if (!res.ok) {
-      throw new Error(`ReccoBeats audio-features failed (${res.status})`);
+    let body;
+    try {
+      body = await ask(batch);
+    } catch (err) {
+      if (!onFail) {
+        throw err;
+      }
+      onFail(err, _.flatten(batches.slice(i)));
+      break;
     }
-    const body = await res.json();
     _.each(body.content || [], item => {
       const id = trackIdOfHref(item.href);
       if (id) {

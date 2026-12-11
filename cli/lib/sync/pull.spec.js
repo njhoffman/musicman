@@ -8,6 +8,7 @@ const {
   buildManifest,
   downloadStatus,
   filterTags,
+  markImported,
   writeManifest
 } = require('./pull.js');
 
@@ -131,6 +132,19 @@ describe('Sync Pull Manifest', () => {
       expect(entry).to.include({ trackId: ids2.a, name: 'Song A' });
       expect(entry.targets).to.deep.equal(['Study']);
       expect(entry.tags).to.deep.equal({ context: ['Study'] });
+    });
+
+    it('should mark imported tracks in a manifest that was added to meanwhile', () => {
+      const conf = withDownloads();
+      addToManifest(conf, plan, [ids2.a]);
+      const atStart = read();
+      addToManifest(conf, plan, [ids2.b]);
+      atStart.tracks[0].importedAt = '2026-12-11T00:00:00.000Z';
+      markImported(conf, atStart);
+      expect(read().tracks.map(t => [t.trackId, t.importedAt])).to.deep.equal([
+        [ids2.a, '2026-12-11T00:00:00.000Z'],
+        [ids2.b, undefined]
+      ]);
     });
 
     it('should keep the tracks already in the manifest, imported ones included', () => {

@@ -79,10 +79,49 @@ describe('Audio features (ReccoBeats)', () => {
     expect(found.has(ids[0])).to.equal(false);
     expect(found.get(ids[1])).to.include({ energy: 0.764 });
     const failing = async () => ({ ok: false, status: 503 });
-    await fetchFeatures([idA], { fetchImpl: failing }).then(
+    await fetchFeatures([idA], { fetchImpl: failing, pause: 0 }).then(
       () => expect.fail('should reject'),
       err => expect(err.message).to.equal('ReccoBeats audio-features failed (503)')
     );
+  });
+
+  it('should ask again when a request fails, and keep what it found when it goes on failing', async () => {
+    const ids = Array.from({ length: 45 }, (_, i) => `${i}`.padStart(22, 'X'));
+    let calls = 0;
+    const answers = async url => ({
+      ok: true,
+      json: async () => ({
+        content: new URL(url).searchParams
+          .get('ids')
+          .split(',')
+          .map(id => item(id))
+      })
+    });
+    const flaky = async url => {
+      calls += 1;
+      if (calls === 1) {
+        throw new Error('fetch failed');
+      }
+      return calls < 4 ? answers(url) : { ok: false, status: 500 };
+    };
+    expect((await fetchFeatures(ids, { fetchImpl: flaky, pause: 0 })).size).to.equal(45);
+    calls = 2;
+    const failures = [];
+    const found = await fetchFeatures(ids, {
+      fetchImpl: flaky,
+      pause: 0,
+      onFail: (err, left) => failures.push([err.message, left.length])
+    });
+    expect(found.size).to.equal(40);
+    expect(failures).to.deep.equal([['ReccoBeats audio-features failed (500)', 5]]);
+    // refused for good is not asked again
+    calls = 0;
+    const refusing = async () => {
+      calls += 1;
+      return { ok: false, status: 400 };
+    };
+    await fetchFeatures([idA], { fetchImpl: refusing, pause: 0, onFail: () => {} });
+    expect(calls).to.equal(1);
   });
 
   it('should pick the songs with a Spotify id and no features yet, skipping ids it missed before', () => {

@@ -317,6 +317,27 @@ describe('Local files export', () => {
       });
     });
 
+    it('should go on after an export that was stopped before it wrote its state', () => {
+      const one = write('one.mp3', 'one');
+      const songs = [{ file: one, path: 'one.mp3', name: 'A - One.mp3' }];
+      const staged = {
+        id: 'p1',
+        name: 'P',
+        total: 1,
+        added: [],
+        pending: ['A - One.mp3'],
+        stray: []
+      };
+      applyExport(exportOf(songs, staged), { uploadDirectory: upload });
+      fs.rmSync(path.join(upload, 'export.json'), { force: true });
+      const counts = applyExport(exportOf(songs, staged), {
+        uploadDirectory: upload,
+        previous: {}
+      });
+      expect(counts).to.include({ staged: 1 });
+      expect(ino(path.join(upload, 'stage', 'A - One.mp3'))).to.equal(ino(one));
+    });
+
     it('should link a replaced library file again, remove songs no longer exported, and empty stage/', () => {
       const one = write('one.mp3', 'one');
       const two = write('two.mp3', 'two');
