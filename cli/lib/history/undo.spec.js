@@ -197,6 +197,68 @@ describe('Undo History', () => {
     expect(db.prepare('SELECT count(*) AS n FROM tag_changes').get().n).to.equal(2);
   });
 
+  it('should count menu presses apart from the other runs', () => {
+    [
+      ['r1', 'edit'],
+      ['m1', 'menu'],
+      ['m2', 'menu'],
+      ['m3', 'menu']
+    ].forEach(([id, command]) => {
+      begin(id, command);
+      updateTags({ TIT2: id }, file('testFile01.mp3'));
+      endJournal();
+    });
+    expect(pruneHistory(db, 2)).to.equal(1);
+    expect(_.map(listHistory(db), 'id').sort()).to.deep.equal(['m2', 'm3', 'r1']);
+  });
+
+  it('should keep the changes of a long run that newer runs outnumber', () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-runs-'));
+    const short = id => {
+      const journal = begin(id);
+      journal.keep = 1;
+      journal.directory = directory;
+      updateTags({ TIT2: id }, file('testFile02.mp3'));
+      endJournal();
+    };
+    fs.writeFileSync(
+      path.join(directory, 'long.json'),
+      JSON.stringify({ id: 'long', status: 'running', pid: process.pid })
+    );
+    begin('long');
+    updateTags({ TIT2: 'Long' }, file('testFile01.mp3'));
+    endJournal();
+    ['r1', 'r2', 'r3'].forEach(short);
+    expect(_.map(listHistory(db), 'id').sort()).to.deep.equal(['long', 'r3']);
+    // ended, it is as old as it is
+    fs.rmSync(path.join(directory, 'long.json'));
+    short('r4');
+    expect(_.map(listHistory(db), 'id')).to.deep.equal(['r4']);
+    fs.rmSync(directory, { recursive: true });
+  });
+
+  it('should rank a run by its last change, so a long one is not old when it ends', () => {
+    ['long', 'r1', 'r2'].forEach(id => {
+      begin(id);
+      updateTags({ TIT2: id }, file('testFile01.mp3'));
+      endJournal();
+    });
+    db.prepare(
+      "INSERT INTO changes (at, host, kind, run_id) VALUES ('2099-01-01T00:00:00.000Z', 'h', 'tag', 'long')"
+    ).run();
+    pruneHistory(db, 2);
+    expect(_.map(listHistory(db), 'id').sort()).to.deep.equal(['long', 'r2']);
+  });
+
+  it('should record on when its run was pruned meanwhile', () => {
+    begin('r1');
+    updateTags({ TIT2: 'First' }, file('testFile01.mp3'));
+    db.prepare("DELETE FROM history_runs WHERE id = 'r1'").run();
+    updateTags({ TIT2: 'Second' }, file('testFile01.mp3'));
+    endJournal();
+    expect(run('r1')).to.include({ files: 1 });
+  });
+
   describe('Spotify matches', () => {
     const trackId = '0Q7a3AbWpEr162RRDyz5u6';
     const songId = name => db.prepare('SELECT id FROM songs WHERE path = ?').get(name).id;

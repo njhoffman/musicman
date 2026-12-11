@@ -14,6 +14,9 @@ All notable changes to this project are documented in this file. The format is b
 - A tag write that is cut off (killed, disk full, power loss) no longer destroys the song: the new file is
   written beside it and replaces it once it is whole. A song another program changed meanwhile is left
   alone.
+- A run that takes hours (`youtube --videos`, `analyze`) keeps its undo history when many others end
+  meanwhile, and menu presses are counted apart from `history.keep`, so they no longer push out the other
+  runs.
 
 ## [1.131.2] - 2026-12-11
 

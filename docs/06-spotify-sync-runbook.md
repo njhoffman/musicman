@@ -368,7 +368,8 @@ musicman sync --backup            # mirrors mpd.baseDirectory to backup.director
 
 Every run that changes something records the tag frames it replaced and the Spotify tracks it added or removed,
 and accepting or rejecting in review (`sync --review`, `musicman ui`) also the Spotify match rows it changed
-(the last `history.keep` runs, 50). The History tab of `musicman ui` lists and undoes the page's own runs.
+(the last `history.keep` runs, 50, and as many menu presses; a run still going is always kept). The History
+tab of `musicman ui` lists and undoes the page's own runs.
 
 ```sh
 musicman undo                     # list recent runs with changes (also --list)

@@ -699,7 +699,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       an Error returned). `keepingFrames` writes twice, holding the unknown frames in memory, and nothing
       notices a file sleeve or beets changed since it was read. Write a temporary file beside it, fsync,
       check mtime and size, rename.
-- [~] **A long run loses its undo history once 50 newer runs end.** (p1) [bug] (added 2026-12-11) `pruneHistory`
+- [x] **A long run loses its undo history once 50 newer runs end.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:13) `pruneHistory`
       (`cli/lib/history/journal.js:285`) keeps the newest 50 runs, also dropping one still going; its later
       changes then fail their foreign key and only log. Each menu press is a run, and `youtube --videos` and
       `analyze` take hours. Never prune a run that is going (`runningRuns`), insert its row again when it is

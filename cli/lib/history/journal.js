@@ -4,6 +4,7 @@ const NodeId3 = require('node-id3');
 
 const { openDatabase } = require('../db/database.js');
 const logger = require('../utils/logger.js');
+const { runningRuns } = require('../utils/runs.js');
 const {
   fieldChanges,
   libraryPath,
@@ -12,7 +13,8 @@ const {
   songIdentity
 } = require('./changes.js');
 
-// runs whose changes are kept for undo, older ones are removed when a run finishes
+// runs whose changes are kept for undo (and as many menu presses), older ones are removed when a run
+// finishes
 const defaultKeep = 50;
 
 // the run being recorded: { id, command, args, startedAt, db, ownDb, created }
@@ -85,6 +87,8 @@ const beginJournal = ({ run, config, db }) => {
     backupDirectory: _.get(config, 'db.backupDirectory'),
     db: db || null,
     ownDb: !db,
+    // where the runs are archived, which tells the ones still going
+    directory: run.directory || null,
     created: false,
     keep: _.get(config, 'history.keep', defaultKeep),
     // the change log needs the library fields; a journal without them (some tests) records no changes
@@ -93,12 +97,13 @@ const beginJournal = ({ run, config, db }) => {
   return active;
 };
 
-// the database of the active run, with its history_runs row created on first use
+// the database of the active run, with its history_runs row, made again should an older build running
+// meanwhile have pruned it
 const journalDb = () => {
   if (!active.db) {
     active.db = openDatabase(active.dbPath, { backupDirectory: active.backupDirectory });
   }
-  if (!active.created) {
+  if (!active.db.prepare('SELECT 1 FROM history_runs WHERE id = ?').get(active.id)) {
     active.db
       .prepare(
         `INSERT OR IGNORE INTO history_runs (id, command, args, started_at) VALUES (?, ?, ?, ?)`
@@ -109,8 +114,8 @@ const journalDb = () => {
         JSON.stringify(active.args || []),
         active.startedAt.toISOString()
       );
-    active.created = true;
   }
+  active.created = true;
   return active.db;
 };
 
@@ -281,23 +286,43 @@ const recordUndo = undoneId => {
   });
 };
 
-// removes the runs beyond the newest keep, with their changes
-const pruneHistory = (db, keep = defaultKeep) =>
-  db
+/**
+ * Removes the runs beyond the newest keep, with their changes, never the ones still going (running, their
+ * ids). Menu presses, a run each, are counted apart, so they push out no other run. A run is as new as
+ * its last tag change, so one that took hours is not old the moment it ends.
+ */
+const pruneHistory = (db, keep = defaultKeep, { running = [] } = {}) => {
+  const old = db
     .prepare(
-      `DELETE FROM history_runs WHERE id NOT IN
-         (SELECT id FROM history_runs ORDER BY started_at DESC, id DESC LIMIT ?)`
+      `WITH last AS (SELECT run_id, MAX(at) AS at FROM changes GROUP BY run_id),
+         ranked AS (
+           SELECT h.id, ROW_NUMBER() OVER (
+             PARTITION BY h.command = 'menu'
+             ORDER BY MAX(h.started_at, COALESCE(last.at, '')) DESC, h.id DESC
+           ) AS place
+           FROM history_runs h LEFT JOIN last ON last.run_id = h.id
+         )
+       SELECT id FROM ranked WHERE place > ?`
     )
-    .run(keep).changes;
+    .all(keep);
+  const remove = db.prepare('DELETE FROM history_runs WHERE id = ?');
+  return _.sumBy(
+    _.reject(old, ({ id }) => running.includes(id)),
+    ({ id }) => remove.run(id).changes
+  );
+};
 
 // stops recording: prunes old runs and closes the database the journal opened
 const endJournal = () => {
   if (!active) {
     return;
   }
-  const { db, ownDb, created, keep } = active;
+  const { id, db, ownDb, created, keep, directory } = active;
   if (db && created) {
-    safely('the history pruning', () => pruneHistory(db, keep));
+    safely('the history pruning', () => {
+      const others = directory ? _.map(runningRuns(directory), 'id') : [];
+      pruneHistory(db, keep, { running: [id, ...others] });
+    });
   }
   if (db && ownDb) {
     db.close();
