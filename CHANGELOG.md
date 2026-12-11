@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.139.0] - 2026-12-11
+
 ### Changed
 
 - --help follows one layout for every command (help-format v1): `NAME SUB - summary`, then Usage,
@@ -2548,7 +2550,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.138.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.139.0...HEAD
+[1.139.0]: https://github.com/njhoffman/musicman/compare/v1.138.0...v1.139.0
 [1.138.0]: https://github.com/njhoffman/musicman/compare/v1.137.0...v1.138.0
 [1.137.0]: https://github.com/njhoffman/musicman/compare/v1.136.0...v1.137.0
 [1.136.0]: https://github.com/njhoffman/musicman/compare/v1.135.0...v1.136.0
