@@ -96,7 +96,7 @@ const clearFooter = () => {
 // the first one, then one each 5% further on, or a minute after the last; null when this one is not due.
 // The percent is the message's own (progressBar), else done/total; a message with neither goes by time
 const plainProgress = (message, last, now = Date.now()) => {
-  const text = stripAnsi(message).replace(/[━─]+/g, '').replace(/ {2,}/g, '  ').trim();
+  const text = stripAnsi(message).replace(/[━─]+/g, '').replace(/\s+/g, ' ').trim();
   const percent = text.match(/(\d+)%/);
   const count = text.match(/(\d+)\/(\d+)/);
   let step = null;
@@ -131,7 +131,6 @@ const progress = (message, { isTTY = process.stderr.isTTY, now = Date.now() } = 
   const due = plainProgress(message, lastPlain, now);
   if (due) {
     lastPlain = due;
-    // eslint-disable-next-line no-use-before-define
     log(levelIndex('info'), due.text);
   }
   return due && due.text;
