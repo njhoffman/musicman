@@ -18,6 +18,7 @@ All notable changes to this project are documented in this file. The format is b
 - Songs whose title starts with `-` get their notification.
 - A tag just taken off stays in the open tags menu, to be put back.
 - An empty value in the details editor of the menu takes the tag off.
+- Commands whose output is closed early (`| head`) end quietly, or finish when they change something.
 
 ## [1.132.1] - 2026-12-11
 

@@ -861,7 +861,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **Command line mistakes show as "Unhandled Rejection".** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:26) `view -i` (no
       value) and `view --format=xml` (`cli/lib/cli.js`, switches parsed outside the `try`). Have
       `parseSwitches` say which switch needs a value.
-- [~] **Closing a pipe early is an unhandled error.** (p3) [bug] (added 2026-12-11) `musicman view DIR
+- [x] **Closing a pipe early is an unhandled error.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:46) `musicman view DIR
       --format=csv | head -1` prints `write EPIPE`, and a command that writes stops halfway with its report
       left running. Exit quietly, or go on without output when the run is archived.
 - [~] **An empty section in `~/.musicmanrc.yml` crashes every command.** (p3) [bug] (added 2026-12-11)

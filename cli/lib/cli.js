@@ -17,6 +17,7 @@ const { archives, finishRun, runsDirectory, startRun } = require('./utils/runs.j
 const { beginJournal, endJournal } = require('./history/journal.js');
 const { autoBackup } = require('./db/index.js');
 const { publishPaths } = require('./utils/paths.js');
+const { survivePipes } = require('./utils/pipes.js');
 const { smartFile } = require('./smart/presets.js');
 const { version } = require('../../package.json');
 
@@ -30,6 +31,9 @@ const sharePaths = config => {
     logger.warn(`Could not write paths.json: ${err.message}`);
   }
 };
+
+// the command that runs is archived: it changes something
+let changing = false;
 
 const run = async givenArgs => {
   let args = givenArgs;
@@ -111,6 +115,7 @@ const run = async givenArgs => {
     : null;
   // commands that change something back up the database first, once per db.backupInterval, and record
   // their tag and Spotify changes for musicman undo
+  changing = Boolean(run);
   if (run) {
     beginJournal({ run, config });
     const backup = autoBackup(config);
@@ -151,6 +156,8 @@ const run = async givenArgs => {
     }
   }
 };
+
+survivePipes({ busy: () => changing });
 
 run(process.argv.slice(2));
 
