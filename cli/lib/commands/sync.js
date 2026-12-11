@@ -61,6 +61,7 @@ const {
 } = require('../output/review.js');
 const { unsortedFolder } = require('../beets/sort.js');
 const { beetsLayouts } = require('../beets/layout.js');
+const { noteMissing } = require('../discography/summary.js');
 const { formatClock, formatWait, progressBar } = require('../output/progress.js');
 const {
   backupColors,
@@ -598,6 +599,10 @@ const runPlan = async ({
 }) => {
   const db = openSyncLibrary(config);
   try {
+    // a pull fetches what is missing: how much of the wanted artists' albums is, too
+    if (pull) {
+      await noteMissing(db, config);
+    }
     // sync.ignorePlaylist is refreshed too, its tracks are left out of the pull list
     const playlistIds = _.compact([
       ..._.map(playlistTargets(config), 'id'),

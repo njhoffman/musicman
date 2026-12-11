@@ -12,6 +12,7 @@ const { pickWithFzf } = require('../output/fzf.js');
 const { renderColumns } = require('../output/render.js');
 const { confirm: confirmPrompt } = require('../utils/confirm.js');
 const logger = require('../utils/logger.js');
+const { noteMissing } = require('../discography/summary.js');
 const { runningRuns, runsDirectory } = require('../utils/runs.js');
 
 const fileSize = file => (fs.existsSync(file) ? fs.statSync(file).size : 0);
@@ -314,7 +315,8 @@ const dbCommand = async ({
     }
     const stats = getStats(db, config.db.path);
     outputDbStats(stats);
-    return { stats };
+    const missing = await noteMissing(db, config);
+    return { stats, ...(missing ? { missing } : {}) };
   } finally {
     db.close();
   }

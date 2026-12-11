@@ -18,6 +18,10 @@ week (`--refresh` asks again).
 An album is in the library when a song in an album's folder carries its MusicBrainz release group id, or its title when
 the songs carry no such id. Songs of it that are only there as singles do not count, but are told next to it.
 
+`musicman sync --pull` and `musicman db` start with how much is missing, from the answers kept (asking MusicBrainz
+nothing), e.g. `notice: 28 albums across 15 artists are not imported yet; 3 artists not looked up yet (musicman
+discography --fzf)`. Artists never looked up are counted until `musicman discography` looks them up.
+
 ## Artists to look into
 
 `--suggest` lists the artists of the singles in the library (songs a beets path rule without `$album` files), by how

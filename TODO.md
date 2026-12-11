@@ -362,7 +362,7 @@ Reviewed: 2026-12-11
 - [ ] **`download` command.** (p2) [feature] (added 2026-11-01) search Spotify for artists and albums, pick results (fzf), add them to
       the manifest, fetch them with spotDL (see the next item), and import them (the `import` command above), with
       the grouping guess.
-- [~] **`download --missing`.** (p2) [feature] (added 2026-11-01) scan the library for albums of wanted artists that are not in it and
+- [x] **`download --missing`.** (p2) [feature] (added 2026-11-01) (done 2026-12-11 17:47) scan the library for albums of wanted artists that are not in it and
       suggest them (`musicman discography` does, since 1.126.0; left is the notice at the start). An artist with their own folder (`.../Artists/<artist>/`) means their full catalogue is wanted.
       Cache the Spotify discographies so the check is quick, and say at the start of the command how much is
       missing, e.g. "notice: 28 albums across 15 artists are not imported yet".

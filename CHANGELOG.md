@@ -12,6 +12,9 @@ All notable changes to this project are documented in this file. The format is b
   (`Handpicked Indie Rock`, `Unsorted Singles`, ...), named after the genre folder of the grouping in the
   beets layout (`Downbeat & Chillout Singles`); `check --fix` writes it. Singles keeping the title of their
   own album are left alone.
+- `sync --pull` and `musicman db` start with how many albums of the artists with a directory of albums are
+  not imported yet, from the MusicBrainz answers `musicman discography` kept (asking nothing), and how many
+  artists were never looked up.
 
 ### Changed
 

@@ -21,28 +21,36 @@ const instrumental = /[([]instrumentals?[)\]]/i;
 
 const phrase = text => `"${`${text}`.replace(/[\\"]/g, '\\$&')}"`;
 
+// what offline lookups throw for an answer not kept
+const notKept = () => Object.assign(new Error('not looked up yet'), { notKept: true });
+
 /**
  * Asks MusicBrainz: artist(name) resolves to { id, name } or null, groups(artistId) to everything the artist
  * released (release groups), releases(groupId) to the official releases of one with their tracks. Answers are kept
- * for a week; refresh asks again.
+ * for a week; refresh asks again. offline asks nothing: an answer kept at any time is used, and one never
+ * kept rejects (notKept).
  */
-const createMusicBrainz = ({ db, refresh = false, json = jsonFetcher({ spacing, retries }) }) => {
+const createMusicBrainz = ({
+  db,
+  refresh = false,
+  offline = false,
+  json = jsonFetcher({ spacing, retries })
+}) => {
+  const days = offline ? 36500 : refresh ? 0 : cacheDays;
   const get = (path, params) =>
-    cached(
-      db,
-      `musicbrainz:${path}?${new URLSearchParams(params)}`,
-      refresh ? 0 : cacheDays,
-      async () => {
-        const body = await json(
-          `${root}/${path}?${new URLSearchParams({ ...params, fmt: 'json' })}`,
-          'MusicBrainz'
-        );
-        if (!body || body.error) {
-          throw new Error(`MusicBrainz: ${_.get(body, 'error', 'no answer')}`);
-        }
-        return body;
+    cached(db, `musicbrainz:${path}?${new URLSearchParams(params)}`, days, async () => {
+      if (offline) {
+        throw notKept();
       }
-    );
+      const body = await json(
+        `${root}/${path}?${new URLSearchParams({ ...params, fmt: 'json' })}`,
+        'MusicBrainz'
+      );
+      if (!body || body.error) {
+        throw new Error(`MusicBrainz: ${_.get(body, 'error', 'no answer')}`);
+      }
+      return body;
+    });
   const pages = async (path, params) => {
     const found = [];
     for (;;) {
