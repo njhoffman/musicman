@@ -23,6 +23,7 @@ const smartCommand = require('./smart.js');
 const youtubeCommand = require('./youtube.js');
 const musixmatchCommand = require('./musixmatch.js');
 const chartsCommand = require('./charts.js');
+const discographyCommand = require('./discography.js');
 const recommendCommand = require('./recommend.js');
 
 module.exports = [
@@ -53,5 +54,6 @@ module.exports = [
   youtubeCommand,
   musixmatchCommand,
   chartsCommand,
-  recommendCommand
+  recommendCommand,
+  discographyCommand
 ];

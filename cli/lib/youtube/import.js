@@ -164,7 +164,6 @@ const prepareVideos = async ({
   readVideo = readInfo,
   lookup = lookupRelease,
   find = findVideo,
-  version,
   onVideo = _.noop
 }) => {
   const imported = importedVideoIds(db);
@@ -183,7 +182,7 @@ const prepareVideos = async ({
         let lookupError = null;
         if (!guessed.album || !guessed.year) {
           try {
-            release = await lookup({ ...guessed, duration: info.duration }, { version });
+            release = await lookup({ ...guessed, duration: info.duration });
           } catch (err) {
             lookupError = err.message;
           }
@@ -304,10 +303,12 @@ module.exports = {
   downloadAndImport,
   downloadArgs,
   downloadFrames,
+  execOutput,
   importedVideoIds,
   libraryPaths,
   prepareVideos,
   readInfo,
+  runShown,
   sameSongs,
   videoIdFrame,
   videoIdOf,

@@ -56,11 +56,11 @@ describe('MusicBrainz release lookup', () => {
       ok: true,
       json: async () => ({ recordings: [recording(295000, [release('So Tonight', '1993')])] })
     });
-    const found = await lookupRelease(song, { fetchImpl, version: '1.2.3' });
+    const found = await lookupRelease(song, { fetchImpl });
     expect(found).to.deep.equal({ album: 'So Tonight', year: '1993' });
     const [url, { headers }] = fetchImpl.firstCall.args;
     expect(decodeURIComponent(url)).to.include('recording:"Fade Into You" AND artist:"Mazzy Star"');
-    expect(headers['User-Agent']).to.match(/^musicman\/1\.2\.3 /);
+    expect(headers['User-Agent']).to.equal('music-library-client/1.0');
 
     expect(await lookupRelease({ artist: '', title: 'x' }, { fetchImpl })).to.equal(null);
     const failing = sinon.stub().resolves({ ok: false, status: 500 });

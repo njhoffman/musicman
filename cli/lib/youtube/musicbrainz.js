@@ -9,8 +9,8 @@ const _ = require('lodash');
 
 const searchUrl = 'https://musicbrainz.org/ws/2/recording';
 
-// MusicBrainz asks clients to name themselves; no contact address
-const userAgent = version => `musicman/${version || '0'} ( https://github.com/njhoffman/musicman )`;
+// a generic client name: nothing of who runs it or where it lives goes to other services
+const userAgent = 'music-library-client/1.0';
 
 // a name for comparing: lower case, letters and digits only, without a parenthesized part
 const comparable = text =>
@@ -72,7 +72,7 @@ const wait = ms =>
  */
 const lookupRelease = async (
   { artist, title, duration },
-  { fetchImpl = fetch, version, retries = 2, retryMs = 1500, sleep = wait } = {}
+  { fetchImpl = fetch, retries = 2, retryMs = 1500, sleep = wait } = {}
 ) => {
   if (!artist || !title) {
     return null;
@@ -80,7 +80,7 @@ const lookupRelease = async (
   const query = `recording:${phrase(title)} AND artist:${phrase(artist)}`;
   const url = `${searchUrl}?fmt=json&limit=50&query=${encodeURIComponent(query)}`;
   const request = () =>
-    fetchImpl(url, { headers: { 'User-Agent': userAgent(version), Accept: 'application/json' } });
+    fetchImpl(url, { headers: { 'User-Agent': userAgent, Accept: 'application/json' } });
   let response = await request();
   for (let attempt = 0; response.status === 503 && attempt < retries; attempt += 1) {
     await sleep(retryMs);
@@ -93,4 +93,4 @@ const lookupRelease = async (
   return pickRelease(body.recordings || [], { artist, title, duration });
 };
 
-module.exports = { comparable, lookupRelease, pickRelease };
+module.exports = { comparable, lookupRelease, pickRelease, userAgent };

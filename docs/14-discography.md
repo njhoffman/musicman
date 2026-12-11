@@ -1,0 +1,29 @@
+# Missing albums
+
+```
+musicman discography Radiohead           # the studio albums by Radiohead the library lacks
+musicman discography                     # those of every artist with a directory of albums
+musicman discography --ep --live         # EPs and live albums too
+musicman discography Radiohead --fzf     # pick some to download
+musicman discography --fzf --dry-run     # only look the picked ones up on YouTube Music
+```
+
+What an artist released comes from MusicBrainz, by the artist id in the songs' tags, else by name. Compilations,
+remixes, soundtracks and unofficial releases are left out. Without an artist, the artists are those with a directory
+of full albums (`Artists/<artist>/album/`), and the first run takes a second or two for each; answers are kept for a
+week (`--refresh` asks again).
+
+An album is in the library when a song in an album's folder carries its MusicBrainz release group id, or its title when
+the songs carry no such id. Songs of it that are only there as singles do not count, but are told next to it.
+
+## Downloading
+
+With `--fzf`, Tab marks releases and Enter downloads them from YouTube Music, one after another:
+
+1. The album is searched for, and taken only when it has as many songs as an official release on MusicBrainz, in the
+   same order, with the same titles and lengths (within 10 seconds). Otherwise it is skipped, with a warning.
+2. Its songs are saved as mp3 (about 130 to 160 kbps at the source) in `<sync.downloadDirectory>/discography`, tagged
+   from MusicBrainz, with the grouping the artist's songs have as a hint for later.
+3. beets imports them as they are, as an album without ratings: `Unrated/<artist>/<year> - <album>/`.
+
+When a song cannot be downloaded the album is not imported; run it again and it goes on from there.

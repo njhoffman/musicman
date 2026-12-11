@@ -4,6 +4,7 @@ const os = require('os');
 const path = require('path');
 
 const { cached } = require('./store.js');
+const { userAgent } = require('../youtube/musicbrainz.js');
 const { artistNames } = require('../youtube/videos.js');
 
 /**
@@ -13,9 +14,8 @@ const { artistNames } = require('../youtube/videos.js');
  * for a while (store.js), and only artist and song names are sent.
  */
 
-const userAgent = 'musicman (music library manager)';
 const timeoutMs = 15000;
-const retries = 2;
+const defaultRetries = 2;
 // failures in a row after which a source is left out of the rest of the run
 const maxFailures = 3;
 const cacheDays = { song: 30, artist: 7 };
@@ -38,7 +38,13 @@ const lastfmKey = (env = process.env, read = fs.readFileSync) => {
 };
 
 // a function fetching JSON, its requests at least spacing ms apart, retried when the service is busy
-const jsonFetcher = ({ fetchImpl = fetch, sleep = wait, now = Date.now, spacing = 250 }) => {
+const jsonFetcher = ({
+  fetchImpl = fetch,
+  sleep = wait,
+  now = Date.now,
+  spacing = 250,
+  retries = defaultRetries
+}) => {
   let next = 0;
   return async (url, name) => {
     for (let attempt = 0; ; attempt += 1) {

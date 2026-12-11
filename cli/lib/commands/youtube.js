@@ -18,7 +18,6 @@ const {
 const { saveSearch, songIdAt } = require('../youtube/library.js');
 const { reviewVideos, searchLibrary } = require('./youtubeVideos.js');
 const logger = require('../utils/logger.js');
-const { version } = require('../../package.json');
 
 const dim = text => chalk.hex('#777788')(text);
 const label = (text, color) => chalk.hex(color)(text.padEnd(8));
@@ -116,7 +115,6 @@ const youtubeCommand = async ({
       config,
       beets,
       ids,
-      version,
       ..._.omitBy({ readVideo, lookup, find }, _.isUndefined),
       onVideo: (status, item) => {
         if (status === 'looking') {

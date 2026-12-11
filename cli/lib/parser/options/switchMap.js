@@ -262,6 +262,16 @@ module.exports = {
       return { limit: optionList[i + 1] };
     }
   },
+  ep: {
+    description: 'discography: EPs too',
+    alias: '-ep',
+    func: () => ({ ep: true })
+  },
+  live: {
+    description: 'discography: live albums too',
+    alias: '-lv',
+    func: () => ({ live: true })
+  },
   features: {
     description:
       'With sync, write audio features from ReccoBeats (tempo, key, energy, ...) to the songs with a Spotify id and none yet (--refresh: all)',

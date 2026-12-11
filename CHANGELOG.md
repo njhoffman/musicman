@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman discography ARTIST` lists the albums by an artist that the library lacks, with `--ep` and `--live` EPs and
+  live albums too; without an artist, those of every artist with a directory of albums. `--fzf` picks some to download
+  from YouTube Music and import as unrated albums.
+
+### Changed
+
+- Requests to MusicBrainz, ListenBrainz, Deezer and Last.fm name a generic client, no longer musicman's address.
+
 ## [1.125.1] - 2026-12-10
 
 ### Changed
