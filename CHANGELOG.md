@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.141.0] - 2026-12-11
+
 ### Added
 
 - `musicman completion bash`: commands, switches and their values, command words and settings, field names
@@ -2565,7 +2567,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.140.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.141.0...HEAD
+[1.141.0]: https://github.com/njhoffman/musicman/compare/v1.140.0...v1.141.0
 [1.140.0]: https://github.com/njhoffman/musicman/compare/v1.139.0...v1.140.0
 [1.139.0]: https://github.com/njhoffman/musicman/compare/v1.138.0...v1.139.0
 [1.138.0]: https://github.com/njhoffman/musicman/compare/v1.137.0...v1.138.0
