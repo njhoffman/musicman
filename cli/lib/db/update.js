@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { mapLimit } = require('../utils/promise.js');
 const { escape, globSync } = require('glob');
-const { excludedPaths } = require('./exclusions.js');
+const { excludedAudio, excludedPaths, setExcludedAudio } = require('./exclusions.js');
 
 const { audioHash: hashAudio } = require('../metadata/audioHash.js');
 const { readMetadataFull, parseMetadata } = require('../metadata/read.js');
@@ -188,7 +188,6 @@ const updateDatabase = async (
     ),
     movedByHash: db.prepare('SELECT id, path FROM songs WHERE audio_hash = ?'),
     // a copy taken out of the library is known by its audio (hashed below), and the copy kept by its path
-    excludedByHash: db.prepare('SELECT path FROM excluded_songs WHERE audio_hash = ?'),
     moveExcluded: db.prepare('UPDATE excluded_songs SET path = ? WHERE path = ?'),
     moveKept: db.prepare('UPDATE excluded_songs SET kept = ? WHERE kept = ?'),
     setHash: db.prepare('UPDATE songs SET audio_hash = ? WHERE id = ?'),
@@ -292,13 +291,14 @@ const updateDatabase = async (
     );
   };
 
+  const audioOfExcluded = excludedAudio(db);
   // the path of the one excluded song with this audio whose file went from there, else null
   const excludedAway = hash => {
     const away = _.filter(
-      hash ? statements.excludedByHash.all(hash) : [],
-      row => !fs.existsSync(path.join(baseDirectory, row.path))
+      hash ? _.keys(_.pickBy(audioOfExcluded, audio => audio === hash)) : [],
+      songPath => excluded.has(songPath) && !fs.existsSync(path.join(baseDirectory, songPath))
     );
-    return away.length === 1 ? away[0].path : null;
+    return away.length === 1 ? away[0] : null;
   };
 
   const writeSong = ({ file, rawTags, hash }) => {
@@ -325,6 +325,10 @@ const updateDatabase = async (
     const left = existing || moved ? null : excludedAway(hash);
     if (left) {
       statements.moveExcluded.run(file.path, left);
+      audioOfExcluded[file.path] = audioOfExcluded[left];
+      delete audioOfExcluded[left];
+      excluded.delete(left);
+      excluded.add(file.path);
       onFile('excluded', file.path, left);
       return;
     }
@@ -436,19 +440,24 @@ const updateDatabase = async (
 
   // the audio of excluded songs, so they are known again where they are moved
   if (!fileList) {
-    const unhashed = db.prepare('SELECT path FROM excluded_songs WHERE audio_hash IS NULL').all();
     const here = new Set(_.map(listed, relativePath));
-    const setExcluded = db.prepare('UPDATE excluded_songs SET audio_hash = ? WHERE path = ?');
+    const unhashed = _.filter(
+      [...excluded],
+      songPath => here.has(songPath) && !audioOfExcluded[songPath]
+    );
     await mapLimit(
-      _.filter(unhashed, row => here.has(row.path)),
-      async row => {
-        const audio = await hashOf(path.join(baseDirectory, row.path));
+      unhashed,
+      async songPath => {
+        const audio = await hashOf(path.join(baseDirectory, songPath));
         if (audio) {
-          setExcluded.run(audio, row.path);
+          audioOfExcluded[songPath] = audio;
         }
       },
       concurrency
     );
+  }
+  if (!_.isEqual(audioOfExcluded, excludedAudio(db))) {
+    setExcludedAudio(db, _.pick(audioOfExcluded, [...excludedPaths(db)]));
   }
 
   const summary = {

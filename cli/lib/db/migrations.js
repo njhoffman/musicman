@@ -264,9 +264,5 @@ module.exports = [
     value TEXT NOT NULL,
     fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
-  `,
-  // the audio of an excluded file that is still there, which finds it again once moved
-  `
-  ALTER TABLE excluded_songs ADD COLUMN audio_hash TEXT;
   `
 ];
