@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `musicman logs` lists the runs at once: it read 1.5 GB of reports, which took a minute. A report now keeps
+  the summary of a large result, not the whole of it.
+
 ## [1.132.0] - 2026-12-11
 
 ### Added

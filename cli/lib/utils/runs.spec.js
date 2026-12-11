@@ -9,6 +9,7 @@ const {
   finishRun,
   listRuns,
   pruneRuns,
+  readRun,
   runningRuns,
   runsDirectory,
   startRun
@@ -138,6 +139,24 @@ describe('Run archive', () => {
       fs.writeFileSync(path.join(directory, '20261018-100000-sync.json'), '{"id":"a"}');
       fs.writeFileSync(path.join(directory, '20261020-100000-sync.json'), 'not json');
       expect(listRuns(directory)).to.deep.equal([{ id: 'b' }, { id: 'a' }]);
+    });
+
+    it('should keep only the summary of a large result, and read no large one to list it', () => {
+      const plan = [{ add: Array(3).fill('x'.repeat(40 * 1024)) }];
+      const run = startRun({ command: 'sync', args: ['sync'], config });
+      const { result, summary } = finishRun(run, { config, result: { plan } });
+      expect(result).to.equal(undefined);
+      expect(summary).to.equal('plan: 3 to add, 0 to prune, 0 to pull');
+      expect(fs.statSync(run.reportFile).size).to.be.below(1024);
+      expect(listRuns(directory)[0]).to.include({ id: run.id, status: 'ok', summary });
+      // as written before
+      const old = { id: 'old', status: 'ok', exitCode: 0, result: { plan } };
+      fs.writeFileSync(
+        path.join(directory, '20200101-000000-sync.json'),
+        JSON.stringify(old, null, 2)
+      );
+      expect(listRuns(directory)[1]).to.deep.equal({ id: 'old', status: 'ok', exitCode: 0 });
+      expect(readRun(directory, '20200101-000000-sync')).to.deep.equal(old);
     });
 
     it('should be empty without a runs directory', () => {

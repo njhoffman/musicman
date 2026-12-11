@@ -4,6 +4,7 @@ const os = require('os');
 const path = require('path');
 
 const logger = require('./logger.js');
+const { runSummary } = require('../output/logs.js');
 
 // archived runs default to $XDG_STATE_HOME/musicman/logs, next to the Spotify login token
 const runsDirectory = (config, env = process.env) =>
@@ -71,6 +72,10 @@ const serializable = result => {
   }
 };
 
+// what a report keeps of a result: past this only its summary, since a sync's holds the whole plan
+// (tens of megabytes)
+const resultBytes = 64 * 1024;
+
 // oldest runs of command beyond keep, newest first by id
 const pruneRuns = (directory, command, keep) => {
   const ids = _.filter(
@@ -88,8 +93,8 @@ const pruneRuns = (directory, command, keep) => {
 };
 
 /**
- * Finishes an archived run: writes <id>.json with the command result (or error, or interrupted when
- * stopped by a signal), stops the run log,
+ * Finishes an archived run: writes <id>.json with a summary and the command result, unless it is large
+ * (or error, or interrupted when stopped by a signal), stops the run log,
  * and removes the command's runs beyond logger.archive.keep.
  */
 const finishRun = (
@@ -105,35 +110,68 @@ const finishRun = (
     seconds: (now - run.startedAt) / 1000,
     status: (interrupted && 'interrupted') || (error || exitCode ? 'failed' : 'ok'),
     exitCode: error && !exitCode ? 1 : exitCode,
-    error: error ? error.message : undefined,
-    result: serializable(result)
+    error: error ? error.message : undefined
   };
+  const kept = serializable(result);
+  report.summary = runSummary({ ...report, result: kept });
+  if (JSON.stringify(kept).length <= resultBytes) {
+    report.result = kept;
+  }
   logger.configureRunLog();
   fs.writeFileSync(run.reportFile, `${JSON.stringify(report, null, 2)}\n`);
   pruneRuns(run.directory, run.command, _.get(config, 'logger.archive.keep', 200));
   return report;
 };
 
-// reports of archived runs, newest first; unreadable reports are skipped
-const listRuns = directory => {
-  if (!fs.existsSync(directory)) {
-    return [];
+// a report written at the start of a run is small; a finished one carries the result and can be large
+const runningReportBytes = 64 * 1024;
+
+// ids of archived runs, newest first
+const runIds = directory =>
+  fs.existsSync(directory)
+    ? fs
+        .readdirSync(directory)
+        .filter(name => name.endsWith('.json'))
+        .map(name => name.slice(0, -'.json'.length))
+        .sort()
+        .reverse()
+    : [];
+
+// the report of one run, null when it cannot be read
+const readRun = (directory, id) => {
+  try {
+    return JSON.parse(fs.readFileSync(runFiles(directory, id).reportFile, 'utf8'));
+  } catch {
+    return null;
   }
-  return _.compact(
-    fs
-      .readdirSync(directory)
-      .filter(name => name.endsWith('.json'))
-      .sort()
-      .reverse()
-      .map(name => {
-        try {
-          return JSON.parse(fs.readFileSync(path.join(directory, name), 'utf8'));
-        } catch {
-          return null;
-        }
-      })
-  );
 };
+
+// a report without its result, read from the start of the file alone: older reports hold results of up
+// to 34 MB, which come last in them
+const readRunHead = (directory, id) => {
+  const fd = fs.openSync(runFiles(directory, id).reportFile, 'r');
+  try {
+    const start = Buffer.alloc(resultBytes);
+    const text = start.toString('utf8', 0, fs.readSync(fd, start, 0, resultBytes, 0));
+    const end = text.indexOf(',\n  "result":');
+    return end === -1 ? null : JSON.parse(`${text.slice(0, end)}}`);
+  } catch {
+    return null;
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
+// reports of archived runs, newest first, large ones without their result; unreadable ones are skipped
+const listRuns = directory =>
+  _.compact(
+    _.map(runIds(directory), id => {
+      const { size } = fs.statSync(runFiles(directory, id).reportFile);
+      return size > runningReportBytes
+        ? readRunHead(directory, id) || readRun(directory, id)
+        : readRun(directory, id);
+    })
+  );
 
 // whether a process runs: signal 0 checks without sending anything; EPERM is a process of another user
 const processRuns = pid => {
@@ -145,8 +183,6 @@ const processRuns = pid => {
   }
 };
 
-// a report written at the start of a run is small; a finished one carries the result and can be large
-const runningReportBytes = 64 * 1024;
 // how long a running report without a pid (reports written before the pid was added) counts as running
 const noPidHours = 24;
 
@@ -192,7 +228,9 @@ module.exports = {
   finishRun,
   listRuns,
   pruneRuns,
+  readRun,
   runFiles,
+  runIds,
   runningRuns,
   runsDirectory,
   startRun

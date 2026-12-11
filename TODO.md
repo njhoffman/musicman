@@ -718,22 +718,22 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       A live menu's first rows are joined with `|` (`cli/lib/menu/rofi.js`, `liveRows`) but only captions
       have it replaced; a playlist named `Chill | Vibes` in the play order hint adds a row and shifts every
       button after it. Replace it in the whole row, or use a control character as the separator.
-- [ ] **`musicman logs` reads 1.5 GB of run reports.** (p1) [perf] (added 2026-12-11) `listRuns`
+- [x] **`musicman logs` reads 1.5 GB of run reports.** (p1) [perf] (added 2026-12-11) (done 2026-12-11 12:22) `listRuns`
       (`cli/lib/utils/runs.js:118`) parses every report; 64.7 s and 2 GB of memory for 770 of them on
       2026-12-11, once per cursor move in `logs --fzf`. The sync reports hold the whole plan (up to 34 MB).
       Store counts, parse only the run asked for, and shrink or prune the old ones.
-- [ ] **A rating out of range or not a number erases the rating.** (p2) [bug] (added 2026-12-11) `musicman
+- [~] **A rating out of range or not a number erases the rating.** (p2) [bug] (added 2026-12-11) `musicman
       45` (for 4.5), `musicman 8` or `rating=abc` writes 0 (`cli/lib/parser/options/assignments.js:11`,
       `toRating` in `metadata/write.js`); with several files, to all of them. Refuse anything but half steps
       from 0 to `rating.max`, and escape the dot of the pattern (`4:5` passes).
-- [ ] **`field=value` is cut at a second `=`, and loses its double quotes.** (p2) [bug] (added 2026-12-11)
+- [~] **`field=value` is cut at a second `=`, and loses its double quotes.** (p2) [bug] (added 2026-12-11)
       `cli/lib/parser/options/assignments.js:7`: `video_url=https://www.youtube.com/watch?v=ID` writes
       `.../watch?v`, `title=12" Mix` writes `12 Mix`. Split at the first `=`, and strip only a pair of
       quotes around the value.
-- [ ] **`edit` and the menu report success when the write failed.** (p2) [bug] (added 2026-12-11) Both drop
+- [~] **`edit` and the menu report success when the write failed.** (p2) [bug] (added 2026-12-11) Both drop
       the Errors `saveMetadata` returns (`cli/lib/commands/edit.js:44`, `commands/menu.js:68`): a read only
       file keeps its tags, exit 0. Log each, set the exit code, throw in the menu.
-- [ ] **`edit` writes every library field back.** (p2) [bug] (added 2026-12-11) `mergeAssignments`
+- [~] **`edit` writes every library field back.** (p2) [bug] (added 2026-12-11) `mergeAssignments`
       (`cli/lib/metadata/write.js:87`) returns all the fields read before the question, so a rating or tag
       set while it waits is reverted, and POPM's play counter is reset. Write the assigned fields only,
       reading the file again for `+` and `-`.
@@ -769,12 +769,12 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `pushSong` (`cli/lib/sync/song.js:131`) asks `cachedIn` for the library's track id only, so another
       release (same ISRC) in the playlist is not seen; `syncPlan` does see it. 383 such pairs on 2026-12-11,
       from whatever cause. Compare by ISRC.
-- [ ] **MPD closing a connection mid command freezes the notify daemon.** (p2) [bug] (added 2026-12-11)
+- [~] **MPD closing a connection mid command freezes the notify daemon.** (p2) [bug] (added 2026-12-11)
       Nothing rejects a pending command when the socket ends, and only the connect has a time limit
       (`mpdCommand`, `cli/lib/player/players.js`), so the bar, notification or scrobble queue waiting for it
       stops until a restart, with nothing logged. Reject the queued handlers on close, and time each command
       out.
-- [ ] **playerctl ended by a signal is never started again.** (p2) [bug] (added 2026-12-11) `cli/lib/notify/notification.js:419`
+- [~] **playerctl ended by a signal is never started again.** (p2) [bug] (added 2026-12-11) `cli/lib/notify/notification.js:419`
       takes `code === null` for a stop, so Spotify notifications and scrobbles end until the daemon
       restarts. Return only when `stopped`.
 - [ ] **The menu waits for Spotify's Web API before it opens.** (p2) [perf] (added 2026-12-11) `draw` awaits
@@ -789,17 +789,17 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [ ] **The smart playlist builder loses its draft on a colon in free text.** (p2) [bug] (added 2026-12-11)
       `re:stacks` as a word throws from `service.preview` outside the loop's `try`
       (`cli/lib/smart/builder.js:186`). Tell the error and go back to the draft.
-- [ ] **`GET //` ends `musicman ui`.** (p2) [bug] (added 2026-12-11) `new URL(req.url, ...)` is outside the
+- [~] **`GET //` ends `musicman ui`.** (p2) [bug] (added 2026-12-11) `new URL(req.url, ...)` is outside the
       `try` and before the origin check (`cli/lib/ui/server.js`, `createHandler`), so any web page with an
       image at that address can stop it, even during a repair. Parse it inside.
-- [ ] **`musicman ui` leaks open files, and dies on one it cannot read.** (p2) [bug] (added 2026-12-11)
+- [~] **`musicman ui` leaks open files, and dies on one it cannot read.** (p2) [bug] (added 2026-12-11)
       `createReadStream().pipe(res)` (`cli/lib/ui/server.js:85`, `105`, `122`) leaves the file open when the
       browser aborts (20 aborted requests, 20 open files), and an error on opening ends the process. Use
       `stream.pipeline`.
-- [ ] **`musicman youtube` takes any 11 letter word for a video id.** (p2) [bug] (added 2026-12-11)
+- [~] **`musicman youtube` takes any 11 letter word for a video id.** (p2) [bug] (added 2026-12-11)
       `youtube bruce springsteen` looks up the video `springsteen` and drops the rest
       (`cli/lib/youtube/links.js:6`). Take bare ids only when every term is an id or url.
-- [ ] **A switch's value that is also a file name becomes the target.** (p2) [bug] (added 2026-12-11)
+- [~] **A switch's value that is also a file name becomes the target.** (p2) [bug] (added 2026-12-11)
       `getTarget` (`cli/lib/parser/target.js:15`) looks through the raw arguments: where a folder `a`
       exists, `playlist title:E -w a` writes over `default.m3u`. Parse the switches first. Also make the
       folder of a `-w "Folder/Name"` that does not exist, as documented.

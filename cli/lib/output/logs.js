@@ -27,9 +27,13 @@ const countsText = (counts, names) =>
 
 /**
  * Short summary of what a run did, from the result its command returned: Spotify match counts,
- * database update counts, the number of edited files, and so on. Empty when nothing is known.
+ * database update counts, the number of edited files, and so on (reports keep it). Empty when nothing is
+ * known.
  */
 const runSummary = report => {
+  if (_.isString(report.summary)) {
+    return report.summary;
+  }
   const result = _.get(report, 'result') || {};
   const summary = result.summary || {};
   if (report.error) {

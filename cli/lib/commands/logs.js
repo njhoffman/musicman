@@ -6,7 +6,7 @@ const { emitFormatted } = require('../output/emit.js');
 const { outputFormat } = require('../output/formats.js');
 const { previewCommand } = require('../output/fzf.js');
 const { outputRun, outputRunList, runOneline, runRecords } = require('../output/logs.js');
-const { listRuns, runFiles, runsDirectory } = require('../utils/runs.js');
+const { listRuns, readRun, runFiles, runIds, runsDirectory } = require('../utils/runs.js');
 const logger = require('../utils/logger.js');
 
 // long output goes through $PAGER (less -R) on a terminal, straight to stdout otherwise
@@ -34,36 +34,35 @@ const page = (
   }
 };
 
-// the run a term names: latest, a full id, or the newest run whose id starts with it
-const findRun = (reports, term) => {
-  if (term === 'latest') {
-    return reports[0];
-  }
-  return _.find(reports, { id: term }) || _.find(reports, ({ id }) => id.startsWith(term));
-};
+// the id a term names: latest, a full id, or the newest one that starts with it
+const findRun = (ids, term) =>
+  term === 'latest'
+    ? ids[0]
+    : _.find(ids, id => id === term) || _.find(ids, id => id.startsWith(term));
 
 // logs: list archived runs (logs sync lists one command); logs <id | id prefix | latest>: show one
 const logsCommand = async ({ options, config, pager = page }) => {
   const directory = runsDirectory(config);
-  const reports = listRuns(directory);
   const terms = options.terms || [];
   // required here, the command list includes this command
   const commandNames = _.map(require('./index.js'), 'name');
   const runTerm = _.find(terms, term => !commandNames.includes(term));
 
   if (runTerm) {
-    const report = findRun(reports, runTerm);
+    const id = findRun(runIds(directory), runTerm);
+    const report = id ? readRun(directory, id) : null;
     if (!report) {
       logger.error(`No archived run matches '${runTerm}', see musicman logs`);
       process.exitCode = 1;
       return { report: null };
     }
-    const { logFile } = runFiles(directory, report.id);
+    const { logFile } = runFiles(directory, id);
     const log = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '';
     pager(outputRun(report, log));
     return { report, logFile };
   }
 
+  const reports = listRuns(directory);
   const filter = _.intersection(terms, commandNames);
   const shown =
     filter.length > 0 ? _.filter(reports, ({ command }) => filter.includes(command)) : reports;
