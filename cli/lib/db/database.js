@@ -1,4 +1,5 @@
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 
@@ -75,7 +76,52 @@ const copyBeforeMigrating = (db, { directory, version, target, now = new Date() 
  * backupDirectory (db.backupDirectory; .musicman next to the database without it).
  * WAL mode lets the notify daemon and the cli use the database at the same time.
  */
-const openDatabase = (dbPath, { backupDirectory } = {}) => {
+// whether this code runs from a git checkout (the repo worked on) rather than a published build
+const inCheckout = directory => {
+  for (let dir = path.resolve(directory); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, '.git'))) {
+      return true;
+    }
+    if (path.dirname(dir) === dir) {
+      return false;
+    }
+  }
+};
+
+const inTemporary = (file, temporary) => {
+  const real = target => {
+    try {
+      return fs.realpathSync(target);
+    } catch {
+      return path.resolve(target);
+    }
+  };
+  return real(file).startsWith(`${real(temporary)}${path.sep}`);
+};
+
+/**
+ * Throws instead of migrating a database that has data, outside the temporary folder, from a git checkout:
+ * that is the live database, and the installed build stops working on a schema newer than it knows.
+ * MUSICMAN_MIGRATE=1 allows it.
+ */
+const guardMigration = ({ dbPath, version, target, codeDirectory, temporary, env }) => {
+  if (
+    version > 0 &&
+    env.MUSICMAN_MIGRATE !== '1' &&
+    inCheckout(codeDirectory) &&
+    !inTemporary(dbPath, temporary)
+  ) {
+    throw new Error(
+      `Not migrating ${dbPath} from schema ${version} to ${target} with the code of a git checkout: ` +
+        'the installed musicman would stop working on it. Use the installed build, or set MUSICMAN_MIGRATE=1'
+    );
+  }
+};
+
+const openDatabase = (
+  dbPath,
+  { backupDirectory, codeDirectory = __dirname, temporary = os.tmpdir(), env = process.env } = {}
+) => {
   const inMemory = dbPath === ':memory:';
   if (!inMemory) {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -87,13 +133,17 @@ const openDatabase = (dbPath, { backupDirectory } = {}) => {
     db.exec('PRAGMA journal_mode = WAL');
     db.exec('PRAGMA foreign_keys = ON');
     migrate(db, migrations, {
-      before: (version, target) =>
-        inMemory ||
+      before: (version, target) => {
+        if (inMemory) {
+          return;
+        }
+        guardMigration({ dbPath, version, target, codeDirectory, temporary, env });
         copyBeforeMigrating(db, {
           directory: backupDirectory || path.join(path.dirname(dbPath), '.musicman'),
           version,
           target
-        })
+        });
+      }
     });
   } catch (err) {
     db.close();

@@ -206,6 +206,50 @@ describe('Database', () => {
       fs.rmSync(root, { recursive: true, force: true });
     });
 
+    describe('from a git checkout', () => {
+      // the code of a checkout (a .git above it), and a temporary folder the database is not in
+      const checkout = () => {
+        fs.mkdirSync(path.join(root, 'repo', '.git'), { recursive: true });
+        fs.mkdirSync(path.join(root, 'repo', 'cli', 'lib', 'db'), { recursive: true });
+        fs.mkdirSync(path.join(root, 'elsewhere'), { recursive: true });
+        return {
+          codeDirectory: path.join(root, 'repo', 'cli', 'lib', 'db'),
+          temporary: path.join(root, 'elsewhere'),
+          env: {}
+        };
+      };
+
+      it('should refuse to migrate a database with data outside the temporary folder', () => {
+        oldDatabase();
+        expect(() => open(checkout())).to.throw(
+          /Not migrating .* from schema 5 .*MUSICMAN_MIGRATE=1/
+        );
+        expect(read(file, 'PRAGMA user_version').user_version).to.equal(5);
+        expect(fs.existsSync(path.join(root, '.musicman'))).to.equal(false);
+      });
+
+      it('should migrate with MUSICMAN_MIGRATE=1, in the temporary folder, or from a build', () => {
+        oldDatabase();
+        open({ ...checkout(), env: { MUSICMAN_MIGRATE: '1' } });
+        expect(read(file, 'PRAGMA user_version').user_version).to.equal(target);
+        fs.rmSync(file);
+        fs.rmSync(path.join(root, '.musicman'), { recursive: true });
+        oldDatabase();
+        open({ ...checkout(), temporary: root });
+        expect(read(file, 'PRAGMA user_version').user_version).to.equal(target);
+        fs.rmSync(file);
+        fs.rmSync(path.join(root, '.musicman'), { recursive: true });
+        oldDatabase();
+        open({ ...checkout(), codeDirectory: path.join(root, 'elsewhere') });
+        expect(read(file, 'PRAGMA user_version').user_version).to.equal(target);
+      });
+
+      it('should create a new database', () => {
+        open(checkout());
+        expect(read(file, 'PRAGMA user_version').user_version).to.equal(target);
+      });
+    });
+
     it('should save the database as it was, then migrate it, once', () => {
       oldDatabase();
       open({ backupDirectory: backups });

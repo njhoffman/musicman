@@ -27,6 +27,8 @@ A single spec: `NODE_ENV=test npx mocha --no-config --require ./test/setup.js li
 
 - Never run dev code against the live database (`db.path` in `~/.musicmanrc.yml`): opening it migrates the
   schema and breaks the installed build. Read it with `sqlite3 "file:...?mode=ro"`; test with temp databases.
+  `openDatabase` refuses to migrate a database with data outside the temporary folder from a git
+  checkout (`MUSICMAN_MIGRATE=1` allows it).
 - CommonJS only (`.js`, no `"type": "module"`); ESM-only dependencies load with `require()` and `.default`.
 - Config is loaded explicitly with `loadConfig()` from `musicman-common/config` (always `~/.musicmanrc.yml`);
   nothing reads config on require, tests pass configs in.

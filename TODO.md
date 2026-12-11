@@ -897,7 +897,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [ ] **Show podcast episodes.** (p3) [feature] (added 2026-12-11) Both Spotify players give no track for an
       episode, so the bar is empty, the menu says nothing plays and cannot seek. Give its title, show and
       position, left out of tags, scrobbles and the library.
-- [ ] **Guard the live database from repo code.** (p3) [feature] (added 2026-12-11) The scripts that ran it
+- [x] **Guard the live database from repo code.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 13:00) The scripts that ran it
       are gone (1.131.2), but `node lib/cli.js` from the working tree still opens and migrates it. Have
       `openDatabase` refuse to migrate an existing database from a git checkout, unless it is in the
       temporary folder.

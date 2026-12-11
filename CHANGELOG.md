@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- musicman run from a git checkout refuses to migrate a database outside the temporary folder (the live
+  one), so the installed build keeps working; `MUSICMAN_MIGRATE=1` allows it.
+
 ### Changed
 
 - The pre-commit hook checks what is staged, with prettier and eslint; unused tooling files are gone.
