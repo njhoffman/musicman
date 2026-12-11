@@ -2,17 +2,14 @@ const _ = require('lodash');
 
 const { completionModel } = require('./model.js');
 const { renderZsh } = require('./zsh.js');
+const { withHelp } = require('../commands/describe.js');
 
 const renderers = { zsh: renderZsh };
 const shells = _.keys(renderers);
 
 // handled before the config loads like --help, listed with the commands in help
-const completionCommand = {
-  name: 'completion',
-  description:
-    'Print a shell completion script: musicman completion zsh > ~/.zsh/completions/_musicman',
-  usage: `musicman completion <${shells.join(' | ')}>`
-};
+// its help is in commands/helpText.js
+const completionCommand = withHelp({ name: 'completion' });
 
 /**
  * The completion script when args are musicman completion <shell>, otherwise null. library() gives what

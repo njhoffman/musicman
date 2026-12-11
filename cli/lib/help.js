@@ -1,159 +1,202 @@
 const _ = require('lodash');
-const chalk = require('chalk').default;
+const { Chalk } = require('chalk');
 
 const commands = require('./commands/index.js');
+const { program, switchText } = require('./commands/describe.js');
 const switchMap = require('./parser/options/switchMap.js');
 const globalSwitches = require('./parser/options/globalSwitches.js');
 const { manpageCommand } = require('./manpage.js');
 const { completionCommand } = require('./completion/index.js');
+const { askedFor, colorLevel, helpWidth, wantsHelp } = require('./helpCache.js');
 
-const helpArgs = ['--help', '-h'];
-const versionArgs = ['--version', '-V'];
+/**
+ * --help in the layout of help-format v1: line 1 NAME [SUB] - summary, then Usage, Description, Commands,
+ * Arguments, Switches, Examples and See also, each heading at column 0 and its body indented 2. The text is
+ * the same with and without color; it wraps to the width of an fzf preview, the terminal, or 80.
+ */
 
-// chalk drops the colors when the output is not a terminal
-const heading = text => chalk.hex('#8888FF').bold(text);
-const commandName = text => chalk.hex('#55BBDD')(text);
-const switchName = text => chalk.hex('#7FB8A8')(text);
-const placeholder = text => chalk.hex('#A0A8C8')(text);
+// a label column wider than this puts its description on the next line
+const maxLabelWidth = 28;
 
-const switchLabel = text => switchName(text.replace(/<[^>]+>/g, placeholder));
+const allCommands = () => [...commands, completionCommand, manpageCommand];
 
-// narrower than this, wrapping would leave a word or two a line: the terminal wraps it instead
-const minTextWidth = 20;
+const painters = level => {
+  const chalk = new Chalk({ level });
+  const accent = text => chalk.hex('#55BBDD')(text);
+  const dim = text => chalk.dim(text);
+  return {
+    heading: text => chalk.bold(text),
+    accent,
+    dim,
+    // UPPERCASE placeholders (NAME, FILTER, RUN_ID) dim, the rest of the label in the accent color
+    label: text =>
+      text
+        .split(/((?<!-)\b[A-Z][A-Z0-9_]*\b(?: \.\.\.)?)/)
+        .map((part, i) => (i % 2 ? dim(part) : accent(part)))
+        .join(''),
+    /**
+     * The wrapped lines of a description, its closing parenthesis (allowed values, the default) dim,
+     * also where it wraps.
+     */
+    lines: lines => {
+      const match = lines.join(' ').match(/\([^()]*\)$/);
+      if (!match) {
+        return lines;
+      }
+      let offset = 0;
+      return _.map(lines, line => {
+        const from = Math.max(match.index - offset, 0);
+        offset += line.length + 1;
+        return from >= line.length ? line : `${line.slice(0, from)}${dim(line.slice(from))}`;
+      });
+    }
+  };
+};
 
-// lines of at most width characters; a word too long for a line breaks after its commas (a list of
-// values), one with none stays whole; no width (piped output) leaves one line
+// lines of at most width characters; a word longer than a line stays whole on its own
 const wrapText = (text, width) => {
-  if (!width || width < minTextWidth || text.length <= width) {
+  if (text.length <= width) {
     return [text];
   }
   const lines = [];
   let line = '';
   _.each(_.compact(text.split(/\s+/)), word => {
-    const pieces = word.length > width ? word.split(/(?<=,)/) : [word];
-    _.each(pieces, (piece, i) => {
-      const separator = line && i === 0 ? ' ' : '';
-      if (line && line.length + separator.length + piece.length > width) {
-        lines.push(line);
-        line = piece;
-      } else {
-        line = `${line}${separator}${piece}`;
-      }
-    });
+    if (line && line.length + 1 + word.length > width) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
   });
   return [...lines, line];
 };
 
-// a heading line: wrapped under a small indent, its label painted
-const titled = (label, paint, text, width) => {
-  const lines = _.flatMap(`${label}${text}`.split('\n'), line =>
-    wrapText(line, width ? width - 2 : null).map((part, i) => (i > 0 ? `  ${part}` : part))
-  );
-  return lines.join('\n').replace(label, () => paint(label));
-};
+const section = (title, lines, paint) => [paint.heading(`${title}:`), ...lines];
 
-// padded by the plain text, escape codes have no width; descriptions wrap to their column
-const columns = (rows, paint, width) => {
-  const labelWidth = _.max(_.map(rows, ([left]) => left.length)) || 0;
-  const indent = ' '.repeat(labelWidth + 4);
-  return _.map(rows, ([left, right]) => {
-    const text = wrapText(right, width ? width - indent.length : null).join(`\n${indent}`);
-    return `  ${paint(left)}${' '.repeat(labelWidth - left.length)}  ${text}`;
-  }).join('\n');
-};
-
-// a command's own wording replaces the description shared by every command with the switch
-const switchRows = (names, overrides = {}) =>
-  _.map(names, name => {
-    const { alias, value, description: shared } = switchMap[name] || globalSwitches[name];
-    const description = overrides[name] || shared;
-    return value
-      ? [`--${name}=<${value}>, ${alias} <${value}>`, description]
-      : [`--${name}, ${alias}`, description];
-  });
-
-// overview of every command and switch
-const generalHelp = (version, width) =>
-  [
-    titled(
-      `musicman ${version}`,
-      chalk.bold,
-      ': mp3 library manager for MPD, beets, and Spotify',
-      width
-    ),
-    '',
-    titled(
-      'Usage:',
-      heading,
-      ' musicman [command] [target] [field:value ...] [field=value ...] [switches]',
-      width
-    ),
-    '',
-    heading('Commands (view when none is given):'),
-    columns(
-      _.map([...commands, completionCommand, manpageCommand], ({ name, description }) => [
-        name,
-        description
-      ]),
-      commandName,
-      width
-    ),
-    '',
-    heading('Filters and assignments:'),
-    columns(
-      [
-        [
-          'field:value',
-          'only files whose field contains value (~field:value excludes, field: means empty)'
-        ],
-        [
-          'rating:4.5',
-          'rating 4.5 or higher, rating:3-4 for a range, a bare number filters ratings'
-        ],
-        [
-          'field=value',
-          'assign a value (edit), field=a,b for multi value fields, +a,-b to add or remove'
-        ]
-      ],
-      placeholder,
-      width
-    ),
-    '',
-    heading('Switches:'),
-    columns(switchRows([..._.keys(switchMap), ..._.keys(globalSwitches)]), switchLabel, width)
-  ].join('\n');
-
-// one command's usage and the switches it uses
-const commandHelp = (command, width) =>
-  [
-    titled(`musicman ${command.name}`, chalk.bold, `: ${command.description}`, width),
-    '',
-    titled('Usage:', heading, ` ${command.usage}`, width),
-    ...(_.size(command.wordHelp) > 0
-      ? ['', heading('Words:'), columns(_.toPairs(command.wordHelp), placeholder, width)]
-      : []),
-    ...(command.switches && command.switches.length > 0
-      ? [
-          '',
-          heading('Switches:'),
-          columns(switchRows(command.switches, command.switchHelp), switchLabel, width)
-        ]
-      : [])
-  ].join('\n');
+// paragraphs at indent 2
+const paragraph = (text, width, paint = _.identity) =>
+  _.map(wrapText(text, width - 2), line => `  ${paint(line)}`);
 
 /**
- * Help or version text when args ask for it, otherwise null. With a command name before --help, that
- * command's help. Lines wrap to width, the terminal's; without one each entry stays on one line.
+ * A two-column table at indent 2: labels padded to one width, descriptions in one column, wrapped in it.
+ * A label wider than maxLabelWidth has its description start on the next line, in the column.
  */
-const helpOutput = (args, version, { width = null } = {}) => {
-  if (_.some(args, arg => versionArgs.includes(arg))) {
-    return version;
-  }
-  if (!_.some(args, arg => helpArgs.includes(arg))) {
-    return null;
-  }
-  const command = _.find([...commands, completionCommand, manpageCommand], { name: args[0] });
-  return command ? commandHelp(command, width) : generalHelp(version, width);
+const table = (rows, width, paint) => {
+  const fitting = _.filter(rows, ([label]) => label.length <= maxLabelWidth);
+  const labelWidth = _.max(_.map(fitting.length ? fitting : rows, ([label]) => label.length)) || 0;
+  const column = Math.min(labelWidth, maxLabelWidth) + 4;
+  const textWidth = Math.max(width - column, 20);
+  return _.flatMap(rows, ([label, text]) => {
+    const lines = paint.lines(wrapText(text, textWidth));
+    const head = `  ${paint.label(label)}`;
+    if (label.length > column - 4) {
+      return [head, ..._.map(lines, line => `${' '.repeat(column)}${line}`)];
+    }
+    return _.map(lines, (line, i) =>
+      i === 0
+        ? `${head}${' '.repeat(column - 2 - label.length)}${line}`
+        : `${' '.repeat(column)}${line}`
+    );
+  });
 };
 
-module.exports = { helpOutput };
+// a switch as the help writes it: short form first, a value as --name=VALUE
+const switchLabel = name => {
+  const { alias, value } = switchMap[name] || globalSwitches[name];
+  const placeholder = value ? `=${_.toUpper(value).replace(/\s+/g, '_')}` : '';
+  return `${alias}, --${name}${placeholder}`;
+};
+
+const switchRows = (names, command = null) =>
+  _.map(names, name => [switchLabel(name), switchText(name, command)]);
+
+const examples = (rows, width, paint) =>
+  _.flatMap(rows, ([line, text]) => [
+    `  ${paint.accent(line)}`,
+    ..._.map(wrapText(text, width - 6), part => `      ${part}`)
+  ]);
+
+const joinSections = sections => _.map(_.compact(sections), lines => lines.join('\n')).join('\n\n');
+
+/** One command's help. */
+const commandHelp = (command, { width, paint }) => {
+  const name = `${program.name} ${command.name}`;
+  return joinSections([
+    [`${paint.heading(name)} - ${command.description}`],
+    section(
+      'Usage',
+      _.map(command.usage, line => `  ${line}`),
+      paint
+    ),
+    command.details ? section('Description', paragraph(command.details, width), paint) : null,
+    _.size(command.commands)
+      ? section('Commands', table(_.toPairs(command.commands), width, paint), paint)
+      : null,
+    _.size(command.args) ? section('Arguments', table(command.args, width, paint), paint) : null,
+    section(
+      'Switches',
+      [
+        ...table(switchRows(command.switches || [], command), width, paint),
+        `  Global switches: ${program.name} --help`
+      ],
+      paint
+    ),
+    _.size(command.examples)
+      ? section('Examples', examples(command.examples, width, paint), paint)
+      : null,
+    _.size(command.seeAlso)
+      ? section('See also', paragraph(command.seeAlso.join(', '), width), paint)
+      : null
+  ]);
+};
+
+/** The top-level help: the commands by their summaries, the filters, the global switches. */
+const generalHelp = ({ width, paint }) =>
+  joinSections([
+    [`${paint.heading(program.name)} - ${program.summary}`],
+    section(
+      'Usage',
+      _.map(program.usage, line => `  ${line}`),
+      paint
+    ),
+    section(
+      'Commands',
+      table(
+        _.map(allCommands(), ({ name, description }) => [name, description]),
+        width,
+        paint
+      ),
+      paint
+    ),
+    section('Filters', table(program.filters, width, paint), paint),
+    section('Switches', table(switchRows(_.keys(globalSwitches)), width, paint), paint),
+    section('Examples', examples(program.examples, width, paint), paint),
+    [`Run ${program.name} COMMAND --help for details.`]
+  ]);
+
+/**
+ * Help or version text when args ask for it, otherwise null: CMD --help, CMD -h and help CMD give the
+ * command's help, --help alone or help alone the top-level one. An unknown command throws. env and
+ * columns (the terminal's) give the width and the color, isTTY too.
+ */
+const helpOutput = (args, version, { env = process.env, columns = null, isTTY } = {}) => {
+  if (_.some(args, arg => ['--version', '-V'].includes(arg))) {
+    return version;
+  }
+  if (!wantsHelp(args)) {
+    return null;
+  }
+  const width = helpWidth({ env, columns });
+  const paint = painters(colorLevel({ env, ...(_.isUndefined(isTTY) ? {} : { isTTY }) }));
+  const name = askedFor(args);
+  if (name === undefined) {
+    return generalHelp({ width, paint });
+  }
+  const command = _.find(allCommands(), { name });
+  if (!command) {
+    throw new Error(`Unknown command '${name}' (${program.name} --help lists them)`);
+  }
+  return commandHelp(command, { width, paint });
+};
+
+module.exports = { colorLevel, helpOutput, helpWidth, wantsHelp };

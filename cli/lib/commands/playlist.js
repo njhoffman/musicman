@@ -44,8 +44,6 @@ const playlistCommand = async ({ target, options, config }) => {
 
 module.exports = {
   name: 'playlist',
-  description: 'Write the files matching filters to an MPD playlist',
-  usage: 'musicman playlist [target] [field:value ...] [-w name]',
   switches: ['recursive', 'norecursive', 'write', 'files'],
   completes: ['paths', 'filters'],
   func: playlistCommand,

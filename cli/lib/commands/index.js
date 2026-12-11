@@ -1,3 +1,5 @@
+const _ = require('lodash');
+
 const viewCommand = require('./view.js');
 const editCommand = require('./edit.js');
 const playlistCommand = require('./playlist.js');
@@ -27,37 +29,42 @@ const chartsCommand = require('./charts.js');
 const scrobbleCommand = require('./scrobble.js');
 const discographyCommand = require('./discography.js');
 const recommendCommand = require('./recommend.js');
+const { withHelp } = require('./describe.js');
 
-module.exports = [
-  viewCommand,
-  editCommand,
-  playlistCommand,
-  statsCommand,
-  valuesCommand,
-  dbCommand,
-  searchCommand,
-  syncCommand,
-  sortCommand,
-  logsCommand,
-  undoCommand,
-  historyCommand,
-  menuCommand,
-  shuffleCommand,
-  spotifyCommand,
-  play,
-  add,
-  back,
-  saveCommand,
-  playerCommand,
-  smartCommand,
-  checkCommand,
-  statusCommand,
-  uiCommand,
-  analyzeCommand,
-  youtubeCommand,
-  musixmatchCommand,
-  chartsCommand,
-  recommendCommand,
-  discographyCommand,
-  scrobbleCommand
-];
+// each command with its help (helpText.js): description, usage, commands, args, examples, ...
+module.exports = _.map(
+  [
+    viewCommand,
+    editCommand,
+    playlistCommand,
+    statsCommand,
+    valuesCommand,
+    dbCommand,
+    searchCommand,
+    syncCommand,
+    sortCommand,
+    logsCommand,
+    undoCommand,
+    historyCommand,
+    menuCommand,
+    shuffleCommand,
+    spotifyCommand,
+    play,
+    add,
+    back,
+    saveCommand,
+    playerCommand,
+    smartCommand,
+    checkCommand,
+    statusCommand,
+    uiCommand,
+    analyzeCommand,
+    youtubeCommand,
+    musixmatchCommand,
+    chartsCommand,
+    recommendCommand,
+    discographyCommand,
+    scrobbleCommand
+  ],
+  withHelp
+);

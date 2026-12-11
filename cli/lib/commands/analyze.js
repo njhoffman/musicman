@@ -610,22 +610,7 @@ const defaultTarget = baseDirectory => baseDirectory;
 module.exports = {
   compactLog,
   name: 'analyze',
-  description:
-    'Analyse the library files with Essentia: tempo and key where missing, danceability, mood probabilities, and Discogs styles',
-  usage:
-    'musicman analyze [--refresh] [--limit N] [--dry-run] [--yes] | --restyle | --suggest-moods [--dry-run] [--yes] | --idle',
   switches: ['refresh', 'limit', 'dry-run', 'yes', 'idle', 'restyle', 'suggest-moods'],
-  switchHelp: {
-    limit: 'Analyse only the first N songs not analysed yet (a trial)',
-    idle: 'The background run (musicman-analyze timer): only when idle on AC power, stopping when busy',
-    refresh: 'Analyse every song again, not only the ones not analysed yet',
-    restyle:
-      'Pick the styles again from the stored scores (analyze.styles: min, relative, max, ignore), without analysing',
-    'suggest-moods':
-      'Suggest a mood for each analysed song from the moods given by hand, to es_mood_suggested (mood is never written)',
-    'dry-run': 'Show how many songs would be analysed and the time estimate, without analysing',
-    yes: 'Start without asking first'
-  },
   func: analyzeCommand,
   run: analyzeCommand,
   // a background run that will not analyse anything (busy, on battery, nothing left) is not archived

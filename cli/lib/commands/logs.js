@@ -87,13 +87,8 @@ const defaultTarget = baseDirectory => baseDirectory;
 module.exports = {
   page,
   name: 'logs',
-  description: 'List archived runs of commands that changed something, or show one run and its log',
-  usage: 'musicman logs [command | run id | latest] [--format=<format> | --fzf]',
   switches: ['format', 'fzf'],
   completes: ['commands', 'runs'],
-  wordHelp: {
-    latest: 'The newest run'
-  },
   words: ['latest'],
   func: logsCommand,
   defaultTarget,

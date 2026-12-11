@@ -4,14 +4,12 @@ const commands = require('./commands/index.js');
 const switchMap = require('./parser/options/switchMap.js');
 const globalSwitches = require('./parser/options/globalSwitches.js');
 const { completionCommand } = require('./completion/index.js');
+const { program, switchText, withHelp } = require('./commands/describe.js');
 
 /** The manpage, musicman(1), from the commands and switches: musicman manpage prints it, and every build has it. */
 
-const manpageCommand = {
-  name: 'manpage',
-  description: 'Print the manpage: musicman manpage > ~/.local/share/man/man1/musicman.1',
-  usage: 'musicman manpage'
-};
+// its help is in commands/helpText.js
+const manpageCommand = withHelp({ name: 'manpage' });
 
 // text as roff shows it: backslashes, hyphens that can be copied, and no line read as a request
 const escaped = text =>
@@ -27,57 +25,40 @@ const item = (label, text) => ['.TP', label, escaped(text)];
 // lines shown as they are
 const verbatim = text => ['.nf', escaped(text), '.fi'];
 
-const switchItem = (name, override) => {
-  const { alias, value, description } = switchMap[name] || globalSwitches[name];
+// a switch as --help writes it: short form first, a value as --name=VALUE
+const switchItem = (name, command = null) => {
+  const { alias, value } = switchMap[name] || globalSwitches[name];
+  const placeholder = value ? _.toUpper(value).replace(/\s+/g, '_') : '';
   const label = value
-    ? `${bold(`--${name}`)}=${italic(value)}, ${bold(alias)} ${italic(value)}`
-    : `${bold(`--${name}`)}, ${bold(alias)}`;
-  return item(label, override || description);
+    ? `${bold(alias)} ${italic(placeholder)}, ${bold(`--${name}`)}=${italic(placeholder)}`
+    : `${bold(alias)}, ${bold(`--${name}`)}`;
+  return item(label, switchText(name, command));
 };
 
-const commandSection = ({
-  name,
-  description,
-  usage,
-  switches = [],
-  switchHelp = {},
-  wordHelp = {}
-}) => [
-  `.SS ${escaped(name)}`,
-  escaped(`${description}.`),
+// a command's part of COMMANDS: what --help shows of it, in roff
+const commandSection = command => [
+  `.SS ${escaped(command.name)}`,
+  escaped(`${command.description}.`),
   '.PP',
-  ...verbatim(usage),
-  ..._.flatMap(_.toPairs(wordHelp), ([word, text]) => item(bold(word), text)),
-  ..._.flatMap(switches, switchName => switchItem(switchName, switchHelp[switchName]))
+  ...verbatim(command.usage.join('\n')),
+  ...(command.details ? ['.PP', escaped(command.details)] : []),
+  ..._.flatMap(_.toPairs(command.commands), ([word, text]) => item(bold(word), text)),
+  ..._.flatMap(command.args, ([label, text]) => item(italic(label), text)),
+  ..._.flatMap(command.switches || [], name => switchItem(name, command)),
+  ...(_.size(command.examples)
+    ? ['.PP', 'Examples:', ..._.flatMap(command.examples, ([line, text]) => item(bold(line), text))]
+    : [])
 ];
-
-const filters = {
-  'field:value': 'Only songs whose field contains the value; field: alone means empty.',
-  '~field:value': 'Leave songs with the value out.',
-  'field:a|b': 'Either value (quote the | in a shell); a,b both, for fields with several values.',
-  'rating:4.5': 'Rated 4.5 or higher; rating:3-4 is a range, and a bare number filters ratings.',
-  'field=value':
-    'Assign a value (edit); field=a,b for fields with several values, +a,-b to add and remove.'
-};
-
-const files = {
-  '~/.musicmanrc.yml': 'The configuration; what it leaves out has defaults.',
-  '~/.config/musicman/smart.yml': 'The smart playlists.',
-  '~/.config/musicman/lastfm.env':
-    'The Last.fm keys (LASTFM_API_KEY, LASTFM_API_SECRET) and the session of musicman scrobble login.',
-  '~/.config/musicman/spotify.env': 'The Spotify credentials of the musicman-notify service.',
-  '~/.local/state/musicman/': 'The archived runs (logs) and the plays waiting for Last.fm.'
-};
 
 const renderManpage = ({ version }) =>
   `${[
     `.TH MUSICMAN 1 "" "musicman ${escaped(version)}" "User Commands"`,
-    ...section('NAME', 'musicman \\- mp3 library manager for MPD, beets, and Spotify'),
+    ...section('NAME', `musicman \\- ${escaped(program.summary)}`),
     ...section(
       'SYNOPSIS',
-      `${bold('musicman')} [${italic('command')}] [${italic('target')}] [${italic('field:value')} ...] [${italic('field=value')} ...] [${italic('switches')}]`,
-      '.br',
-      `${bold('musicman')} ${italic('command')} ${bold('--help')}`
+      ..._.flatMap([...program.usage, 'musicman COMMAND --help'], (line, i) =>
+        i ? ['.br', escaped(line)] : [escaped(line)]
+      )
     ),
     ...section(
       'DESCRIPTION',
@@ -91,7 +72,7 @@ const renderManpage = ({ version }) =>
     ),
     ...section(
       'FILTERS AND ASSIGNMENTS',
-      ..._.flatMap(filters, (text, name) => item(bold(name), text))
+      ..._.flatMap(program.filters, ([name, text]) => item(bold(name), `${text}.`))
     ),
     ...section(
       'COMMANDS',
@@ -106,7 +87,10 @@ const renderManpage = ({ version }) =>
       'EXIT STATUS',
       escaped('0 when all went well, 1 after an error, and when musicman check finds something.')
     ),
-    ...section('FILES', ..._.flatMap(files, (text, name) => item(italic(name), text))),
+    ...section(
+      'FILES',
+      ..._.flatMap(program.files, ([name, text]) => item(italic(name), `${text}.`))
+    ),
     ...section(
       'SEE ALSO',
       `${bold('mpd')}(1), ${bold('beet')}(1), ${bold('yt-dlp')}(1), ${bold('fzf')}(1)`

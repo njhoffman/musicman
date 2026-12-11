@@ -120,8 +120,6 @@ const valuesCommand = async ({
 
 module.exports = {
   name: 'values',
-  description: 'List the values of fields in the library with their song counts, most used first',
-  usage: 'musicman values [field ...] [--format=<format> | --fzf]',
   switches: ['format', 'fzf'],
   completes: ['fieldnames'],
   func: valuesCommand,

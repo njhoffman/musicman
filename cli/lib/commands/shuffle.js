@@ -300,17 +300,8 @@ const defaultTarget = baseDirectory => baseDirectory;
 
 module.exports = {
   name: 'shuffle',
-  description:
-    'Write a Spotify source in random order to your shuffle playlist and play it with shuffle off',
-  usage: 'musicman shuffle [liked | playlist name or URL | field:value ... | recommended:LABEL]',
   switches: ['dry-run'],
-  switchHelp: {
-    'dry-run': 'Show what would be written without writing the playlist or playing it'
-  },
   completes: ['playlists', 'recommended', 'filters'],
-  wordHelp: {
-    liked: 'Shuffle Liked Songs'
-  },
   words: ['liked'],
   func: reportErrors(shuffleCommand),
   run: shuffleCommand,

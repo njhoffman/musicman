@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { reportErrors } = require('./common.js');
-const { checkNames, runChecks, selectChecks } = require('../check/index.js');
+const { runChecks, selectChecks } = require('../check/index.js');
 const {
   applyDuplicates,
   duplicateGroups,
@@ -426,16 +426,7 @@ const withExitStatus = func => async args => {
 
 module.exports = {
   name: 'check',
-  description:
-    'Report library problems: drift, unreadable files, field names, duplicates, ratings, encoding',
-  usage: `musicman check [target] [--only=${checkNames.join(',')}] [--format=json] [--fix [--dry-run | --yes] [--trash-only]] [--pick]`,
   switches: ['only', 'format', 'fix', 'dry-run', 'yes', 'trash-only', 'pick'],
-  switchHelp: {
-    format: 'Output format: default, or json',
-    'dry-run': 'With --fix or --pick, show the plan without changing anything',
-    yes: 'With --fix, repair without asking first, also without a terminal'
-  },
-  // a repair that can write is a run musicman undo can take back
   archive: ({ fix, pick, dryRun }) => Boolean((fix || pick) && !dryRun),
   completes: ['paths'],
   func: withExitStatus(reportErrors(checkCommand)),

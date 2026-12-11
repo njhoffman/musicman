@@ -9,6 +9,7 @@ const commands = require('../commands/index.js');
 const switchMap = require('../parser/options/switchMap.js');
 const { formats } = require('../output/formats.js');
 const { completionModel } = require('./model.js');
+const { wordDescriptions } = require('../commands/describe.js');
 const { renderZsh } = require('./zsh.js');
 const { completionCommand, completionOutput, shells } = require('./index.js');
 
@@ -137,7 +138,9 @@ describe('Completion', () => {
         .to.include(`--format=[`)
         .and.include(`:format:(${formats.join(' ')})`);
       expect(script).to.include(':fields:_values -s , fields rating artist mood');
-      expect(script).to.include("(--write -w)-w[File name/path of the playlist to write]:name: '");
+      expect(script).to.include(
+        "(--write -w)-w[Name or path of the playlist file to write]:name: '"
+      );
     });
 
     it('should complete the kinds of terms each command takes', () => {
@@ -155,13 +158,17 @@ describe('Completion', () => {
       expect(script).to.include(
         "local -a words=('add:Treat the songs of a playlist as recommendations' 'rm:No longer"
       );
-      expect(script).to.include("'toggle:Turn it on when off, off when on'");
+      expect(script).to.include("'toggle:Turn shuffle on when off, off when on'");
       expect(terms('sync')).to.not.include('_musicman_terms');
       expect(script).to.include("local -a fields=('rating' 'artist' 'mood')");
     });
 
     it('should describe every word and setting a command completes, in --help and the completion', () => {
-      const undescribed = _.flatMap(commands, ({ name, words = [], pairs = {}, wordHelp = {} }) =>
+      const described = _.map(commands, command => ({
+        ...command,
+        wordHelp: wordDescriptions(command)
+      }));
+      const undescribed = _.flatMap(described, ({ name, words = [], pairs = {}, wordHelp = {} }) =>
         _.map(
           _.reject(_.uniq([...words, ..._.keys(pairs), ..._.flatten(_.values(pairs))]), word =>
             _.has(wordHelp, word)
@@ -171,7 +178,7 @@ describe('Completion', () => {
       );
       expect(undescribed).to.deep.equal([]);
       // and no description of a word the command does not complete
-      const stray = _.flatMap(commands, ({ name, words = [], pairs = {}, wordHelp = {} }) =>
+      const stray = _.flatMap(described, ({ name, words = [], pairs = {}, wordHelp = {} }) =>
         _.map(
           _.difference(_.keys(wordHelp), [
             ...words,
@@ -435,7 +442,7 @@ describe('Completion', () => {
         const unknown = run(['completion', 'tcsh']);
         expect(unknown.status).to.equal(1);
         expect(unknown.stdout).to.equal('');
-        expect(run(['completion', '--help']).stdout).to.include('Usage: musicman completion <zsh>');
+        expect(run(['completion', '--help']).stdout).to.include('  musicman completion zsh\n');
       } finally {
         fs.rmSync(home, { recursive: true, force: true });
       }

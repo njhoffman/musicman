@@ -1,3 +1,15 @@
+// --help from the cache before anything else loads: fzf previews run it on every cursor move
+const fs = require('fs');
+const helpCache = require('./helpCache.js');
+
+const cachedHelp = helpCache.cachedHelp(process.argv.slice(2), {
+  columns: process.stdout.columns
+});
+if (cachedHelp !== null) {
+  fs.writeSync(1, cachedHelp);
+  process.exit(0);
+}
+
 const { loadConfig } = require('musicman-common/config');
 
 const _ = require('lodash');
@@ -37,9 +49,19 @@ let changing = false;
 const run = async givenArgs => {
   let args = givenArgs;
   // help and version work before (and without) a config
-  const help = helpOutput(args, version, { width: process.stdout.columns });
+  let help;
+  try {
+    help = helpOutput(args, version, { columns: process.stdout.columns });
+  } catch (err) {
+    process.stderr.write(`musicman: ${err.message}\n`);
+    process.exitCode = 2;
+    return;
+  }
   if (help !== null) {
     process.stdout.write(`${help}\n`);
+    if (help !== version) {
+      helpCache.storeHelp(args, `${help}\n`, { columns: process.stdout.columns });
+    }
     return;
   }
   const manpage = manpageOutput(args, { version });

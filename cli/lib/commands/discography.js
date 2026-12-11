@@ -251,24 +251,7 @@ module.exports = {
   name: 'discography',
   // the terms are an artist's name
   ownTerms: true,
-  description: 'List the albums by an artist that the library lacks, and download them',
-  usage: [
-    'musicman discography [artist] [--ep] [--live] [--fzf] [--dry-run] [--refresh]',
-    '                                               without an artist, every one with a directory of albums',
-    'musicman discography --suggest [--limit N] [--fzf] the artists with the most singles; with --fzf,',
-    '                                               the albums of the picked ones'
-  ].join('\n'),
   switches: ['suggest', 'limit', 'ep', 'live', 'fzf', 'dry-run', 'refresh'],
-  switchHelp: {
-    suggest:
-      'The artists with the most singles in the library, by how many; with --fzf, pick some to list their albums',
-    limit: 'With --suggest, how many artists at most',
-    ep: 'EPs too',
-    live: 'Live albums too',
-    fzf: 'Pick some in fzf to download from YouTube Music and import unrated',
-    'dry-run': 'With --fzf, look the picked ones up on YouTube Music without downloading',
-    refresh: 'Ask MusicBrainz again instead of using answers up to a week old'
-  },
   completes: ['artists'],
   func: reportErrors(discographyCommand),
   run: discographyCommand,

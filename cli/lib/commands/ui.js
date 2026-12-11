@@ -129,9 +129,6 @@ const defaultTarget = baseDirectory => baseDirectory;
 
 module.exports = {
   name: 'ui',
-  description:
-    'Serve the management page: Spotify review (play and compare both versions) and transfer lists',
-  usage: 'musicman ui (open http://127.0.0.1:<ui.port>/)',
   switches: [],
   completes: [],
   func: reportErrors(uiCommand),

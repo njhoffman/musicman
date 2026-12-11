@@ -14,7 +14,7 @@ describe('manpage', () => {
   it('should be printed only when asked for', () => {
     expect(manpageOutput(['view'], { version: '1' })).to.equal(null);
     expect(helpOutput(['--help'], '1')).to.include('manpage');
-    expect(helpOutput(['manpage', '--help'], '1')).to.include('Usage: musicman manpage');
+    expect(helpOutput(['manpage', '--help'], '1')).to.include('Usage:\n  musicman manpage\n');
   });
 
   it('should have every command and switch', () => {

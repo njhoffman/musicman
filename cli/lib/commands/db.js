@@ -325,18 +325,7 @@ const defaultTarget = baseDirectory => baseDirectory;
 
 module.exports = {
   name: 'db',
-  description:
-    'Show library database stats, update it from the files, back it up or restore a backup, or list and readmit excluded songs',
-  usage:
-    'musicman db [--update [target]] [--backup] [--compact] [--excluded] [--readmit [path]] [--restore [name] [--yes]]',
   switches: ['update', 'backup', 'compact', 'excluded', 'readmit', 'restore', 'yes', 'force'],
-  switchHelp: {
-    backup: 'Back up the library database now',
-    compact:
-      'Back up, then remove the change log entries of filled-in fields (es_*, sp_*, mx_*, key, bpm, ...) older than history.changeDays, and shrink the file',
-    yes: 'With --restore, replace the database without asking',
-    force: 'With --update, also remove the songs that are gone when they are most of the library'
-  },
   completes: ['paths'],
   func: dbCommand,
   archive: ({ update, backup, readmit: readmitting }) => Boolean(update || backup || readmitting),

@@ -1554,9 +1554,6 @@ const defaultTarget = baseDirectory => baseDirectory;
 module.exports = {
   importConfirm,
   name: 'sync',
-  description: 'Sync Liked Songs and playlists with Spotify; without switches, show the plan',
-  usage:
-    'musicman sync [--login | --match [--refresh] [--recheck] [--verbose] | --review [--accept | --reject] | --push [--prune] | --pull | --export [--confirm] | --import [--yes] | --features [--refresh] [--yes] | --backup [--force]] [--dry-run]',
   switches: [
     'login',
     'match',
@@ -1580,17 +1577,6 @@ module.exports = {
     'format',
     'fzf'
   ],
-  switchHelp: {
-    review: 'List probable Spotify matches waiting for review',
-    refresh:
-      'With --match, fetch the Spotify fields of every matched song again; with --features, fetch the audio features of every song with a Spotify id',
-    yes: 'Answer yes to the question of --import (musicman ui runs it, without a terminal) or --features',
-    backup: 'Mirror the library files to backup.directory after confirming',
-    force:
-      'With --backup, also update backup files held back because their copy has frames the library copy lacks',
-    'dry-run':
-      'Show what would change without writing files or Spotify (--match still caches its lookups)'
-  },
   func: syncCommand,
   withoutIdsMessage,
   // reviewing only lists, accepting or rejecting changes tags

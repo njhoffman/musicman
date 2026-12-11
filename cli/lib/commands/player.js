@@ -821,9 +821,6 @@ module.exports = {
   name: 'player',
   // field:value with an unknown field is free text here, not a filter mistake
   ownTerms: true,
-  description:
-    'Control MPD or the Spotify desktop app: play, pause, skip, seek, volume, queue, play search results and go back',
-  usage,
   switches: [
     'shuffle',
     'straight',
@@ -838,39 +835,7 @@ module.exports = {
     'path',
     'format'
   ],
-  switchHelp: {
-    shuffle: 'Play or add the songs in random order',
-    main: 'Play the songs as a new main list: back forgets what played before',
-    peek: 'Print the back point (player, artist, title, saved at) without going back',
-    path: 'Print the file other programs read the back point from (with --peek)',
-    straight: 'Play the songs in the order found (player.search.order: shuffle)',
-    repeat: 'Repeat the songs (off, playlist, or track) until going back',
-    stay: 'Do not go back by itself when the songs end',
-    return: 'Go back to what played before when the songs end (default)',
-    to: 'The Spotify playlist to add the songs to (name or URL)',
-    files: 'Play or add the files on stdin (paths under the MPD music directory)',
-    fzf: 'Pick the songs to play or add with fzf',
-    format: 'json, with --peek'
-  },
   completes: ['filters'],
-  wordHelp: {
-    mpd: 'Act on MPD',
-    spotify: 'Act on Spotify',
-    status: 'What plays (the default)',
-    toggle: 'Play or pause',
-    play: 'Play, or play the songs of search terms',
-    pause: 'Pause',
-    stop: 'Stop',
-    next: 'The next song',
-    prev: 'The previous song',
-    seek: 'Seek: -30, +30, 90 or 1:30',
-    vol: 'Volume: -5, +5 or 40',
-    shuffle: 'Shuffle: on, off, toggle (MPD: albums, ratings)',
-    repeat: 'Repeat: off, playlist, track, next (MPD: consume, back)',
-    queue: 'The songs next, [count] of them',
-    add: 'Add the songs of search terms to the queue (--to: a Spotify playlist)',
-    back: 'Return to what played before the last play <terms>'
-  },
   words: [
     ...sources,
     'status',

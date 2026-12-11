@@ -6,6 +6,7 @@ const globalSwitches = require('../parser/options/globalSwitches.js');
 const { checkNames } = require('../check/index.js');
 const { orderNames } = require('../smart/songs.js');
 const { formats } = require('../output/formats.js');
+const { switchText, wordDescriptions } = require('../commands/describe.js');
 
 /**
  * Shell-neutral description of the command line that completion scripts are rendered from.
@@ -71,24 +72,29 @@ const completionModel = ({
     words = [],
     pairs = null,
     switchHelp = {},
-    wordHelp = {}
+    commands: actions = {},
+    args = []
   }) => ({
     name,
     description,
     switches: _.union(names, globalNames),
     completes,
     words,
-    switchHelp,
-    wordHelp,
+    // every switch as this command describes it (help.js does the same)
+    switchHelp: {
+      ..._.fromPairs(
+        _.map(_.difference(names, globalNames), switchName => [
+          switchName,
+          switchText(switchName, { name, switchHelp })
+        ])
+      )
+    },
+    wordHelp: wordDescriptions({ commands: actions, args }),
     ...(pairs ? { pairs } : {})
   });
   const commandModels = [
     ..._.map(commands, commandModel),
-    commandModel({
-      ...completionCommand,
-      words: shells,
-      wordHelp: _.fromPairs(_.map(shells, shell => [shell, `The ${shell} completion script`]))
-    })
+    commandModel({ ...completionCommand, words: shells })
   ];
   const named = name => _.find(commandModels, { name });
 

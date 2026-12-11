@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- --help follows one layout for every command (help-format v1): `NAME SUB - summary`, then Usage,
+  Description, Commands, Arguments, Switches (short form first, `--name=VALUE`), Examples and See also;
+  `musicman help COMMAND` shows the same, and an unknown command is an error. Help wraps to
+  `$FZF_PREVIEW_COLUMNS` or `$COLUMNS`, colors with `CLICOLOR_FORCE=1` and not with `NO_COLOR`, and is
+  cached on first use, so fzf-tab previews show it in about 30 ms. The manpage and the zsh completion
+  describe commands, words and switches with the same text.
+
 ## [1.138.0] - 2026-12-11
 
 ### Added

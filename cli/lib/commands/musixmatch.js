@@ -220,20 +220,8 @@ module.exports = {
   name: 'musixmatch',
   // the terms are search terms, not view filters
   ownTerms: true,
-  description:
-    "Look the library's songs up on Musixmatch: the moods and themes of their lyrics, genre, and popularity, to the mx_ fields",
-  usage:
-    'musicman musixmatch [field:value | text ...] [--limit N] [--refresh] [--dry-run]\n       musicman musixmatch about field:value | text ...   what is known of songs, and what their lyrics mean',
   switches: ['limit', 'refresh', 'dry-run'],
-  switchHelp: {
-    limit: 'Look up the first N songs only (the highest rated first)',
-    refresh: 'Also look up songs again that were looked up before',
-    'dry-run': 'Show how many songs would be looked up, without asking Musixmatch'
-  },
   completes: ['filters'],
-  wordHelp: {
-    about: 'What is known of songs, and what their lyrics mean'
-  },
   words: ['about'],
   func: reportErrors(musixmatchCommand),
   run: musixmatchCommand,

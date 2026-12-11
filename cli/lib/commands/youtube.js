@@ -185,19 +185,7 @@ module.exports = {
   name: 'youtube',
   // the terms are urls or a search, never filters
   ownTerms: true,
-  description:
-    'Import YouTube videos as mp3 singles: the urls given, or those picked in fzx (searching for the terms)',
-  usage:
-    'musicman youtube [url ... | search terms] [--dry-run]\n       musicman youtube --videos [field:value | text ...] [--dry-run] [--limit=N] [--refresh] [--review]',
   switches: ['dry-run', 'videos', 'limit', 'refresh', 'review'],
-  switchHelp: {
-    'dry-run': 'Look the videos up and show their tags without downloading or importing',
-    videos:
-      "Find the music video or live performance of the library's songs (those matching the terms) that have no video_url yet, and write it there",
-    limit: 'With --videos, search for the first N songs only',
-    refresh: 'With --videos, also search again for songs that had no sure video',
-    review: 'With --videos, pick from the videos found that are not sure, one song at a time in fzf'
-  },
   completes: ['filters'],
   func: reportErrors(youtubeCommand),
   archive: true,

@@ -83,10 +83,7 @@ const editCommand = async ({ target, options, config }) => {
 
 module.exports = {
   name: 'edit',
-  description: 'Write field=value assignments, or a rating number, to files',
-  usage: 'musicman [edit] [target] field=value ... [--dry-run] | musicman 4.5',
   switches: ['recursive', 'norecursive', 'files', 'dry-run'],
-  switchHelp: { 'dry-run': 'Show what the files would say without writing them' },
   completes: ['paths', 'filters', 'assignments'],
   func: editCommand,
   archive: switches => !switches.dryRun

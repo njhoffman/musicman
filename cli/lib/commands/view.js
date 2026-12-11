@@ -43,8 +43,6 @@ const viewCommand = async ({ target, options, config }) => {
 
 module.exports = {
   name: 'view',
-  description: 'Show tags of files: a table for several files, a list for one',
-  usage: 'musicman [view] [target] [field:value ...]',
   switches: ['recursive', 'norecursive', 'include', 'exclude', 'files', 'format', 'fzf'],
   completes: ['paths', 'filters'],
   func: viewCommand,

@@ -60,14 +60,7 @@ const saveCommand = async ({
 module.exports = {
   name: 'save',
   ownTerms: true,
-  description:
-    'Save the songs queued in MPD (musicman play) as a playlist on Spotify, in MPD, or both',
-  usage: 'musicman save <name> [--spotify] [--mpd]',
   switches: ['spotify', 'mpd'],
-  switchHelp: {
-    spotify: 'Save to a new private Spotify playlist (the songs Spotify has)',
-    mpd: 'Save to a new MPD playlist (every song)'
-  },
   completes: [],
   func: reportErrors(saveCommand),
   run: saveCommand,

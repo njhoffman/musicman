@@ -29,7 +29,7 @@ musicman recommend mood:Mellow rating:4.5   # songs like these, added to the Spo
 musicman discography Radiohead --fzf        # albums the library lacks, picked ones downloaded
 musicman ui                                 # the management page at http://127.0.0.1:6660/ (below)
 musicman scrobble                           # whether plays go to Last.fm, and the last ones
-musicman --help                             # every command and switch (or man musicman)
+musicman --help                             # the commands, filters and examples (or man musicman)
 ```
 
 `musicman status` shows the song playing in MPD or Spotify (Spotify when both play): the player with its
@@ -246,8 +246,11 @@ Configuration: defaults in `common/config/defaultConfig.yml`, your overrides in 
 | Changes by version         | [CHANGELOG.md](CHANGELOG.md)                                       |
 | Known issues and plans     | [TODO.md](TODO.md)                                                 |
 
-`musicman COMMAND --help` and `man musicman` describe every command and switch; every build has the manpage, linked
-into `~/.local/share/man`. `musicman completion zsh` prints the zsh completion. A command refuses a switch it
+`musicman COMMAND --help` (or `musicman help COMMAND`) and `man musicman` describe every command and switch,
+with examples; every build has the manpage, linked into `~/.local/share/man`. Help wraps to
+`$FZF_PREVIEW_COLUMNS`, `$COLUMNS` or the terminal (at most 100 columns), is colored on a terminal or with
+`CLICOLOR_FORCE=1` (never with `NO_COLOR`), and is cached under `~/.cache/musicman/help/` on first use, so an
+fzf-tab preview shows it at once. `musicman completion zsh` prints the zsh completion. A command refuses a switch it
 does not have; a word that starts with `--` goes after a `--`.
 
 The library commands without a page of their own:

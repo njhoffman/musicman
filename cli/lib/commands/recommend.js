@@ -503,17 +503,6 @@ module.exports = {
   name: 'recommend',
   // the terms are search terms (free text included) or add, rm, list, check
   ownTerms: true,
-  description: 'Add songs you may like to a Spotify playlist, and keep track of which you did',
-  usage: [
-    'musicman recommend [field:value ...] [--limit N] [--new-artists] [--to PLAYLIST] [--label TEXT] [--dry-run]',
-    '                                               songs like the one playing, or those matching',
-    '  musicman recommend --playlist PLAYLIST | --smart NAME | --files | --genre GENRE | --queue',
-    '  musicman recommend play LABEL...             play the songs found for those labels',
-    '  musicman recommend save LABEL... --to PLAYLIST  copy them into a playlist of your own',
-    '  musicman recommend add PLAYLIST              treat its songs as recommendations (rm: no longer)',
-    '  musicman recommend list                      the playlists of recommendations',
-    '  musicman recommend check                     carry out what was liked or ignored on Spotify'
-  ].join('\n'),
   switches: [
     'playlist',
     'smart',
@@ -526,28 +515,7 @@ module.exports = {
     'label',
     'dry-run'
   ],
-  switchHelp: {
-    playlist: 'Songs like those of this Spotify playlist (URL or name)',
-    smart: 'Songs like those of this smart playlist',
-    files: 'Songs like those whose paths are on stdin, one per line',
-    genre: "Songs of a genre, from Spotify's The Sound of playlists",
-    queue: 'The songs next in the Spotify queue, e.g. of a radio started in the app',
-    'new-artists': 'Only artists the library does not have',
-    limit: `How many songs, up to ${mostSongs} (${defaultLimit})`,
-    to: 'The playlist to add them to (Recommended, else recommend.playlist in the config), made when missing; for the save word, the one to copy them to',
-    label:
-      'A short description of what they are like, e.g. Chill songs for studying (else one made from the source)',
-    'dry-run': 'List them without changing anything on Spotify'
-  },
   completes: ['playlists', 'labels', 'filters'],
-  wordHelp: {
-    add: 'Treat the songs of a playlist as recommendations',
-    rm: 'No longer treat a playlist as recommendations',
-    list: 'The playlists of recommendations',
-    check: 'Carry out what was liked or ignored on Spotify',
-    play: 'Play the songs found for labels (recommend list shows them)',
-    save: 'Copy the songs found for labels into a playlist of your own (--to)'
-  },
   words,
   func: reportErrors(recommendCommand),
   run: recommendCommand,

@@ -125,11 +125,7 @@ const historyCommand = async ({
 
 module.exports = {
   name: 'history',
-  description:
-    "List a song's rating and tag changes, also past the runs undo keeps, and put one back",
-  usage: 'musicman history <file> [--put-back ID] [--format=<format>]',
   switches: ['put-back', 'format'],
-  switchHelp: { 'put-back': 'Write the value the change replaced back to the song' },
   completes: ['paths'],
   func: historyCommand,
   archive: switches => Boolean(switches.putBack),

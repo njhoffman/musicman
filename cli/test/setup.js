@@ -17,6 +17,8 @@ process.env.XDG_RUNTIME_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-te
 process.env.XDG_CONFIG_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-test-config-'));
 // nor the menu's press queue and other state under ~/.local/state
 process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-test-state-'));
+// the --help cache (helpCache.js) too
+process.env.XDG_CACHE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-test-cache-'));
 
 global.sinon = sinon;
 global.expect = chai.expect;

@@ -327,9 +327,6 @@ module.exports = {
   name: 'smart',
   // the terms are search terms (free text included) or a playlist's name, not view filters
   ownTerms: true,
-  description:
-    'Saved smart playlists (named search terms): list, show, save, remove, and play them',
-  usage,
   switches: [
     'list',
     'limit',
@@ -343,34 +340,9 @@ module.exports = {
     'spotify',
     'dry-run'
   ],
-  switchHelp: {
-    list: 'List the smart playlists with their song counts (also without any word)',
-    limit: 'Songs to list (show), or the most it holds (save; 0: all)',
-    order:
-      'The order of the songs saved: rating, added, year, popularity, artist, title, album (-rating: the other way around), random, or none',
-    spotify: 'Keep the one saved as a playlist on Spotify (updated by push, and when syncing)',
-    'dry-run': 'Show what a push would change',
-    format: 'With the list or show: tsv or json',
-    shuffle: 'Play the smart playlist in random order',
-    straight: 'Play the songs in the order found (player.search.order: shuffle)',
-    repeat: 'Repeat the songs (off, playlist, or track) until going back',
-    stay: 'Do not go back by itself when the songs end',
-    main: 'Play it as a new main list: player back forgets what played before'
-  },
   completes: ['smart', 'filters'],
   // printed besides the common formats, so the cli lets --format tsv through to smart
   formats: ['tsv'],
-  wordHelp: {
-    list: 'The smart playlists, with their song counts',
-    show: 'The songs of one',
-    save: 'Add or replace one: NAME TERMS...',
-    rm: 'Remove some',
-    push: 'Bring their Spotify playlists up to date',
-    unlink: 'No longer keep one on Spotify',
-    new: 'Build one step by step (fzf)',
-    edit: 'Change one step by step (fzf)',
-    browse: 'Look through them in fzf'
-  },
   words: ['list', 'show', 'save', 'rm', 'push', 'unlink', 'new', 'edit', 'browse'],
   func: reportErrors(smartCommand),
   run: smartCommand,

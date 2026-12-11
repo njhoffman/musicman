@@ -400,9 +400,6 @@ module.exports = {
   pressQueue,
   currentPath,
   name: 'menu',
-  description:
-    'Open a rofi menu for the song playing in MPD or Spotify: playback controls, tag and rating buttons',
-  usage: 'musicman menu',
   switches: [],
   completes: [],
   func: menuCommand,

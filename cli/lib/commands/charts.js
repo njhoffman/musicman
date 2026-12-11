@@ -111,17 +111,7 @@ module.exports = {
   name: 'charts',
   // the terms are a country and the word artists
   ownTerms: true,
-  description: "The top tracks of a country on Musixmatch, the library's marked",
-  usage: 'musicman charts [artists] [country, two letters: us] [--limit N] [--spotify] [--yes]',
   switches: ['limit', 'spotify', 'yes'],
-  switchHelp: {
-    limit: 'How many to list, up to 100 (50)',
-    spotify: 'Save the tracks the library lacks as a new private Spotify playlist',
-    yes: 'Save without asking first'
-  },
-  wordHelp: {
-    artists: 'The chart of artists rather than songs'
-  },
   words: ['artists'],
   func: reportErrors(chartsCommand),
   run: chartsCommand,
