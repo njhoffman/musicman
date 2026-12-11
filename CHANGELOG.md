@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Every build writes its zsh completion to `~/.cache/zsh/completions/_musicman` when that folder exists, so
+  completion descriptions follow the help; a file musicman did not write is left alone, and a build that
+  cannot write it keeps the old one.
+
 ## [1.139.0] - 2026-12-11
 
 ### Changed
