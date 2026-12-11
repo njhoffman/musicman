@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.134.0] - 2026-12-11
+
 ### Added
 
 - `musicman history <file>` lists a song's rating, tag and match changes from the change log, also past the
@@ -2474,7 +2476,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.133.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.134.0...HEAD
+[1.134.0]: https://github.com/njhoffman/musicman/compare/v1.133.1...v1.134.0
 [1.133.1]: https://github.com/njhoffman/musicman/compare/v1.133.0...v1.133.1
 [1.133.0]: https://github.com/njhoffman/musicman/compare/v1.132.2...v1.133.0
 [1.132.2]: https://github.com/njhoffman/musicman/compare/v1.132.1...v1.132.2
