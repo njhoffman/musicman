@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.123.0] - 2026-12-10
+
 ### Added
 
 - Instrumentals are told apart from songs whose lyrics are missing: a new `instrumental` field (yes or no) that
@@ -2219,7 +2221,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.122.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.123.0...HEAD
+[1.123.0]: https://github.com/njhoffman/musicman/compare/v1.122.0...v1.123.0
 [1.122.0]: https://github.com/njhoffman/musicman/compare/v1.121.0...v1.122.0
 [1.121.0]: https://github.com/njhoffman/musicman/compare/v1.120.0...v1.121.0
 [1.120.0]: https://github.com/njhoffman/musicman/compare/v1.119.0...v1.120.0
