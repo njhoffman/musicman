@@ -32,6 +32,10 @@ else
     pnpm install --frozen-lockfile --prod --ignore-scripts >/dev/null; })
   # a build that cannot start is not published
   node "$staging/cli/lib/cli.js" --version >/dev/null
+  # commits before the manpage command have none
+  if [[ -e "$staging/cli/lib/manpage.js" ]]; then
+    node "$staging/cli/lib/cli.js" manpage >"$staging/musicman.1"
+  fi
   git -C "$repo" log -1 --format='%h%n%cI%n%s' "$commit" | node -e '
     const [commit, committedAt, ...subject] = require("fs").readFileSync(0, "utf8").trimEnd().split("\n");
     const build = { version: process.argv[1], commit, subject: subject.join("\n"), committedAt,
@@ -47,6 +51,13 @@ previous="$(readlink -f "$root/current" 2>/dev/null || true)"
 ln -sfn "$target" "$root/.current.tmp"
 mv -T "$root/.current.tmp" "$root/current"
 echo "current -> $target"
+
+# man musicman shows the page of the current build; a file of another origin is left alone
+man="${XDG_DATA_HOME:-$HOME/.local/share}/man/man1/musicman.1"
+if [[ -z "${MUSICMAN_HOME:-}" && -e "$target/musicman.1" && (-L "$man" || ! -e "$man") ]]; then
+  mkdir -p "$(dirname "$man")"
+  ln -sfn "$root/current/musicman.1" "$man"
+fi
 
 # the daemon keeps running the build it started with: restart it on the new one, when it runs (or failed;
 # a daemon stopped by hand is left alone). Several commits in a row publish one build each within seconds,

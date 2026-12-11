@@ -123,7 +123,7 @@ module.exports = {
   description: 'List the values of fields in the library with their song counts, most used first',
   usage: 'musicman values [field ...] [--format=<format> | --fzf]',
   switches: ['format', 'fzf'],
-  completes: [],
+  completes: ['fieldnames'],
   func: valuesCommand,
   defaultTarget: baseDirectory => baseDirectory,
   targetArgs: false,

@@ -853,6 +853,23 @@ module.exports = {
     format: 'json, with --peek'
   },
   completes: ['filters'],
+  words: [
+    ...sources,
+    'status',
+    'toggle',
+    'play',
+    'pause',
+    'stop',
+    'next',
+    'prev',
+    'seek',
+    'vol',
+    'shuffle',
+    'repeat',
+    'queue',
+    'add',
+    'back'
+  ],
   func: reportErrors(playerCommand),
   run: playerCommand,
   defaultTarget,

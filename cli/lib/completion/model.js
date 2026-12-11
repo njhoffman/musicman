@@ -3,6 +3,8 @@ const _ = require('lodash');
 const commands = require('../commands/index.js');
 const switchMap = require('../parser/options/switchMap.js');
 const globalSwitches = require('../parser/options/globalSwitches.js');
+const { checkNames } = require('../check/index.js');
+const { orderNames } = require('../smart/songs.js');
 const { formats } = require('../output/formats.js');
 
 /**
@@ -12,7 +14,8 @@ const { formats } = require('../output/formats.js');
  *             completes, and the separator of a list of them (-i artist,title)
  *   commands: name, description, the switches it takes (global ones included), completes: the kinds of
  *             other arguments it takes (paths, filters as field:value, assignments as field=value,
- *             commands), and words: literal words it takes (latest)
+ *             commands), words: literal words it takes (latest), and switchHelp: its own descriptions of
+ *             switches
  *   default:  the arguments without a command word, those of view and edit since the parser picks edit
  *             for an assignment; first: kinds completed only as the first word
  *   fields:   the field names filters, assignments, and -i/-x complete
@@ -38,7 +41,14 @@ const completionModel = ({
   const valueWords = {
     format: { words: formats },
     fields: { words: fieldNames, separator: ',' },
-    repeat: { words: ['off', 'playlist', 'track'] }
+    repeat: { words: ['off', 'playlist', 'track'] },
+    checks: { words: checkNames, separator: ',' },
+    order: {
+      words: _.flatMap(orderNames, name => (name === 'random' ? [name] : [name, `-${name}`]))
+    },
+    playlist: { complete: '_musicman_playlists' },
+    preset: { complete: '_musicman_smart' },
+    genre: { complete: '_musicman_genres' }
   };
   const switches = _.mapValues(
     { ...switchMap, ...globalSwitches },
@@ -56,13 +66,15 @@ const completionModel = ({
     switches: names = [],
     completes = [],
     words = [],
-    pairs = null
+    pairs = null,
+    switchHelp = {}
   }) => ({
     name,
     description,
     switches: _.union(names, globalNames),
     completes,
     words,
+    switchHelp,
     ...(pairs ? { pairs } : {})
   });
   const commandModels = [

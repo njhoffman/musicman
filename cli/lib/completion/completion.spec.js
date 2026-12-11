@@ -32,6 +32,17 @@ describe('Completion', () => {
       );
     });
 
+    it("should describe a command's switches as the command does", () => {
+      const script = renderZsh(model(), { version: '1.2.3' });
+      const body = name => script.split(`_musicman_cmd_${name}() {`)[1].split('\n}')[0];
+      expect(body('recommend'))
+        .to.include('[How many songs, up to 100')
+        .and.include(':preset:_musicman_smart');
+      expect(body('discography'))
+        .to.include('[Live albums too]')
+        .and.include('_musicman_terms artists');
+    });
+
     it('should give switch values their words, field lists split by commas', () => {
       const { switches } = model();
       expect(switches.format.value).to.deep.equal({ name: 'format', words: formats });

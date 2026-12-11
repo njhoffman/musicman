@@ -213,9 +213,10 @@ when it runs, so it follows each commit.
 `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI`) to `~/.config/musicman/spotify.env` (mode 600), which the
 service loads, for continuing a `musicman shuffle` past the tracks it started. It shows a notification when a new track starts in MPD or
 the Spotify desktop app; pausing, seeking, or the volume never notify, and each notification replaces the
-last. The summary is the title; right of it, on the same line, the heart when the song is in Liked Songs
+last. The summary is the title; right of it, on the same line, a dim icon when the song has timed lyrics (a microphone by word, a
+note by line, `bar.colors.lyrics`; asked of sleeve, so it can come two seconds later), the heart when the song is in Liked Songs
 (the bar's Nerd Font glyph and `bar.colors.heart`) and the rating as a number (a small grey `?` for an
-unrated library song, nothing for one outside the library). The heart is drawn in `daemon.glyphFont` (polybar's FiraCode Nerd Font Mono by
+unrated library song, nothing for one outside the library). The icons are drawn in `daemon.glyphFont` (polybar's FiraCode Nerd Font Mono by
 default), since fonts such as Arial have symbols of their own at that code point that font fallback would
 otherwise pick. That part goes in the `x-notifyd-title-end`
 hint, which [notifyd](https://github.com/njhoffman/notifyd) draws right-aligned and quieter than the title

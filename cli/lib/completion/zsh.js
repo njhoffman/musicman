@@ -7,7 +7,10 @@ const quote = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
 const bracketed = text => String(text).replace(/[\\[\]]/g, '\\$&');
 
 // the _arguments action that completes a switch value
-const valueAction = ({ name, words, separator }) => {
+const valueAction = ({ name, words, separator, complete }) => {
+  if (complete) {
+    return complete;
+  }
   if (words.length === 0) {
     return ' ';
   }
@@ -94,6 +97,22 @@ const valueFunctions = ({ db, frames, ratings, runsDirectory, smartFile }) => [
   '  compadd "$@" -a names',
   '}',
   '',
+  '# artists of the library, its album artists first (discography)',
+  '_musicman_artists() {',
+  "  local sql=\"SELECT DISTINCT value FROM song_tags WHERE frame_id = 'TPE2' AND value <> '' ORDER BY value COLLATE NOCASE\"",
+  '  local -a names=(${(f)"$(_musicman_sql $sql)"})',
+  '  (( $#names )) || return 1',
+  '  compadd "$@" -a names',
+  '}',
+  '',
+  '# Spotify genres of the library (recommend --genre)',
+  '_musicman_genres() {',
+  "  local sql=\"SELECT DISTINCT value FROM song_tags WHERE frame_id = 'TXXX.sp_genres' AND value <> '' ORDER BY value\"",
+  '  local -a names=(${(f)"$(_musicman_sql $sql)"})',
+  '  (( $#names )) || return 1',
+  '  compadd "$@" -a names',
+  '}',
+  '',
   '# names of the smart playlists (the top level keys of smart.yml)',
   '_musicman_smart() {',
   `  local file=${quote(smartFile || '')}`,
@@ -104,8 +123,13 @@ const valueFunctions = ({ db, frames, ratings, runsDirectory, smartFile }) => [
   '}'
 ];
 
-const argumentsCall = (switchNames, model, rest) => {
-  const specs = _.flatMap(switchNames, name => switchSpecs(model.switches[name]));
+const argumentsCall = (switchNames, model, rest, switchHelp = {}) => {
+  const specs = _.flatMap(switchNames, name =>
+    switchSpecs({
+      ...model.switches[name],
+      description: switchHelp[name] || model.switches[name].description
+    })
+  );
   return [
     '  _arguments \\',
     ..._.map([...specs.map(quote), ...(rest ? [rest] : [])], (spec, i, all) =>
@@ -119,7 +143,7 @@ const commandFunction = (command, model) => {
   const rest = args.length > 0 ? quote(`*: :_musicman_terms ${args.join(' ')}`) : null;
   return [
     `_musicman_cmd_${command.name}() {`,
-    argumentsCall(command.switches, model, rest),
+    argumentsCall(command.switches, model, rest, command.switchHelp),
     '}'
   ].join('\n');
 };
@@ -179,6 +203,12 @@ const renderZsh = (model, { version }) => {
     '  compadd "${@[1,-2]}" -S $sep -a fields',
     '}',
     '',
+    '# field names on their own (values)',
+    '_musicman_fieldnames() {',
+    `  local -a fields=(${fieldWords})`,
+    '  compadd "$@" -a fields',
+    '}',
+    '',
     '# arguments that are not switches, by kind: commands, paths, assignments, filters, word:<word>;',
     '# filters come last since ~ is taken off the prefix for them',
     '_musicman_terms() {',
@@ -192,6 +222,8 @@ const renderZsh = (model, { version }) => {
     "      filters) filters=('filters:filter:_musicman_fields filter') ;;",
     "      runs) alts+=('runs:run id:_musicman_runs') ;;",
     "      playlists) alts+=('playlists:playlist:_musicman_playlists') ;;",
+    "      artists) alts+=('artists:artist:_musicman_artists') ;;",
+    "      fieldnames) alts+=('fields:field:_musicman_fieldnames') ;;",
     "      smart) alts+=('smart:smart playlist:_musicman_smart') ;;",
     '      pairs:*) alts+=("settings:setting:_musicman_pairs_${kind#pairs:}") ;;',
     '      word:*) words+=(${kind#word:}) ;;',

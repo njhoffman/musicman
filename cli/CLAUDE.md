@@ -48,8 +48,9 @@ A single spec: `NODE_ENV=test npx mocha --no-config --require ./test/setup.js li
 | `beets/`      | the beets layout and sorting of rated songs                                             |
 | `check/`      | `musicman check`: library, frames, duplicates, playlists, fixes                         |
 | `history/`    | run journal and `musicman undo`                                                         |
-| `recommend/`  | songs like others, and Spotify playlists of recommendations                            |
-| `discography/` | albums the library lacks (MusicBrainz), downloaded from YouTube Music                  |
+| `recommend/`  | songs like others, and Spotify playlists of recommendations                             |
+| `discography/` | albums the library lacks (MusicBrainz), downloaded from YouTube Music                   |
+| `scrobble/`   | plays submitted to Last.fm by the notify daemon (`musicman scrobble`)                   |
 | `musixmatch/` | songs and charts on Musixmatch, asked through sleeve                                    |
 | `menu/`       | the rofi menu (`musicman menu`)                                                         |
 | `player/`     | MPD, Spotify MPRIS, and Spotify Connect (Web API) players                               |
@@ -58,7 +59,7 @@ A single spec: `NODE_ENV=test npx mocha --no-config --require ./test/setup.js li
 | `notify/`     | song change notifications (the `musicman-notify` daemon, `notify-daemon.js`)            |
 | `ui/`         | `musicman ui`: the local management page (`server.js`, `public/`)                       |
 | `output/`     | table, list, stats, and other formatters; `views.table` and `views.list` configure them |
-| `completion/` | zsh completion                                                                          |
+| `completion/` | zsh completion; `help.js` and `manpage.js` render `--help` and the manpage              |
 | `clients/`    | the MPD connection                                                                      |
 | `utils/`      | logger, runs directory, files, paths, clipboard, prompts                                |
 | `config/`     | the spec of the config validator (the validator is in `common/`)                        |

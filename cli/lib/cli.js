@@ -8,6 +8,7 @@ const commands = require('./commands/index.js');
 const { defaultArgs } = require('./commands/status.js');
 const { getAvailableSong } = require('./clients/mpd.js');
 const { helpOutput } = require('./help.js');
+const { manpageOutput } = require('./manpage.js');
 const { completionOutput } = require('./completion/index.js');
 const parseSwitches = require('./parser/options/switches.js');
 const { commandFormats, outputFormat } = require('./output/formats.js');
@@ -36,6 +37,11 @@ const run = async givenArgs => {
   const help = helpOutput(args, version, { width: process.stdout.columns });
   if (help !== null) {
     process.stdout.write(`${help}\n`);
+    return;
+  }
+  const manpage = manpageOutput(args, { version });
+  if (manpage !== null) {
+    process.stdout.write(manpage);
     return;
   }
   // completion scripts too, the field names come from the config when it exists

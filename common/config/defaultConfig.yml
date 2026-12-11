@@ -164,6 +164,15 @@ recommend:
   acceptedPlaylist: Accepted Recommendations
   limit: 20
 
+# The songs the musicman-notify daemon submits to Last.fm, after musicman scrobble login. Connect Spotify on
+# https://www.last.fm/settings/applications for what Spotify plays, on every device: it leaves out local files, which
+# spotify: local submits from here. all submits everything Spotify plays on this computer (without that
+# connection, else plays count twice), 'off' nothing.
+scrobble:
+  enabled: true
+  mpd: true
+  spotify: local
+
 # Backup of the library files with musicman sync --backup: everything in mpd.baseDirectory is mirrored to
 # backup.directory. Files only in the backup are moved to <directory>/.musicman-removed/<date>, never deleted.
 backup:

@@ -159,6 +159,15 @@ const configSchema = {
       limit: { type: 'number', min: 1, max: 100, required: false }
     }
   },
+  scrobble: {
+    type: 'object',
+    required: false,
+    properties: {
+      enabled: { type: 'boolean', required: false },
+      mpd: { type: 'boolean', required: false },
+      spotify: { type: 'string', enum: ['local', 'all', 'off'], required: false }
+    }
+  },
   musixmatch: {
     type: 'object',
     required: false,

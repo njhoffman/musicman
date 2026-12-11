@@ -28,7 +28,8 @@ musicman charts gb                          # a country's top tracks, those in t
 musicman recommend mood:Mellow rating:4.5   # songs like these, added to the Spotify playlist Recommended
 musicman discography Radiohead --fzf        # albums the library lacks, picked ones downloaded
 musicman ui                                 # the management page at http://127.0.0.1:6660/ (below)
-musicman --help                             # every command and switch
+musicman scrobble                           # whether plays go to Last.fm, and the last ones
+musicman --help                             # every command and switch (or man musicman)
 ```
 
 `musicman status` shows the song playing in MPD or Spotify (Spotify when both play): the player with its
@@ -235,12 +236,17 @@ Configuration: defaults in `common/config/defaultConfig.yml`, your overrides in 
 | rofi menu                  | [docs/07-menu.md](docs/07-menu.md)                                 |
 | Library checks             | [docs/08-check.md](docs/08-check.md)                               |
 | Contract for other tools   | [docs/09-contract.md](docs/09-contract.md)                         |
+| Syncing to other hosts     | [docs/10-host-sync.md](docs/10-host-sync.md)                       |
 | Songs from YouTube         | [docs/11-youtube.md](docs/11-youtube.md)                           |
 | Musixmatch and charts      | [docs/12-musixmatch.md](docs/12-musixmatch.md)                     |
-| Missing albums             | [docs/14-discography.md](docs/14-discography.md)                   |
 | Recommended songs          | [docs/13-recommend.md](docs/13-recommend.md)                       |
+| Missing albums             | [docs/14-discography.md](docs/14-discography.md)                   |
+| Scrobbling to Last.fm      | [docs/15-scrobble.md](docs/15-scrobble.md)                         |
 | Changes by version         | [CHANGELOG.md](CHANGELOG.md)                                       |
 | Known issues and plans     | [TODO.md](TODO.md)                                                 |
+
+`musicman COMMAND --help` and `man musicman` describe every command and switch; every build has the manpage, linked
+into `~/.local/share/man`. `musicman completion zsh` prints the zsh completion.
 
 Development: `pnpm install`, then `pnpm test` and `pnpm lint` from the root; `cli/CLAUDE.md` describes
 the code.

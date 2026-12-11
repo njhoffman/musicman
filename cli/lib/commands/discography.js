@@ -206,6 +206,7 @@ module.exports = {
     'dry-run': 'With --fzf, look the picked ones up on YouTube Music without downloading',
     refresh: 'Ask MusicBrainz again instead of using answers up to a week old'
   },
+  completes: ['artists'],
   func: reportErrors(discographyCommand),
   run: discographyCommand,
   defaultTarget,

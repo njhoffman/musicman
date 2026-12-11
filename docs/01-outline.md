@@ -23,13 +23,20 @@ cli/                      the musicman command (package musicman-cli)
 │   ├── beets/            the beets layout, and sorting rated songs out of Unrated
 │   ├── check/            musicman check: library, frames, duplicates, playlists, fixes
 │   ├── history/          the run journal and musicman undo
+│   ├── analyze/          Essentia analysis
+│   ├── youtube/          songs and videos from YouTube
+│   ├── musixmatch/       songs and charts on Musixmatch
+│   ├── recommend/        songs like others, and Spotify playlists of recommendations
+│   ├── discography/      albums the library lacks, downloaded from YouTube Music
+│   ├── scrobble/         plays submitted to Last.fm (by the notify daemon)
+│   ├── smart/            smart playlists
 │   ├── menu/             the rofi menu
 │   ├── player/           MPD, the Spotify desktop app (MPRIS), and Spotify Connect (Web API)
 │   ├── status/           now playing and what Spotify plays it from
 │   ├── notify/           song change notifications (the musicman-notify daemon)
 │   ├── ui/               musicman ui, the local management page (server and public/)
 │   ├── output/           table, list, stats, review, and progress output
-│   ├── completion/       zsh completion
+│   ├── completion/       zsh completion (help.js and manpage.js: --help and the manpage)
 │   ├── clients/          the MPD connection
 │   └── utils/            logger, runs directory, files, paths, prompts, clipboard
 ├── scripts/              spotDL download, notify daemon install, config check

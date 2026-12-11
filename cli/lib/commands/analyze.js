@@ -530,6 +530,7 @@ module.exports = {
     'musicman analyze [--refresh] [--limit N] [--dry-run] [--yes] | --restyle | --suggest-moods [--dry-run] [--yes] | --idle',
   switches: ['refresh', 'limit', 'dry-run', 'yes', 'idle', 'restyle', 'suggest-moods'],
   switchHelp: {
+    limit: 'Analyse only the first N songs not analysed yet (a trial)',
     idle: 'The background run (musicman-analyze timer): only when idle on AC power, stopping when busy',
     refresh: 'Analyse every song again, not only the ones not analysed yet',
     restyle:

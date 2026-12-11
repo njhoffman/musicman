@@ -1,0 +1,46 @@
+const { run } = require('./scrobble.js');
+
+describe('scrobble command', () => {
+  let api;
+  beforeEach(() => {
+    api = {
+      envFile: () => '/env',
+      credentials: () => ({ key: 'k', secret: 's', session: 'sk', user: 'me' }),
+      login: sinon.spy(async (creds, { onUrl }) => {
+        onUrl('https://auth');
+        return { session: 'new', user: 'me' };
+      }),
+      saveSession: sinon.spy(),
+      recentPlays: sinon.stub().resolves([{ artist: 'A', title: 'B', at: null }])
+    };
+  });
+  const call = (terms, deps = {}) =>
+    run({
+      options: { terms },
+      config: {},
+      api,
+      queue: { read: () => [1, 2] },
+      open: () => {},
+      ...deps
+    });
+
+  it('should show the account and what waits', async () => {
+    expect(await call([])).to.include({ user: 'me', waiting: 2 });
+  });
+
+  it('should log in and save the session', async () => {
+    const open = sinon.spy();
+    await call(['login'], { open });
+    expect(open.firstCall.args).to.deep.equal(['https://auth']);
+    expect(api.saveSession.firstCall.args[0]).to.deep.equal({ session: 'new', user: 'me' });
+  });
+
+  it('should say what is missing', async () => {
+    const failed = terms => call(terms).catch(err => err.message);
+    expect(await failed(['what'])).to.include('login or status');
+    api.credentials = () => ({ key: 'k', secret: 's' });
+    expect(await failed([])).to.include('musicman scrobble login');
+    api.credentials = () => ({ key: 'k' });
+    expect(await failed(['login'])).to.include('LASTFM_API_SECRET missing in /env');
+  });
+});

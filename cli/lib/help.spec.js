@@ -93,7 +93,7 @@ describe('Help and Version', () => {
       'Also restore files changed since the run'
     );
     // the general help keeps the wording that covers them all
-    expect(helpOutput(['--help'], '1.2.3')).to.include('analyze: analyse every song again');
+    expect(helpOutput(['--help'], '1.2.3')).to.include('or analyse every song again (analyze)');
   });
 
   it('should only reword switches a command has, and not point at other commands', () => {

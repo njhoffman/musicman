@@ -14,6 +14,7 @@ const { startBar } = require('./notify/barPublisher.js');
 const { likedOnSpotify, localLikes, sharedAnswers } = require('./notify/liked.js');
 const { libraryDb, watchSongs } = require('./notify/notification.js');
 const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('./player/players.js');
+const { createScrobbler } = require('./scrobble/scrobbler.js');
 const { pollHandoff, shuffleHandoff } = require('./notify/shuffleHandoff.js');
 const { instrumentalTags } = require('./status/instrumental.js');
 const { getCredentials, missingCredentials } = require('./spotify/credentials.js');
@@ -108,6 +109,10 @@ const run = () => {
         readInput: async () => files.join('\n')
       })
   });
+  // the songs played go to Last.fm once there is a login (musicman scrobble login)
+  const scrobbler = createScrobbler({ config, players });
+  scrobbler.flush();
+  _.each(_.keys(players), scrobbler.observe);
   // one event at a time, so two of them never act on the players at once
   let queue = Promise.resolve();
   const follow = source => {
@@ -132,6 +137,7 @@ const run = () => {
         bar.refresh();
       }
       follow(source);
+      scrobbler.observe(source);
     }
   });
 };

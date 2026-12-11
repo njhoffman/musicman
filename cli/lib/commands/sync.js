@@ -1553,6 +1553,7 @@ module.exports = {
     'fzf'
   ],
   switchHelp: {
+    review: 'List probable Spotify matches waiting for review',
     refresh:
       'With --match, fetch the Spotify fields of every matched song again; with --features, fetch the audio features of every song with a Spotify id',
     yes: 'Answer yes to the question of --import (musicman ui runs it, without a terminal) or --features',

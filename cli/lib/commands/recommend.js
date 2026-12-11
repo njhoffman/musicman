@@ -346,7 +346,7 @@ module.exports = {
     limit: `How many songs, up to ${mostSongs} (${defaultLimit})`,
     'dry-run': 'List them without changing anything on Spotify'
   },
-  completes: ['filters'],
+  completes: ['playlists', 'filters'],
   words,
   func: reportErrors(recommendCommand),
   run: recommendCommand,

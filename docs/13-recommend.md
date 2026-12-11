@@ -26,7 +26,7 @@ finds others. `musicman undo` takes a run's songs out of the playlist again.
 
 A song several name counts for more. They are sent artist and song names, never ratings or the account; answers are
 kept for a month (Deezer's a week). The Last.fm key is `LASTFM_API_KEY`, in the environment or in
-`~/.config/musicman/lastfm.env`.
+`~/.config/musicman/lastfm.env` (the same file as [scrobbling](15-scrobble.md)'s).
 
 ## Playlists of recommendations
 

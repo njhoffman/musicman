@@ -10,7 +10,7 @@ Reviewed: 2026-12-04
 
 ## 3. Library data
 
-- [ ] **Try recommend with a Last.fm key.** (p3) [test] (added 2026-12-10) the Last.fm source (`cli/lib/recommend/sources.js`) is
+- [x] **Try recommend with a Last.fm key.** (p3) [test] (added 2026-12-10) (done 2026-12-10 21:11) the Last.fm source (`cli/lib/recommend/sources.js`) is
       written from its documented answers; API keys need a Pro account since 2026-12-01, so it never ran live.
 - [x] **Recommend command.** (p2) [feature] (added 2026-12-10) (done 2026-12-10 20:21) `musicman recommend`: similar songs in a Spotify
       playlist, playlists of recommendations, accepting and ignoring them.

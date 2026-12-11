@@ -4,6 +4,7 @@ const chalk = require('chalk').default;
 const commands = require('./commands/index.js');
 const switchMap = require('./parser/options/switchMap.js');
 const globalSwitches = require('./parser/options/globalSwitches.js');
+const { manpageCommand } = require('./manpage.js');
 const { completionCommand } = require('./completion/index.js');
 
 const helpArgs = ['--help', '-h'];
@@ -90,7 +91,10 @@ const generalHelp = (version, width) =>
     '',
     heading('Commands (view when none is given):'),
     columns(
-      _.map([...commands, completionCommand], ({ name, description }) => [name, description]),
+      _.map([...commands, completionCommand, manpageCommand], ({ name, description }) => [
+        name,
+        description
+      ]),
       commandName,
       width
     ),
@@ -145,7 +149,7 @@ const helpOutput = (args, version, { width = null } = {}) => {
   if (!_.some(args, arg => helpArgs.includes(arg))) {
     return null;
   }
-  const command = _.find([...commands, completionCommand], { name: args[0] });
+  const command = _.find([...commands, completionCommand, manpageCommand], { name: args[0] });
   return command ? commandHelp(command, width) : generalHelp(version, width);
 };
 

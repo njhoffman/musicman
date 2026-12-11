@@ -52,7 +52,7 @@ module.exports = {
   }),
   back: shortcut('back', {
     description: 'Go back to what played before the search results (musicman play)',
-    usage: 'musicman back',
+    usage: 'musicman back [--peek [--path | --format json]]',
     terms: false,
     switches: ['peek', 'path', 'format'],
     switchHelp: {

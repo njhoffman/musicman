@@ -6,6 +6,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- The songs played in MPD, and the local files played in Spotify, are submitted to Last.fm by the notify daemon after
+  `musicman scrobble login`; `musicman scrobble` shows the account's last plays. Settings: `scrobble` in the config.
+- A manpage: `man musicman`, made by every local build; `musicman manpage` prints it.
+- zsh completes artists after `discography`, playlists, smart playlists and genres after the switches of `recommend`,
+  the actions of `player`, field names after `values`, and the values of `--only` and `--order`.
+
+### Changed
+
+- zsh shows a command's own description of its switches, as `--help` does.
+- `--help` describes the switches several commands share for all of them.
+
 ## [1.126.0] - 2026-12-10
 
 ### Added

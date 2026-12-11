@@ -50,7 +50,8 @@ module.exports = {
     }
   },
   fzf: {
-    description: 'Pick from the oneline output with fzf and print the picked keys (paths, run ids)',
+    description:
+      'Pick from the oneline output with fzf and print the picked keys (paths, run ids); with play, add and discography, what to play, add or download',
     alias: '-z',
     func: () => ({ fzf: true })
   },
@@ -71,7 +72,8 @@ module.exports = {
     func: () => ({ play: true })
   },
   spotify: {
-    description: 'With save, save to a new Spotify playlist; with smart save, keep it on Spotify',
+    description:
+      'Save to a new Spotify playlist (save, charts); with smart save, keep it on Spotify',
     alias: '-sp',
     func: () => ({ spotify: true })
   },
@@ -162,7 +164,7 @@ module.exports = {
   },
   refresh: {
     description:
-      'sync --match or --features: fetch again for every song; analyze: analyse every song again',
+      'Ask again for what is known already (sync --match and --features, musixmatch, youtube --videos, discography), or analyse every song again (analyze)',
     alias: '-F',
     func: () => ({ refresh: true })
   },
@@ -190,7 +192,8 @@ module.exports = {
     func: () => ({ reject: true })
   },
   review: {
-    description: 'List probable Spotify matches waiting for review',
+    description:
+      'With sync, list probable Spotify matches waiting for review; with youtube --videos, pick from the unsure videos',
     alias: '-R',
     func: () => ({ review: true })
   },
@@ -253,7 +256,8 @@ module.exports = {
     func: () => ({ videos: true })
   },
   limit: {
-    description: 'With analyze, analyse only the first N songs not analysed yet (a trial)',
+    description:
+      'How many at most: songs to list, look up or analyse (smart, analyze, youtube, musixmatch, charts, recommend)',
     alias: '-M',
     value: 'N',
     examples: ['--limit 20', '-M 5'],
@@ -315,7 +319,8 @@ module.exports = {
     func: () => ({ force: true })
   },
   list: {
-    description: 'With undo, list the recent runs whose changes can be undone',
+    description:
+      'With undo, list the recent runs whose changes can be undone; with smart, the smart playlists',
     alias: '-l',
     func: () => ({ list: true })
   },
@@ -374,7 +379,7 @@ module.exports = {
   smart: {
     description: 'recommend: songs like those of a smart playlist',
     alias: '-sm',
-    value: 'name',
+    value: 'preset',
     examples: ['--smart blue'],
     func: (used, optionList, i) => {
       used.push(optionList[i + 1]);
