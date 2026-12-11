@@ -323,13 +323,18 @@ class Menu {
   }
 
   // the status lines of where the song plays from and of timed lyrics: their icon and where they are from; an
-  // instrumental only has an icon
+  // instrumental says so instead
   describePlaying({ from, lyrics }) {
     const kind = _.get(lyrics, 'kind');
     const icon = lyricsIcons[kind];
     return _.compact([
       from && escapeMarkup(_.truncate(from, { length: fromLength, omission: '…' })),
-      icon && escapeMarkup(_.compact([icon, kind !== 'instrumental' && lyrics.source]).join('  '))
+      icon &&
+        escapeMarkup(
+          kind === 'instrumental'
+            ? `${icon} (instrumental)`
+            : _.compact([icon, lyrics.source]).join('  ')
+        )
     ]);
   }
 

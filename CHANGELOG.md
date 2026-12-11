@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The menu writes (instrumental) after the piano of a song without singing.
+
 ## [1.128.0] - 2026-12-10
 
 ### Added
