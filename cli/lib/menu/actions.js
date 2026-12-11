@@ -19,6 +19,7 @@ const {
 const { filterTag } = require('../sync/membership.js');
 const { refreshPlaylist } = require('../sync/cache.js');
 const { cachedIn, changeTrack, pushSong } = require('../sync/song.js');
+const { mergeAssignments } = require('../metadata/write.js');
 const { copyText } = require('../utils/clipboard.js');
 const { within } = require('../utils/promise.js');
 const { decide } = require('../recommend/decide.js');
@@ -383,7 +384,8 @@ const songActions = ({
   plainKeys = false,
   currentFile = file => file,
   copy = copyText,
-  likePatience = likedPatience
+  likePatience = likedPatience,
+  queue = null
 }) => {
   const buttons = menuButtons(config);
   const fields = tagFields(config);
@@ -488,7 +490,9 @@ const songActions = ({
         ? track.file
         : await withDb(db => libraryFileForPlaying(db, config, player, track));
     const file = playing ? currentFile(playing) : null;
-    const [[, meta] = []] = file ? await readSongs([file]) : [];
+    const [[, read] = []] = file ? await readSongs([file]) : [];
+    // the presses not written yet count as done, so the menu draws them at once
+    const meta = read && queue ? queuedMeta(read, file) : read;
     if (!meta) {
       return {
         file: null,
@@ -516,8 +520,49 @@ const songActions = ({
     return settled ? { recommendation: settled.changes, notice: settled.notice } : {};
   };
 
+  // the song's tags with its queued presses applied over them, in the order they were pressed
+  const queuedMeta = (meta, file) =>
+    _.reduce(
+      _.filter(queue.pending(), job => currentFile(job.file) === file),
+      (merged, job) =>
+        _.mapValues(mergeAssignments(merged, job.assignments), value =>
+          _.isArray(value) ? value.join(',') : value
+        ),
+      meta
+    );
+
+  /**
+   * Carries out a local tag change, pushed to Spotify right away for a Spotify song: job is { file, source,
+   * track, assignments }, the song's tags read as they are now (an earlier press may have changed them, or
+   * beets moved the file).
+   */
+  const applyLocal = async ({ file: pressed, source, track, assignments }) => {
+    const file = currentFile(pressed);
+    const [[, meta] = []] = await readSongs([file]);
+    if (!meta) {
+      throw new Error(
+        `${track.artist} - ${track.title}: ${file} is gone, the change was not written`
+      );
+    }
+    return writeNow({ player: { source }, track, song: { file, meta } }, assignments);
+  };
+
+  // a local tag change: queued when the menu has a queue (applyLocal writes it), else written now
+  const writeLocal = async (context, assignments) => {
+    if (!queue) {
+      return writeNow(context, assignments);
+    }
+    queue.add({
+      file: context.song.file,
+      source: context.player.source,
+      track: _.pick(context.track, ['artist', 'title', 'trackId', 'album', 'file']),
+      assignments
+    });
+    return { queued: true };
+  };
+
   // a local tag change, pushed to Spotify right away for a Spotify song
-  const writeLocal = async ({ player, track, song: current }, assignments) => {
+  const writeNow = async ({ player, track, song: current }, assignments) => {
     const label = `${_.map(assignments, (value, field) => `${field}=${[].concat(value).join(',')}`).join(' ')}`;
     return withRun(`${label} ${track.artist} - ${track.title}`, async () => {
       const after = await writeSong(current.file, assignments);
@@ -920,7 +965,7 @@ const songActions = ({
     ];
   };
 
-  return { song, entries, buttons };
+  return { song, entries, buttons, applyLocal };
 };
 
 module.exports = {

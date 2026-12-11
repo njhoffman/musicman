@@ -15,6 +15,8 @@ chai.use(sinonChai);
 process.env.XDG_RUNTIME_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-test-runtime-'));
 // nor are the user's own smart playlists (smart.yml) read or written
 process.env.XDG_CONFIG_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-test-config-'));
+// nor the menu's press queue and other state under ~/.local/state
+process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-test-state-'));
 
 global.sinon = sinon;
 global.expect = chai.expect;

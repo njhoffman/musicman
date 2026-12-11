@@ -420,7 +420,7 @@ Reviewed: 2026-12-11
 - [x] **Menu keys, modes, save, edit and lyrics line.** (p2) [feature] (added 2026-12-10) (done 2026-12-10 11:05) hjkl and H/L, `,` `.` `<` `>`,
       Spotify and MPD modes, saving a temporary playlist, where the song plays from, lyrics timing, editing details,
       new suggestions in gold. See `docs/07-menu.md`.
-- [~] **Menu: queue tag presses, redraw at once.** (p3) [perf] (added 2026-11-15) after the playlist snapshot fix (2026-11-15)
+- [x] **Menu: queue tag presses, redraw at once.** (p3) [perf] (added 2026-11-15) (done 2026-12-11 14:56) after the playlist snapshot fix (2026-11-15)
       a press still waits for the tag write, the Spotify push (two requests) and a beets move, about 0.5 to 1
       second. Draw the change from memory at once and run each press (still its own undo run) from a queue
       kept in `~/.local/state/musicman/menu-queue.jsonl` until done, so a killed menu loses nothing (the next

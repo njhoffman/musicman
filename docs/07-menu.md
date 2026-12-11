@@ -207,6 +207,13 @@ sync never lists to pull or download and never matches a song to; it is hidden w
 Each press that changes something is its own archived run (`musicman logs menu`), so `musicman undo`
 takes back one press at a time: the tag change and what it pushed.
 
+A tag, rating or grouping press on a library song is drawn at once and written afterwards, from a queue
+(`~/.local/state/musicman/menu-queue.jsonl`), one press after the other: the tag write, the push to Spotify
+and a beets move no longer hold the menu up. The menu process stays until its presses are written; a move,
+a notice, or a press that fails comes as a notification. Presses a killed menu left are written by the next
+menu or by the notify daemon (at start, and every minute). Presses on Spotify songs that are not in the
+library still wait for Spotify.
+
 ### Song change notifications
 
 The `musicman-notify` user service (`just install` from the root, which also enables it and the

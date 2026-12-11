@@ -3,7 +3,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { currentPath, keepAnswer, playsFrom, readSongs, writeSong } = require('./menu.js');
+const {
+  currentPath,
+  keepAnswer,
+  playsFrom,
+  pressQueue,
+  readSongs,
+  writeSong
+} = require('./menu.js');
 const { openLibrary } = require('../db/index.js');
 const { rememberMoves } = require('../db/moved.js');
 
@@ -122,5 +129,43 @@ describe('Where the menu song plays from', () => {
     expect(await from({ queue, playlist: 'road' })).to.equal('road  2/9');
     expect(await from({ queue })).to.equal('queue  2/9');
     expect(await from({})).to.equal(null);
+  });
+});
+
+describe('Menu press queue of the command', () => {
+  it('should tell what a press says, and a press that fails, as notifications', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-menu-queue-'));
+    const told = [];
+    try {
+      const queue = pressQueue(
+        {},
+        {
+          notice: text => told.push(['notice', text]),
+          error: text => told.push(['error', text]),
+          paths: {
+            file: path.join(directory, 'menu-queue.jsonl'),
+            lock: path.join(directory, 'menu-queue.lock')
+          }
+        }
+      );
+      queue.actions = {
+        applyLocal: async job => {
+          if (job.fail) {
+            throw new Error('cannot write');
+          }
+          return { notice: 'Moved to Rated' };
+        }
+      };
+      const track = { artist: 'X', title: 'A' };
+      queue.add({ track, assignments: { rating: '5.0' } });
+      queue.add({ track, assignments: { rating: '4.5' }, fail: true });
+      await queue.idle();
+      expect(told).to.deep.equal([
+        ['notice', 'Moved to Rated'],
+        ['error', 'X - A: cannot write']
+      ]);
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

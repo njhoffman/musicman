@@ -13,6 +13,12 @@ All notable changes to this project are documented in this file. The format is b
 - A spec writes the three systemd units and has `systemd-analyze --user verify` check them, failing on any
   complaint about them.
 
+### Changed
+
+- Menu tag, rating and grouping presses on library songs are drawn at once and written from a queue
+  (`menu-queue.jsonl`), one after the other, each still its own undo run; a killed menu's presses are
+  written by the next menu or the notify daemon, and failures come as notifications.
+
 ### Removed
 
 - `common/config/musicrater.service`, a systemd template from the old name that nothing used.

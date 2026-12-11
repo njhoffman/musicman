@@ -4,6 +4,7 @@ const path = require('path');
 
 const { Menu, notifyError, notifyNotice } = require('../menu/menu.js');
 const { songActions: createSongActions } = require('../menu/actions.js');
+const { createPressQueue } = require('../menu/pressQueue.js');
 const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('../player/players.js');
 const { keysSince, panelTheme, panelView, readRofiFork } = require('../menu/rofi.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
@@ -84,6 +85,38 @@ const writeSong =
     }
     return after;
   };
+
+/**
+ * The press queue of the menu, whose jobs the song actions of queue.actions carry out (applyLocal); what
+ * a press tells (a move, a notice) and a press that fails come as notifications.
+ */
+const pressQueue = (config, { notice = notifyNotice, error = notifyError, ...options } = {}) => {
+  const queue = createPressQueue({
+    run: job => queue.actions.applyLocal(job),
+    onResult: (job, result) => (result && result.notice ? notice(result.notice) : null),
+    onError: (job, err) => error(`${job.track.artist} - ${job.track.title}: ${err.message}`),
+    ...options
+  });
+  return queue;
+};
+
+/**
+ * Writes the presses a menu queued and did not write (it was killed): the next menu does it when it
+ * opens, the notify daemon when it starts. Resolves once the queue is empty, or another process works it.
+ */
+const finishPresses = (config, env = process.env) => {
+  const queue = pressQueue(config);
+  queue.actions = createSongActions({
+    config,
+    openDb: openDb(config),
+    client: lazyUserClient(config, env),
+    readSongs: readSongs(config),
+    writeSong: writeSong(config),
+    withRun: withRun(config),
+    currentFile: currentPath(config)
+  });
+  return queue.work();
+};
 
 // each menu action is archived as its own run, so musicman undo takes back one press at a time
 const withRun = config => async (label, action) => {
@@ -272,7 +305,15 @@ const menuCommand = async ({
     await notify(err.message);
     throw err;
   }
+  // presses an earlier menu queued and did not write (it was killed) are written meanwhile
+  if (menu.pressQueue && menu.pressQueue.pending().length > 0) {
+    menu.pressQueue.work();
+  }
   await menu.open();
+  // the menu process stays until the presses it queued are written
+  if (menu.pressQueue) {
+    await menu.pressQueue.idle();
+  }
   return true;
 };
 
@@ -307,7 +348,9 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
           .all(path.relative(path.resolve(config.mpd.baseDirectory), file))
       : [];
   const mpd = mpdPlayer(config);
-  return new Menu({
+  // tag, rating and grouping presses are drawn at once and written from a queue (menu/pressQueue.js)
+  const queue = songActions ? null : pressQueue(config);
+  const menu = new Menu({
     reshuffle: reshuffle(config, env, { contextOf, readDb }),
     back: backButton(config, env),
     save: saveButton(config, env, { client, mpd, readDb }),
@@ -338,15 +381,23 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
         writeSong: writeSong(config),
         plainKeys: fork >= keysSince,
         withRun: withRun(config),
-        currentFile: currentPath(config)
+        currentFile: currentPath(config),
+        queue
       })
   });
+  if (queue) {
+    queue.actions = menu.songActions;
+    menu.pressQueue = queue;
+  }
+  return menu;
 };
 
 const defaultTarget = baseDirectory => baseDirectory;
 
 module.exports = {
   backButton,
+  finishPresses,
+  pressQueue,
   currentPath,
   name: 'menu',
   description:

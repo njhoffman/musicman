@@ -231,8 +231,8 @@ describe('Menu song actions', () => {
       return { entry, run: () => entry.run(), entries };
     };
     // a tag of the tags submenu (e), by its caption
-    const tagChoice = async (context, label) => {
-      const { entry } = await press(context, 'e');
+    const tagChoice = async (context, label, menu = actions()) => {
+      const { entry } = await press(context, 'e', menu);
       const choices = await entry.choices();
       const choice = choices.find(candidate => candidate.label === label);
       return { entry: choice, run: () => choice.run(), choices, tags: entry };
@@ -292,6 +292,52 @@ describe('Menu song actions', () => {
       player: { source: 'spotify' },
       track: { trackId: 'tz', title: 'Z', artist: 'Y' }
     };
+
+    it('should queue a press, draw it at once, and write it when the queue runs it', async () => {
+      const jobs = [];
+      const queue = { add: job => jobs.push(job), pending: () => jobs };
+      const queued = songActions({
+        config,
+        openDb: () => ({ prepare: sql => db.prepare(sql), close: () => {} }),
+        client: () => client,
+        // a file that is gone is not read, as readSongs does
+        readSongs: async files =>
+          files.filter(file => metas[file]).map(file => [file, metas[file]]),
+        writeSong: async (file, assignments) => {
+          writes.push([file, assignments]);
+          return mergeAssignments(metas[file], assignments);
+        },
+        withRun: async (label, action) => {
+          runs.push(label);
+          return action();
+        },
+        queue
+      });
+      const { run } = await tagChoice(mpd, 'Study', queued);
+      expect(await run()).to.deep.equal({ queued: true });
+      expect(writes).to.deep.equal([]);
+      expect(jobs).to.deep.equal([
+        {
+          file: '/music/a.mp3',
+          source: 'mpd',
+          track: { file: '/music/a.mp3', title: 'A', artist: 'X' },
+          assignments: { context: ['-Study'] }
+        }
+      ]);
+      // drawn with the press applied, though the file still has the tag
+      expect((await queued.song(mpd)).meta.context).to.equal('Run');
+      // a rating pressed next goes over it
+      jobs.push({ ...jobs[0], assignments: { rating: '5.0' } });
+      expect((await queued.song(mpd)).meta).to.include({ context: 'Run', rating: '5.0' });
+      // the queue writes each with the song as it is then, one run per press
+      await queued.applyLocal(jobs[0]);
+      expect(writes).to.deep.equal([['/music/a.mp3', { context: ['-Study'] }]]);
+      expect(runs).to.deep.equal(['context=-Study X - A']);
+      await queued.applyLocal({ ...jobs[0], file: '/music/gone.mp3' }).then(
+        () => expect.fail('should reject'),
+        err => expect(err.message).to.match(/is gone/)
+      );
+    });
 
     // a Spotify local file made from b.mp3 (no Spotify id), and one with no library song
     const localFile = {

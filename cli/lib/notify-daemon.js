@@ -164,6 +164,17 @@ const main = () => {
   process.on('SIGTERM', () => exit(0));
   process.on('SIGINT', () => exit(0));
 
+  // the menu presses a killed menu left queued, now and every minute (required here: the menu command
+  // is heavy to load)
+  const finish = () =>
+    require('./commands/menu.js')
+      .finishPresses(config)
+      .catch(err => logger.warn(`Menu presses left: ${err.message}`));
+  const { readPending, queuePaths } = require('./menu/pressQueue.js');
+  const finishLeft = () => (readPending(queuePaths().file).length > 0 ? finish() : null);
+  finishLeft();
+  setInterval(finishLeft, 60000).unref();
+
   return run();
 };
 
