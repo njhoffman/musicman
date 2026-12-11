@@ -214,6 +214,7 @@ const runPush = async ({ db, client, config, plan, prune, dryRun, confirm, verbo
   const savingStarted = new Date();
   let saved = 0;
   const snapshot = await saveSnapshot(client, config, {
+    db,
     onTarget: () => {
       saved += 1;
       logger.progress(

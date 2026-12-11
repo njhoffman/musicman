@@ -869,11 +869,11 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       for absent, and expand `~` in `mpd.baseDirectory` and `playlist.outputDirectory`.
 - [x] **Ctrl-c in `musicman ui` closes the database under a running action.** (p3) [bug] (added 2026-12-11) (done 2026-12-11 12:47)
       `cli/lib/commands/ui.js` does not await the action queue before `db.close()`, and handles no SIGHUP.
-- [ ] **Each sync fetches all of Liked Songs, each push every playlist.** (p3) [perf] (added 2026-12-11)
+- [x] **Each sync fetches all of Liked Songs, each push every playlist.** (p3) [perf] (added 2026-12-11) (done 2026-12-11 12:58)
       `fetchLiked` never compares the `snapshot_id` it gets (38 pages), and `saveSnapshot` refetches what
       `refreshCache` just did. Mind the stale snapshot ids right after a write ("`sync` can read a playlist
       as it was just before a change").
-- [ ] **Push snapshots are never deleted.** (p3) [chore] (added 2026-12-11) 138 MB in `.musicman/spotify`,
+- [x] **Push snapshots are never deleted.** (p3) [chore] (added 2026-12-11) (done 2026-12-11 12:58) 138 MB in `.musicman/spotify`,
       9.5 MB per push, copied by `sync --backup`. Compress them, or keep those of the runs in the history.
 - [x] **Slow and timing based tests.** (p3) [test] (added 2026-12-11) (done 2026-12-11 12:52) `commands/sync.spec.js:175` waits 7.5
       s for real retries, `notify/notification.spec.js:482` asserts under 150 ms, `ui/app.spec.js` waits for

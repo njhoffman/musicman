@@ -7,6 +7,7 @@ const { expect } = require('chai');
 
 const { func: syncFunc, importConfirm, withoutIdsMessage } = require('./sync.js');
 const { writeTokens } = require('../spotify/auth.js');
+const { readSnapshot } = require('../sync/snapshot.js');
 
 describe('Sync Command', () => {
   describe('withoutIdsMessage', () => {
@@ -339,9 +340,8 @@ describe('Sync Command', () => {
       expect(writes()).to.deep.equal([['PUT', 'https://api.spotify.com/v1/me/tracks']]);
       const snapshots = fs.readdirSync(path.join(directory, 'backups', 'spotify'));
       expect(snapshots).to.have.length(1);
-      const saved = JSON.parse(
-        fs.readFileSync(path.join(directory, 'backups', 'spotify', snapshots[0]), 'utf8')
-      );
+      expect(snapshots[0]).to.match(/\.json\.gz$/);
+      const saved = readSnapshot(path.join(directory, 'backups', 'spotify', snapshots[0]));
       expect(saved.targets.map(({ id, tracks }) => [id, tracks.length])).to.deep.equal([
         ['liked', 0]
       ]);

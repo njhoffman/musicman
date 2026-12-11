@@ -69,6 +69,22 @@ const noteSnapshot = (db, id, snapshotId) =>
  * Refreshes the cached tracks of one playlist, unless its snapshot_id did not change since the last
  * refresh. Resolves to 'refreshed' with the track count, or 'unchanged'.
  */
+// the cached rows of one target in playlist order, as toRow gives them
+const cachedRows = (db, id) =>
+  db
+    .prepare(
+      `SELECT track_id, is_local, name, artists, album, duration_ms, added_at, isrc
+       FROM spotify_playlist_tracks WHERE playlist_id = ? ORDER BY rowid`
+    )
+    .all(id)
+    .map(row => ({ ...row }));
+
+const cachedSnapshot = (db, id) =>
+  _.get(
+    db.prepare('SELECT snapshot_id FROM spotify_playlists WHERE id = ?').get(id),
+    'snapshot_id'
+  ) || null;
+
 const refreshPlaylist = async (db, client, id, { onPage = _.noop } = {}) => {
   const cached = db.prepare('SELECT snapshot_id FROM spotify_playlists WHERE id = ?').get(id);
   const playlist = await client.get(`/playlists/${id}?fields=name,snapshot_id`);
@@ -94,13 +110,16 @@ const refreshPlaylist = async (db, client, id, { onPage = _.noop } = {}) => {
  * the same tracks and the local files (undocumented, so a playlist Spotify refuses falls back to
  * /me/tracks, snapshotId null: a non-null one says local files are listed).
  */
-const fetchLiked = async (client, config, { onPage = _.noop } = {}) => {
+const fetchLiked = async (client, config, { onPage = _.noop, known = null } = {}) => {
   const playlistId = _.get(config, 'sync.likedPlaylistId');
   if (playlistId) {
     try {
       const { snapshot_id: snapshotId } = await client.get(
         `/playlists/${playlistId}?fields=snapshot_id`
       );
+      if (known && snapshotId === known) {
+        return { unchanged: true, rows: null, snapshotId };
+      }
       const items = await client.paginate(
         `/playlists/${playlistId}/items?limit=100&fields=${encodeURIComponent(itemFields)}`,
         { onPage }
@@ -140,24 +159,32 @@ const refreshCache = async (
   pageProgress('Liked Songs', 0, null);
 
   const liked = await fetchLiked(client, config, {
-    onPage: (fetched, tracks) => pageProgress('Liked Songs', fetched, tracks)
+    onPage: (fetched, tracks) => pageProgress('Liked Songs', fetched, tracks),
+    known: cachedSnapshot(db, likedId)
   });
-  storePlaylist(db, {
-    id: likedId,
-    name: 'Liked Songs',
-    snapshotId: liked.snapshotId,
-    rows: liked.rows
-  });
-  summary.refreshed.push(likedId);
-  done += 1;
-  onTarget(likedId, 'refreshed', liked.rows.length);
-  onProgress({
-    done,
-    total,
-    name: 'Liked Songs',
-    fetched: liked.rows.length,
-    tracks: liked.rows.length
-  });
+  if (liked.unchanged) {
+    summary.unchanged.push(likedId);
+    done += 1;
+    onTarget(likedId, 'unchanged');
+    onProgress({ done, total, name: 'Liked Songs', fetched: 0, tracks: 0 });
+  } else {
+    storePlaylist(db, {
+      id: likedId,
+      name: 'Liked Songs',
+      snapshotId: liked.snapshotId,
+      rows: liked.rows
+    });
+    summary.refreshed.push(likedId);
+    done += 1;
+    onTarget(likedId, 'refreshed', liked.rows.length);
+    onProgress({
+      done,
+      total,
+      name: 'Liked Songs',
+      fetched: liked.rows.length,
+      tracks: liked.rows.length
+    });
+  }
 
   for (const id of ids) {
     const { status, count, name } = await refreshPlaylist(db, client, id, { onPage: pageProgress });
@@ -170,6 +197,8 @@ const refreshCache = async (
 };
 
 module.exports = {
+  cachedRows,
+  cachedSnapshot,
   noteSnapshot,
   fetchLiked,
   itemFields,

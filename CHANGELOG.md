@@ -14,6 +14,11 @@ All notable changes to this project are documented in this file. The format is b
   outside `sync.scope` are still matched.
 - Smaller corrections in the docs and the manpage, and the `view`, `stats` and `playlist` commands in the
   README.
+- A sync fetches Liked Songs only when its snapshot changed (with `sync.likedPlaylistId`), and the snapshot
+  saved before a push or an undo takes the lists the cache holds as they are on Spotify from it instead of
+  fetching them again.
+- Spotify snapshots are saved compressed (`.json.gz`, about a fifth of the size); the plain ones of older
+  versions are compressed at the next push and still found by undo.
 
 ### Removed
 

@@ -9,7 +9,7 @@ const { updateDatabase } = require('../db/update.js');
 const { rewriteTags } = require('../metadata/write.js');
 const { refreshCache } = require('../sync/cache.js');
 const { likedBatch, playlistBatch, playlistRequest, uri } = require('../sync/push.js');
-const { saveSnapshot } = require('../sync/snapshot.js');
+const { readSnapshot, saveSnapshot } = require('../sync/snapshot.js');
 const { likedId } = require('../sync/targets.js');
 const {
   frameMap,
@@ -347,10 +347,11 @@ const undoTags = async ({ db, config, plan }) => {
 
 // track ids of each target in a saved snapshot, in playlist order
 const snapshotTracks = file => {
-  if (!file || !fs.existsSync(file)) {
+  const snapshot = readSnapshot(file);
+  if (!snapshot) {
     return null;
   }
-  const { targets } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const { targets } = snapshot;
   return _.fromPairs(_.map(targets, ({ id, tracks }) => [id, _.map(tracks, 'track_id')]));
 };
 
@@ -366,7 +367,7 @@ const undoSpotify = async ({ db, config, client, plan }) => {
   if (plan.spotify.length === 0) {
     return result;
   }
-  const saved = await saveSnapshot(client, config);
+  const saved = await saveSnapshot(client, config, { db });
   result.snapshot = saved.file;
   const current = snapshotTracks(saved.file);
   const before = snapshotTracks(plan.run.snapshot) || {};

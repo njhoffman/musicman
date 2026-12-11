@@ -102,7 +102,7 @@ musicman sync --push              # adds after a confirmation
 ```
 
 - Before changing anything, every push saves Liked Songs and the mapped playlists as they were to
-  `.musicman/spotify/<time>.json` in the music directory (backed up by `sync --backup`).
+  `.musicman/spotify/<time>.json.gz` (gzip) in the music directory (backed up by `sync --backup`).
 
 - `--prune` also removes tracks whose tags changed locally so they no longer belong. It never removes a
   track added on Spotify; those are pulled into tags instead (see the two-way section).

@@ -87,7 +87,7 @@ group, locally and on Spotify.
 ## Pushing
 
 - Before any change, Liked Songs and every mapped playlist are fetched fresh and saved to
-  `<db.backupDirectory>/spotify/<time>.json` (name, snapshot id, tracks in order with when they were added).
+  `<db.backupDirectory>/spotify/<time>.json.gz`, gzip (name, snapshot id, tracks in order with when they were added).
 - Adds go 100 tracks per request to playlists (`POST /playlists/{id}/items`) and 50 to Liked Songs
   (`PUT /me/tracks`); removes likewise (`DELETE`). Each successful request is recorded in
   `spotify_changes` for the run.
