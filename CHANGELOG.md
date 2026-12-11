@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.140.0] - 2026-12-11
+
 ### Changed
 
 - Every build writes its zsh completion to `~/.cache/zsh/completions/_musicman` when that folder exists, so
@@ -2556,7 +2558,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.139.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.140.0...HEAD
+[1.140.0]: https://github.com/njhoffman/musicman/compare/v1.139.0...v1.140.0
 [1.139.0]: https://github.com/njhoffman/musicman/compare/v1.138.0...v1.139.0
 [1.138.0]: https://github.com/njhoffman/musicman/compare/v1.137.0...v1.138.0
 [1.137.0]: https://github.com/njhoffman/musicman/compare/v1.136.0...v1.137.0
