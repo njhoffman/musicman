@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.138.0] - 2026-12-11
+
 ### Added
 
 - The change log is compacted: entries of fields analyze and sync fill in (`es_*`, `sp_*`, `mx_*`, `rb_*`,
@@ -2537,7 +2539,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.137.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.138.0...HEAD
+[1.138.0]: https://github.com/njhoffman/musicman/compare/v1.137.0...v1.138.0
 [1.137.0]: https://github.com/njhoffman/musicman/compare/v1.136.0...v1.137.0
 [1.136.0]: https://github.com/njhoffman/musicman/compare/v1.135.0...v1.136.0
 [1.135.0]: https://github.com/njhoffman/musicman/compare/v1.134.0...v1.135.0
