@@ -615,12 +615,15 @@ describe('Menu song actions', () => {
     it('should show the new moods after the suggested ones, captioned new', () => {
       const both = songDetails({ es_mood_suggested: 'Upbeat' }, ['mood'], {
         moodField: 'mood',
-        newMoods: ['Melancholic', 'Epic']
+        newMoods: ['Melancholic', 'Epic'].map(value => ({ field: 'mood', value }))
       });
       expect(both).to.have.length(2);
       expect(both[1]).to.match(/^<span alpha="65%">suggested<\/span> {2}<span/);
       expect(both[1]).to.match(/Upbeat.*<span alpha="65%">new<\/span>.*Melancholic.*Epic/);
-      const only = songDetails({}, ['mood'], { moodField: 'mood', newMoods: ['Epic'] });
+      const only = songDetails({}, ['mood'], {
+        moodField: 'mood',
+        newMoods: [{ field: 'mood', value: 'Epic' }]
+      });
       expect(only[1]).to.match(/^<span alpha="65%">new<\/span> {2}<span foreground="#dda0f0"/);
     });
 
@@ -643,13 +646,21 @@ describe('Menu song actions', () => {
       try {
         const menu = actions();
         const song = await menu.song(mpd);
-        expect(song.newMoods).to.deep.equal(['Melancholic']);
+        expect(song.newMoods).to.deep.equal([{ field: 'context', value: 'Melancholic' }]);
         expect(song.details.join('\n')).to.match(/new<\/span>.*Melancholic/);
         const { choices } = await tagChoice(mpd, 'Melancholic');
         const choice = choices.find(({ label }) => label === 'Melancholic');
         expect(choice).to.include({ field: 'context', active: false, fresh: true });
         expect(choice.hint).to.match(/no song has this context yet/);
         expect(choices.find(({ label }) => label === 'Study').fresh).to.equal(undefined);
+        // by another name it is a tag the library has, not suggested to a song that has it
+        config.analyze.moodthemes.synonyms = { Melancholic: 'hot' };
+        const named = await actions().song(mpd);
+        expect(named.newMoods).to.deep.equal([{ field: 'picks', value: 'Hot', known: true }]);
+        expect(named.details.join('\n')).to.match(/suggested<\/span>.*Hot/);
+        config.analyze.moodthemes.synonyms = { Melancholic: 'study' };
+        expect((await actions().song(mpd)).newMoods).to.deep.equal([]);
+        delete config.analyze.moodthemes.synonyms;
         await choice.run();
         expect(writes[0]).to.deep.equal(['/music/a.mp3', { context: ['+Melancholic'] }]);
       } finally {

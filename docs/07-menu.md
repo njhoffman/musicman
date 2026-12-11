@@ -42,7 +42,8 @@ chips of `analyze.moods.field` (mood), leaving out moods the song already has; a
 submenu (`e`). After them, `new` shows moods no song has yet, from the song's mood and theme labels
 (`es_moodtheme_scores`, see the runbook): at most `analyze.moodthemes.count` (2) labels scoring at least
 `minZ` (1.5) standard deviations above their mean over the library, leaving out themes
-(`analyze.moodthemes.ignore`: film, advertising, ...) and every value of the mood field in use. They
+(`analyze.moodthemes.ignore`: film, advertising, ...) and every value of the mood field in use. A label that is
+a tag by another name (`analyze.moodthemes.synonyms`: relaxing is Relax) suggests that tag instead. They
 show once `minSongs` (100) songs have scores, and are listed in the tags submenu too, capitalized
 (`Melancholic`), so pressing one gives the song that mood.
 

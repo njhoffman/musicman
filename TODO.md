@@ -561,6 +561,9 @@ Reviewed: 2026-12-04
 - [ ] **Mood analysis services.** (p3) [feature] (added 2026-11-01) evaluate APIs that tag songs with moods (to fill or suggest the
       `mood` tag and replace the blocked Spotify audio features): bridge.audio, SonoTeller, Cyanite.ai, Musiio, AIMS
       API. Compare coverage, price, whether they analyze uploaded audio or only catalogue ids, and rate limits.
+- [~] **Discography command.** (p2) [feature] (added 2026-12-10) what an artist released that the library lacks (albums; EPs and
+      live albums on request), or for every artist with a directory of albums; `--fzf` picks some to download from YouTube and
+      import as unrated artist albums.
 - [x] **Musixmatch metadata.** (p2) [feature] (added 2026-12-10) (done 2026-12-10 12:06) track, artist, album and chart metadata (no lyrics or
       translations), and `track.lyrics.analysis.get`. sleeve has the API key, the client and the daily call counts
       (`src/core/providers/musixmatch.ts`), so `sleeve musixmatch` makes the calls and `musicman musixmatch` and `charts` use them.

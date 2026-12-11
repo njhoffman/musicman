@@ -32,11 +32,19 @@ const defaultMoodthemeSettings = {
     'sport',
     'trailer',
     'travel'
-  ]
+  ],
+  // labels that say what a tag of the library says in another word: the tag's value
+  synonyms: { relaxing: 'Relax' }
 };
 const moodthemeSettings = config => ({
   ...defaultMoodthemeSettings,
-  ..._.pick(_.get(config, 'analyze.moodthemes') || {}, ['count', 'minZ', 'minSongs', 'ignore'])
+  ..._.pick(_.get(config, 'analyze.moodthemes') || {}, [
+    'count',
+    'minZ',
+    'minSongs',
+    'ignore',
+    'synonyms'
+  ])
 });
 
 /**

@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `analyze.moodthemes.synonyms`: mood labels that are a tag of the library by another name; the menu suggests that
+  tag, and not to songs that have it. `relaxing` is `Relax` by default, so it is no longer suggested as a new mood.
+
 ## [1.120.0] - 2026-12-10
 
 ### Added

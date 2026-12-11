@@ -231,8 +231,9 @@ const chip = (field, value) => {
 
 // the song's rating, grouping and year, then its tags of fields as chips, then the moods suggested for
 // it (es_mood_suggested, from analyze --suggest-moods) that its mood field (moodField) does not have yet,
-// and after `new` the moods no song has yet that its mood and theme labels suggest (newMoods,
-// notableMoods), as chips of that field, as Pango markup lines
+// with the tags the library has by another name (newMoods with known), and after `new` the moods no song
+// has yet that its mood and theme labels suggest (newMoods, { field, value }), as chips, as Pango markup
+// lines
 const songDetails = (meta, fields, { moodField = 'mood', newMoods = [] } = {}) => {
   const rating = meta.rating
     ? `<span foreground="${tones.rating}">${escapeMarkup(stars(meta.rating))}</span>  ${escapeMarkup(
@@ -250,12 +251,14 @@ const songDetails = (meta, fields, { moodField = 'mood', newMoods = [] } = {}) =
     hasValue(meta, { field: moodField, value })
   );
   const caption = text => `<span alpha="65%">${text}</span>`;
+  const [known, unknown] = _.partition(newMoods, 'known');
+  const offered = [..._.map(suggested, value => ({ field: moodField, value })), ...known];
   const suggestions = [
-    ...(suggested.length
-      ? [caption('suggested'), ..._.map(suggested, value => chip(moodField, value))]
+    ...(offered.length
+      ? [caption('suggested'), ..._.map(offered, ({ field, value }) => chip(field, value))]
       : []),
-    ...(newMoods.length
-      ? [caption('new'), ..._.map(newMoods, value => chip(moodField, value))]
+    ...(unknown.length
+      ? [caption('new'), ..._.map(unknown, ({ field, value }) => chip(field, value))]
       : [])
   ];
   return _.compact([
@@ -415,14 +418,29 @@ const songActions = ({
         // a row can hold a comma list of moods
         used: _.flatMap(libraryTagValues(db, [{ name: moodField, id: moodFrame }]), ({ value }) =>
           _.map(value.split(','), _.trim)
-        )
+        ),
+        tags: libraryTagValues(db, fields)
       }));
     }
-    return notableMoods(meta.es_moodtheme_scores, newMoodBasis.stats, moodthemes, [
-      ...newMoodBasis.used,
+    // a label with a synonym is the tag of that name, in whichever field the library has it
+    const synonyms = _.mapKeys(moodthemes.synonyms, (value, label) => _.toLower(label));
+    const tagOf = mood => {
+      const value = synonyms[_.toLower(mood)] || mood;
+      const known = _.find(newMoodBasis.tags, tag => _.toLower(tag.value) === _.toLower(value));
+      return known
+        ? { field: known.field, value: known.value, known: true }
+        : { field: moodField, value };
+    };
+    const given = _.filter(_.keys(synonyms), label =>
+      _.some([moodField, ...fieldNames], field => hasValue(meta, { ...tagOf(label), field }))
+    );
+    const moods = notableMoods(meta.es_moodtheme_scores, newMoodBasis.stats, moodthemes, [
+      ..._.reject(newMoodBasis.used, value => synonyms[_.toLower(value)]),
       ...valuesOf(meta, moodField),
-      ...valuesOf(meta, 'es_mood_suggested')
+      ...valuesOf(meta, 'es_mood_suggested'),
+      ...given
     ]);
+    return _.uniqBy(_.map(moods, tagOf), ({ field, value }) => `${field}:${value}`);
   };
 
   // the local file of the playing song (MPD's, the first linked to the Spotify track, or the one a
@@ -637,7 +655,7 @@ const songActions = ({
         const values = await withDb(db => libraryTagValues(db, fields));
         // the song's new moods can be given from here, like menu.extraTags
         const newMoodTags = local
-          ? _.map(_.get(current, 'newMoods') || [], value => ({ field: moodField, value }))
+          ? _.map(_.get(current, 'newMoods') || [], tag => _.pick(tag, ['field', 'value']))
           : [];
         const listed = tagList({
           pinned: buttons.tags,

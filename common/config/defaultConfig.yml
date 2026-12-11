@@ -263,8 +263,12 @@ analyze:
   # song's es_moodtheme_scores suggest: labels at least minZ standard deviations above their mean over the
   # library (once minSongs songs have scores), leaving out ignore (themes, not moods). 1.5: 164 of 190
   # songs got one (2026-12-04)
+  # synonyms: labels that are a tag of the library by another name (in any of the menu's tag fields): the tag
+  # is suggested instead, and not to songs that have it
   moodthemes:
     count: 2
+    synonyms:
+      relaxing: Relax
     minZ: 1.5
     minSongs: 100
     ignore:
