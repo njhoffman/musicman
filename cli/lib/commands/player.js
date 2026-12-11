@@ -853,6 +853,24 @@ module.exports = {
     format: 'json, with --peek'
   },
   completes: ['filters'],
+  wordHelp: {
+    mpd: 'Act on MPD',
+    spotify: 'Act on Spotify',
+    status: 'What plays (the default)',
+    toggle: 'Play or pause',
+    play: 'Play, or play the songs of search terms',
+    pause: 'Pause',
+    stop: 'Stop',
+    next: 'The next song',
+    prev: 'The previous song',
+    seek: 'Seek: -30, +30, 90 or 1:30',
+    vol: 'Volume: -5, +5 or 40',
+    shuffle: 'Shuffle: on, off, toggle (MPD: albums, ratings)',
+    repeat: 'Repeat: off, playlist, track, next (MPD: consume, back)',
+    queue: 'The songs next, [count] of them',
+    add: 'Add the songs of search terms to the queue (--to: a Spotify playlist)',
+    back: 'Return to what played before the last play <terms>'
+  },
   words: [
     ...sources,
     'status',

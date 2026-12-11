@@ -360,6 +360,17 @@ module.exports = {
   completes: ['smart', 'filters'],
   // printed besides the common formats, so the cli lets --format tsv through to smart
   formats: ['tsv'],
+  wordHelp: {
+    list: 'The smart playlists, with their song counts',
+    show: 'The songs of one',
+    save: 'Add or replace one: NAME TERMS...',
+    rm: 'Remove some',
+    push: 'Bring their Spotify playlists up to date',
+    unlink: 'No longer keep one on Spotify',
+    new: 'Build one step by step (fzf)',
+    edit: 'Change one step by step (fzf)',
+    browse: 'Look through them in fzf'
+  },
   words: ['list', 'show', 'save', 'rm', 'push', 'unlink', 'new', 'edit', 'browse'],
   func: reportErrors(smartCommand),
   run: smartCommand,

@@ -234,6 +234,9 @@ module.exports = {
     'dry-run': 'Show what would be undone without changing anything'
   },
   completes: ['runs'],
+  wordHelp: {
+    latest: 'Take back the newest run'
+  },
   words: ['latest'],
   func: undoCommand,
   defaultTarget,

@@ -359,6 +359,12 @@ module.exports = {
     'dry-run': 'List them without changing anything on Spotify'
   },
   completes: ['playlists', 'filters'],
+  wordHelp: {
+    add: 'Treat the songs of a playlist as recommendations',
+    rm: 'No longer treat a playlist as recommendations',
+    list: 'The playlists of recommendations',
+    check: 'Carry out what was liked or ignored on Spotify'
+  },
   words,
   func: reportErrors(recommendCommand),
   run: recommendCommand,

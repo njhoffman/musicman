@@ -104,6 +104,18 @@ module.exports = {
   switchHelp: { format: 'With queue, the output format: default, or json' },
   completes: [],
   // each setting word is followed by one of its modes
+  words: ['queue'],
+  wordHelp: {
+    shuffle: 'Shuffle: on, off or toggle',
+    repeat: 'Repeat: off, playlist, track or next',
+    queue: 'The songs next in the Spotify queue',
+    on: 'Turn it on',
+    off: 'Turn it off',
+    toggle: 'Turn it on when off, off when on',
+    playlist: 'Repeat the playlist',
+    track: 'Repeat the song',
+    next: 'The next repeat mode'
+  },
   pairs: { shuffle: shuffleModes, repeat: repeatModes },
   func: reportErrors(spotifyCommand),
   run: spotifyCommand,

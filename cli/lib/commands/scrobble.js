@@ -94,6 +94,10 @@ module.exports = {
   ownTerms: true,
   description: 'Submit the songs played to Last.fm: log in, or show the account and its last plays',
   usage: 'musicman scrobble [status | login]',
+  wordHelp: {
+    status: 'Whether plays are submitted, and the last ones',
+    login: 'Log in to Last.fm'
+  },
   words: ['status', 'login'],
   func: reportErrors(scrobbleCommand),
   run: scrobbleCommand,

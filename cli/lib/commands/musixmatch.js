@@ -231,6 +231,9 @@ module.exports = {
     'dry-run': 'Show how many songs would be looked up, without asking Musixmatch'
   },
   completes: ['filters'],
+  wordHelp: {
+    about: 'What is known of songs, and what their lyrics mean'
+  },
   words: ['about'],
   func: reportErrors(musixmatchCommand),
   run: musixmatchCommand,

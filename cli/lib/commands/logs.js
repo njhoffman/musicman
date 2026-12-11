@@ -91,6 +91,9 @@ module.exports = {
   usage: 'musicman logs [command | run id | latest] [--format=<format> | --fzf]',
   switches: ['format', 'fzf'],
   completes: ['commands', 'runs'],
+  wordHelp: {
+    latest: 'The newest run'
+  },
   words: ['latest'],
   func: logsCommand,
   defaultTarget,

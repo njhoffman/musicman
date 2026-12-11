@@ -23,6 +23,8 @@ describe('manpage', () => {
       expect(page).to.include(`\\fB\\-\\-${name.replace(/-/g, '\\-')}\\fR`)
     );
     expect(page).to.include('"musicman 1.2.3"');
+    // the words of a command, with what --help says of them
+    expect(page).to.include('\\fBcheck\\fR\nCarry out what was liked or ignored on Spotify');
   });
 
   it('should have no text read as a roff request', () => {

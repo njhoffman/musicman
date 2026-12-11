@@ -129,6 +129,9 @@ const commandHelp = (command, width) =>
     titled(`musicman ${command.name}`, chalk.bold, `: ${command.description}`, width),
     '',
     titled('Usage:', heading, ` ${command.usage}`, width),
+    ...(_.size(command.wordHelp) > 0
+      ? ['', heading('Words:'), columns(_.toPairs(command.wordHelp), placeholder, width)]
+      : []),
     ...(command.switches && command.switches.length > 0
       ? [
           '',

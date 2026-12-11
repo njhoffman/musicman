@@ -119,6 +119,9 @@ module.exports = {
     spotify: 'Save the tracks the library lacks as a new private Spotify playlist',
     yes: 'Save without asking first'
   },
+  wordHelp: {
+    artists: 'The chart of artists rather than songs'
+  },
   words: ['artists'],
   func: reportErrors(chartsCommand),
   run: chartsCommand,

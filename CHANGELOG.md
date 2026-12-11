@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Every word a command takes (`recommend add|rm|list|check`, `smart show|save|...`, player actions, spotify
+  settings and modes, ...) has a description: zsh completion shows it next to the word, and `--help` and the
+  manpage list them under Words. `musicman spotify queue` now completes.
+
 ### Changed
 
 - zsh completion shows names with spaces or brackets (playlists, artists, tag values) in single quotes

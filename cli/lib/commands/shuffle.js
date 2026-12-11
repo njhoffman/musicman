@@ -281,6 +281,9 @@ module.exports = {
     'dry-run': 'Show what would be written without writing the playlist or playing it'
   },
   completes: ['playlists', 'filters'],
+  wordHelp: {
+    liked: 'Shuffle Liked Songs'
+  },
   words: ['liked'],
   func: reportErrors(shuffleCommand),
   run: shuffleCommand,

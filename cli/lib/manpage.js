@@ -35,11 +35,19 @@ const switchItem = (name, override) => {
   return item(label, override || description);
 };
 
-const commandSection = ({ name, description, usage, switches = [], switchHelp = {} }) => [
+const commandSection = ({
+  name,
+  description,
+  usage,
+  switches = [],
+  switchHelp = {},
+  wordHelp = {}
+}) => [
   `.SS ${escaped(name)}`,
   escaped(`${description}.`),
   '.PP',
   ...verbatim(usage),
+  ..._.flatMap(_.toPairs(wordHelp), ([word, text]) => item(bold(word), text)),
   ..._.flatMap(switches, switchName => switchItem(switchName, switchHelp[switchName]))
 ];
 

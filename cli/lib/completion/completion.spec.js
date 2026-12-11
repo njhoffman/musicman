@@ -144,12 +144,42 @@ describe('Completion', () => {
       const terms = name => script.split(`_musicman_cmd_${name}() {`)[1].split('\n}')[0];
       expect(terms('view')).to.include("'*: :_musicman_terms paths filters'");
       expect(terms('edit')).to.include("'*: :_musicman_terms paths filters assignments'");
-      expect(terms('undo')).to.include("'*: :_musicman_terms runs word:latest'");
-      expect(terms('logs')).to.include("'*: :_musicman_terms commands runs word:latest'");
-      expect(terms('shuffle')).to.include("'*: :_musicman_terms playlists filters word:liked'");
+      expect(terms('undo')).to.include("'*: :_musicman_terms runs words:undo'");
+      expect(terms('logs')).to.include("'*: :_musicman_terms commands runs words:logs'");
+      expect(terms('shuffle')).to.include("'*: :_musicman_terms playlists filters words:shuffle'");
+      // spotify's words come with its settings
       expect(terms('spotify')).to.include("'*: :_musicman_terms pairs:spotify'");
+      // each word with its description, as --help gives it
+      expect(script).to.include(
+        "local -a words=('add:Treat the songs of a playlist as recommendations' 'rm:No longer"
+      );
+      expect(script).to.include("'toggle:Turn it on when off, off when on'");
       expect(terms('sync')).to.not.include('_musicman_terms');
       expect(script).to.include("local -a fields=('rating' 'artist' 'mood')");
+    });
+
+    it('should describe every word and setting a command completes, in --help and the completion', () => {
+      const undescribed = _.flatMap(commands, ({ name, words = [], pairs = {}, wordHelp = {} }) =>
+        _.map(
+          _.reject(_.uniq([...words, ..._.keys(pairs), ..._.flatten(_.values(pairs))]), word =>
+            _.has(wordHelp, word)
+          ),
+          word => `${name} ${word}`
+        )
+      );
+      expect(undescribed).to.deep.equal([]);
+      // and no description of a word the command does not complete
+      const stray = _.flatMap(commands, ({ name, words = [], pairs = {}, wordHelp = {} }) =>
+        _.map(
+          _.difference(_.keys(wordHelp), [
+            ...words,
+            ..._.keys(pairs),
+            ..._.flatten(_.values(pairs))
+          ]),
+          word => `${name} ${word}`
+        )
+      );
+      expect(stray).to.deep.equal([]);
     });
 
     it('should quote frame ids for SQL and zsh, and the database and runs paths', () => {
@@ -317,7 +347,7 @@ describe('Completion', () => {
           expect(hits['musicman shuffle ']).to.deep.include(["'[Rock] Folk-Rock'"]);
           // after a quote typed, zsh quotes the name itself
           expect(hits["musicman shuffle '[Ro"]).to.deep.equal([['[Rock] Folk-Rock']]);
-          expect(hits['musicman spotify ']).to.deep.equal([['shuffle', 'repeat']]);
+          expect(hits['musicman spotify ']).to.deep.equal([['shuffle', 'repeat', 'queue']]);
           expect(hits['musicman smart ']).to.deep.include([
             'list',
             'show',

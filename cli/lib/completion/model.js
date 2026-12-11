@@ -69,7 +69,8 @@ const completionModel = ({
     completes = [],
     words = [],
     pairs = null,
-    switchHelp = {}
+    switchHelp = {},
+    wordHelp = {}
   }) => ({
     name,
     description,
@@ -77,11 +78,16 @@ const completionModel = ({
     completes,
     words,
     switchHelp,
+    wordHelp,
     ...(pairs ? { pairs } : {})
   });
   const commandModels = [
     ..._.map(commands, commandModel),
-    commandModel({ ...completionCommand, words: shells })
+    commandModel({
+      ...completionCommand,
+      words: shells,
+      wordHelp: _.fromPairs(_.map(shells, shell => [shell, `The ${shell} completion script`]))
+    })
   ];
   const named = name => _.find(commandModels, { name });
 

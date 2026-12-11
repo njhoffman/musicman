@@ -34,8 +34,21 @@ const switchSpecs = ({ name, alias, description, value }) => {
 // the _musicman_terms arguments for completes, words, and pairs
 const termArgs = ({ name, completes, words, pairs }) => [
   ...completes,
-  ..._.map(words, word => `word:${word}`),
+  // with pairs, the words come with the settings (pairsFunction)
+  ...(words.length > 0 && !pairs ? [`words:${name}`] : []),
   ...(pairs ? [`pairs:${name}`] : [])
+];
+
+// a _describe entry: the word, then its description (its : escaped)
+const described = (word, wordHelp = {}) =>
+  quote(wordHelp[word] ? `${String(word).replace(/:/g, '\\:')}:${wordHelp[word]}` : word);
+
+// the function completing a command's words, each with its description (wordHelp)
+const wordsFunction = ({ name, words, wordHelp }) => [
+  `_musicman_words_${name}() {`,
+  `  local -a words=(${_.map(words, word => described(word, wordHelp)).join(' ')})`,
+  '  _describe -t words word words "$@"',
+  '}'
 ];
 
 // text inside a single quoted SQL string
@@ -43,15 +56,18 @@ const sqlText = text => String(text).replace(/'/g, "''");
 
 // the function completing a command's setting words, then the modes of the setting before; line
 // (from _arguments) has the arguments up to the current one
-const pairsFunction = ({ name, pairs }) => [
+const pairsFunction = ({ name, pairs, words = [], wordHelp }) => [
   `_musicman_pairs_${name}() {`,
+  '  local -a words',
   '  case ${line[-2]} in',
   ..._.map(
     pairs,
-    (modes, setting) => `    ${quote(setting)}) compadd "$@" -- ${_.map(modes, quote).join(' ')} ;;`
+    (modes, setting) =>
+      `    ${quote(setting)}) words=(${_.map(modes, mode => described(mode, wordHelp)).join(' ')}) ;;`
   ),
-  `    *) compadd "$@" -- ${_.map(_.keys(pairs), quote).join(' ')} ;;`,
+  `    *) words=(${_.map(_.union(_.keys(pairs), words), setting => described(setting, wordHelp)).join(' ')}) ;;`,
   '  esac',
+  '  _describe -t settings setting words "$@"',
   '}'
 ];
 
@@ -232,7 +248,7 @@ const renderZsh = (model, { version }) => {
     '# arguments that are not switches, by kind: commands, paths, assignments, filters, word:<word>;',
     '# filters come last since ~ is taken off the prefix for them',
     '_musicman_terms() {',
-    '  local -a alts words filters',
+    '  local -a alts filters',
     '  local kind',
     '  for kind in "$@"; do',
     '    case $kind in',
@@ -246,14 +262,17 @@ const renderZsh = (model, { version }) => {
     "      fieldnames) alts+=('fields:field:_musicman_fieldnames') ;;",
     "      smart) alts+=('smart:smart playlist:_musicman_smart') ;;",
     '      pairs:*) alts+=("settings:setting:_musicman_pairs_${kind#pairs:}") ;;',
-    '      word:*) words+=(${kind#word:}) ;;',
+    '      words:*) alts+=("words:word:_musicman_words_${kind#words:}") ;;',
     '    esac',
     '  done',
-    '  (( $#words )) && alts=("words:word:($words)" $alts)',
     '  _alternative $alts $filters',
     '}',
     '',
     ..._.flatMap(_.filter(model.commands, 'pairs'), command => [...pairsFunction(command), '']),
+    ..._.flatMap(
+      _.filter(model.commands, ({ words, pairs }) => words.length > 0 && !pairs),
+      command => [...wordsFunction(command), '']
+    ),
     ..._.flatMap(model.commands, command => [commandFunction(command, model), '']),
     '# no command word: view, or edit when an argument assigns',
     '_musicman_default() {',
