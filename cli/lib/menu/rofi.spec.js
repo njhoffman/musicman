@@ -1,3 +1,4 @@
+const _ = require('lodash');
 const { EventEmitter } = require('events');
 const { expect } = require('chai');
 
@@ -361,6 +362,22 @@ describe('Menu rofi', () => {
       expect(await session.update({ ...song, accent: undefined })).to.equal(false);
     });
 
+    it('should show other buttons in the open menu, as long as they take as many rows', async () => {
+      const entries = count =>
+        _.range(count).map(index => ({ label: `b${index}`, key: `${index}` }));
+      const menu = count => ({ ...song, columns: 4, entries: entries(count), bound: ['1', 'u'] });
+      const rofi = persistRofi();
+      const session = panelView({
+        fork: 59,
+        socketPath: '/s',
+        spawnProcess: rofi.spawnProcess,
+        send: async () => {}
+      }).open(menu(8));
+      expect(await session.update(menu(6))).to.equal(true);
+      expect(await session.update(menu(4))).to.equal(false);
+      expect(await session.update(menu(9))).to.equal(false);
+    });
+
     it('should say more of a highlighted button, and of one whose caption is cut short', async () => {
       const sent = [];
       const session = panelView({
@@ -368,7 +385,7 @@ describe('Menu rofi', () => {
         socketPath: '/s',
         spawnProcess: persistRofi().spawnProcess,
         send: async (socketPath, text) => sent.push(text)
-      }).open(song);
+      }).open({ ...song, entries: [...song.entries, { icon: 'C', label: 'next', id: 'n' }] });
       await session.update({
         ...song,
         entries: [

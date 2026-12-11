@@ -891,7 +891,7 @@ const songActions = ({
         key: ignoreKey,
         tone: tones.ignore,
         active: ignored,
-        disabled: !remote || !ignoreId,
+        hidden: !remote || !ignoreId,
         run: () =>
           toggleRemote(
             track,

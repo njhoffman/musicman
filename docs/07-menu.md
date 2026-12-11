@@ -15,12 +15,15 @@ binds it to `$mod+Shift+m`.
 │          │ ★★★★★  5.0      FolkRock.Artists      1996   │  in library │
 │          │  Study    Drive    Mellow    Nick          │             │
 └──────────┴──────────────────────────────────────────────┴─────────────┘
- prev  pause  next  -30s  +30s  shuffle  repeat  reshuffle  back   , t . < > u r o b
- save  smart  details  genre  tags  4.0  4.5  5.0  like  ignore    s m i g e 1 2 3 y x
+ prev  pause  next  -30s  +30s  play order  back  save   , t . < > p b s
+ smart  details  genre  9 tags  4.0  4.5  5.0  like  ignore   m i g e 1 2 3 y x
 ```
 
 `h` `j` `k` `l` move between buttons as the arrows do, in the main menu and the submenus; `H` and `L` step
-the value of the highlighted button (shuffle, repeat). None of them is a button's key.
+the value of the highlighted button (shuffle, on play order). None of them is a button's key.
+
+Buttons that do not apply are hidden: `back` with nothing to go back to, `save` without an MPD queue, `ignore` unless
+it is a Spotify song that is not in the library. `like` stays, since it shows whether the song is liked.
 
 The right side says where the song plays from and, when its lyrics are timed, where those are from:
 
@@ -36,7 +39,7 @@ The right side says where the song plays from and, when its lyrics are timed, wh
   that are only the word Instrumental, else sleeve. `musicman search instrumental:yes` lists them.
 
 The last line of the song panel is about the highlighted button (rofi fork nh.43 and later): its whole caption
-when the button cuts it short, the modes of shuffle and repeat with the one that is on in brackets, and the
+when the button cuts it short, the shuffle and repeat modes that are set, and the
 song `back` returns to.
 
 The song's tags are shown as chips colored per field (context blue, mood purple, picks red); icons are
@@ -70,31 +73,33 @@ A Spotify local file (a song added with `sync --export`) has no Spotify id, so t
 song by title, artist, and length (within 5 seconds; the same album first when there are copies), as the
 export does. Found, it acts like an MPD song: tags and ratings are written to the file and nothing is
 pushed (the next `sync --export` stages it for any playlist a change puts it in). Not found, it shows as
-not in the library, with like and ignore disabled. `musicman status` and the song notifications find it
+not in the library, with like disabled and ignore hidden. `musicman status` and the song notifications find it
 the same way.
 
-### Shuffle, repeat, reshuffle, and back
+### Play order and back
 
-After the playback controls:
+After the playback controls, `p` play order shows what is on: the icons of shuffle and repeat, and its name when it
+is one of them (`in order` when neither is). It opens a
+menu of the shuffle modes, reshuffle and the repeat modes. Their own keys work without opening it:
 
-- `u` shuffle turns it on and off. Enter on the button opens a menu of the modes, `H` and `L` step through them:
-  - Spotify: off, on, and, in the menu only, `reshuffle` (the same as `o`; without it Enter switches on and off). `smart shuffle` and `reshuffled` are shown when they
+- `u` shuffle turns it on and off; `H` and `L` on the button step through the modes:
+  - Spotify: off, on, and, in the menu only, `reshuffle` (the same as `o`). `smart shuffle` and `reshuffled` are shown when they
     are on.
   - MPD: off, on (random), `albums` (whole albums in random order, their songs in order; singles count one by
     one) and `ratings` (random, higher ratings sooner). The last two reorder the queue, starting with the
     song playing; turning shuffle off does not bring the earlier order back.
-- `r` repeat steps through its modes, as `L` does (`H` goes backward); Enter opens a menu of them:
+- `r` repeat steps through its modes:
   - Spotify: off, playlist, track.
   - MPD: off, playlist, track, `consume` (played songs leave the queue) and, when there is a song to go back
     to, `back`: after this song it goes back, as `b` does (the `musicman-notify` service does it).
 - `o` reshuffle (Spotify): runs `musicman shuffle` for the playlist or Liked Songs that is playing (from
   the Web API), else for the last `musicman shuffle` source (albums, artists, the shuffle playlist itself,
   and track lists fall back to it), writing a new random order and playing it with shuffle off. The
-  caption names the source; disabled when there is neither. Why this beats Spotify's own shuffle: the
+  menu names the source, and leaves it out when there is neither. Why this beats Spotify's own shuffle: the
   README's "Spotify shuffle" section.
 - `b` back: `musicman player back`, back to what played before the last `musicman player play <terms>`
   (a side trip, README "Side trips"), on the player it was saved from; the caption names the song it
-  returns to, disabled when there is nothing to go back to.
+  returns to.
 - `m` smart: the smart playlists (README "Smart playlists"), to play, edit, remove, or make one: each filter is a
   row, Enter changes it, and the line above counts the songs found. In a list of values Enter adds or removes one
   and Escape is done. Escape from a playlist asks before it loses changes.

@@ -366,7 +366,7 @@ describe('Menu song actions', () => {
       const like = entries.find(candidate => candidate.key === 'y');
       const ignoreEntry = entries.find(candidate => candidate.key === 'x');
       expect(like.disabled).to.equal(true);
-      expect(ignoreEntry.disabled).to.equal(true);
+      expect(ignoreEntry.hidden).to.equal(true);
       expect(requests).to.be.empty;
     });
 
@@ -390,7 +390,7 @@ describe('Menu song actions', () => {
       const byKey = key => entries.find(entry => entry.key === key);
       expect(byKey('1')).to.include({ active: true, disabled: true });
       expect(byKey('y')).to.include({ active: false, disabled: true });
-      expect(byKey('x')).to.include({ disabled: true });
+      expect(byKey('x')).to.include({ hidden: true });
       await byKey('2').run();
       expect(writes).to.deep.equal([['/music/a.mp3', { rating: '4.5' }]]);
     });

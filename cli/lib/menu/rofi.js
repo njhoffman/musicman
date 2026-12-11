@@ -280,8 +280,19 @@ const moveArgs = [
 // the keys bound to moving, stepping and filtering, which no button can have
 const reservedKeys = ['h', 'j', 'k', 'l', 'H', 'L', 'slash'];
 
-// keys to bind for a menu: its buttons' keys, then the menu-wide ones
-const menuKeys = menu => _.uniq([..._.compact(_.map(menu.entries, 'key')), ...(menu.keys || [])]);
+// keys to bind for a menu: its buttons' keys (a button's direct ones are entries with only a key), then the
+// menu-wide ones; a menu that can change which buttons it shows lists them itself (bound)
+const menuKeys = menu =>
+  menu.bound ||
+  _.uniq([
+    ..._.compact(
+      _.map(
+        _.flatMap(menu.entries, entry => [entry, ...(entry.direct || [])]),
+        'key'
+      )
+    ),
+    ...(menu.keys || [])
+  ]);
 
 // rofi's -a (active) or -u (urgent) argument for the entries with flag
 const flagArgs = (menu, flag, option) => {
@@ -460,10 +471,15 @@ const panelView = ({
   socketPath = defaultSocketPath(),
   send = sendCommands
 } = {}) => {
-  const menuArgs = (menu, { live = false, prompt = false } = {}) => {
+  // the grid of a menu's buttons
+  const gridOf = menu => {
     const count = Math.max(1, menu.entries.length);
     const rows = Math.ceil(count / (menu.columns || panelColumns));
-    const columns = Math.ceil(count / rows);
+    return { rows, columns: Math.ceil(count / rows) };
+  };
+
+  const menuArgs = (menu, { live = false, prompt = false } = {}) => {
+    const { rows, columns } = gridOf(menu);
     const lines = menu.maxLines ? Math.min(rows, menu.maxLines) : rows;
     const height = menu.height || (menu.plain ? 2 : 3);
     return [
@@ -549,12 +565,15 @@ const panelView = ({
         send
       });
       let shown = menu;
+      const grid = gridOf(menu);
       // the button a pick is of: the one with its key, else the one under the cursor for a key that acts there
       const buttonOf = (pick, { entries }) => {
         if (_.isNumber(pick)) {
           return pick;
         }
-        const own = _.findIndex(entries, { key: pick.key });
+        const own = _.findIndex(entries, entry =>
+          _.some([entry, ...(entry.direct || [])], { key: pick.key })
+        );
         return own === -1 && (pick.key === markKey || stepKeys[pick.key]) ? pick.index : own;
       };
       // the animation of the buttons that wait: its timer and the frame being sent
@@ -620,13 +639,14 @@ const panelView = ({
           }
           return pick;
         },
-        // other keys need a new rofi, as does a menu that cannot be reached, and on an older rofi
+        // other keys need a new rofi, as do buttons that take more or fewer rows of the open one's columns, as does a menu that cannot be reached, and on an older rofi
         // another accent (player)
         update: async next => {
           const accent = next.accent !== shown.accent;
           if (
             (accent && !(next.accent && fork >= accentSince)) ||
-            !_.isEqual(menuKeys(next), menuKeys(menu))
+            !_.isEqual(menuKeys(next), menuKeys(menu)) ||
+            (!next.plain && Math.ceil(next.entries.length / grid.columns) !== grid.rows)
           ) {
             return false;
           }

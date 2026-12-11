@@ -4,7 +4,7 @@ const { execFile } = require('child_process');
 const { coverFor } = require('./cover.js');
 const { choosePlayer, repeatCycle, seekStep, stepMode } = require('../player/players.js');
 const { glyphs } = require('../status/bar.js');
-const { escapeMarkup, markKey, stepKeys, waitFrames } = require('./rofi.js');
+const { escapeMarkup, markKey, menuKeys, stepKeys, waitFrames } = require('./rofi.js');
 
 // Nerd Font glyphs (Font Awesome code points); the star is the plain Unicode one
 const icons = {
@@ -47,32 +47,26 @@ const lyricsIcons = {
 // characters of where the song plays from in the status, beside the song
 const fromLength = 32;
 
-// what the shuffle and repeat buttons say of each mode, and the info panel when they are highlighted
+// what the play order button and its menu say of each mode
 const shuffleLabels = {
-  off: ['shuffle off', 'songs in their order'],
-  on: ['shuffle on', 'songs in random order'],
-  smart: ['smart shuffle', "Spotify's smart shuffle (set in the app only)"],
-  reshuffle: ['reshuffled', "musicman's own random order"],
-  albums: ['albums', 'albums in random order, each in its own'],
-  ratings: ['by rating', 'random, higher rated songs sooner']
+  off: 'shuffle off',
+  on: 'shuffle on',
+  smart: 'smart shuffle',
+  reshuffle: 'reshuffled',
+  albums: 'albums',
+  ratings: 'by rating'
 };
 const repeatLabels = {
-  off: ['repeat off', 'stops at the end'],
-  playlist: ['repeat playlist', 'starts over at the end'],
-  track: ['repeat track', 'this song again and again'],
-  consume: ['play once', 'each song leaves the queue once played'],
-  back: ['back after', 'goes back after this song']
+  off: 'repeat off',
+  playlist: 'repeat playlist',
+  track: 'repeat track',
+  consume: 'play once',
+  back: 'back after'
 };
-// the modes a step leads to, the one that is on marked
-const modesHint = (labels, modes, mode) =>
-  `${_.get(labels, [mode, 0], mode)}: ${_.get(labels, [mode, 1], '')}   ·   H/L: ${_.map(
-    modes,
-    name => (name === mode ? `[${name}]` : name)
-  ).join(' ')}`;
-// more modes than on and off get a menu of them
-const fewModes = 2;
+// the repeat modes as the button has room for them
+const repeatCaptions = { playlist: 'repeat', track: 'repeat 1' };
 
-// keys of the playback buttons, then of the shuffle, repeat, reshuffle, back and save ones
+// keys of the playback buttons, then of the play order button, what it holds, back, save and smart
 const controlKeys = {
   prev: 'comma',
   toggle: 't',
@@ -80,7 +74,15 @@ const controlKeys = {
   back: 'less',
   forward: 'greater'
 };
-const modeKeys = { shuffle: 'u', repeat: 'r', reshuffle: 'o', back: 'b', save: 's', smart: 'm' };
+const modeKeys = {
+  order: 'p',
+  shuffle: 'u',
+  repeat: 'r',
+  reshuffle: 'o',
+  back: 'b',
+  save: 's',
+  smart: 'm'
+};
 
 // accent colors per source, so which player the menu controls shows at a glance
 const accents = { spotify: '#1db954', mpd: '#e5c07b' };
@@ -183,9 +185,10 @@ const notifyNotice = (message, { exec = execFile } = {}) =>
  * and the status. It opens with next highlighted and stays open after each action until q or Escape.
  * songActions (optional) adds buttons that act on the song: { song(context), entries(context) } where
  * context is { player, status, track } and each entry has run().
- * Players with shuffle and repeat (Spotify) get buttons for them; reshuffle (optional) is
+ * Players with shuffle and repeat get a play order button for them; reshuffle (optional) is
  * { source(track): name of the source it would shuffle, or null, run() }. An entry with choices()
- * opens a second menu of them (see choose); one with step(by) changes its value with H and L.
+ * opens a second menu of them (see choose); one with step(by) changes its value with H and L, one that is
+ * hidden is not drawn, and the ones in its direct have only a key.
  * back (optional) is { point(): the song player back returns to, or null, run(), repeat({ player,
  * status, mode }) }; save (optional) { suggest(): a name, run(to, name): what was saved } saves MPD's
  * queue as a playlist; smart (optional) { open(view, tell) } opens the smart playlists. from(active) and lyrics(active, song) (optional) resolve to where the song plays
@@ -392,8 +395,8 @@ class Menu {
     ];
   }
 
-  // shuffle, repeat, reshuffle, back, and save; drawn for every player so the layout stays the same,
-  // disabled where the player has no such mode or there is nothing to go back to (or to save)
+  // play order (shuffle, repeat and reshuffle in one menu, each with a key of its own: direct), back, save and
+  // smart; back and save are hidden when there is nothing to go back to or to save
   async modes(active) {
     const { player, status } = active;
     const canShuffle = Boolean(player.shuffle) && _.isBoolean(status.shuffle);
@@ -407,7 +410,7 @@ class Menu {
     // Spotify's shuffle and musicman's own order are one choice in the menu of them; the reshuffled
     // order plays with Spotify's shuffle off. H and L leave it out: each press would shuffle again
     const steppedModes = player.shuffleModes || ['off', 'on'];
-    const shuffleModes = [...steppedModes, ...(source ? ['reshuffle'] : [])];
+    const shuffleModes = [...(canShuffle ? steppedModes : []), ...(source ? ['reshuffle'] : [])];
     const reshuffled = this.reshuffle && this.reshuffle.playing && this.reshuffle.playing();
     const smart = this.reshuffle && this.reshuffle.smart && this.reshuffle.smart();
     let shuffleMode = status.shuffleMode || (status.shuffle ? 'on' : 'off');
@@ -442,64 +445,77 @@ class Menu {
           ? this.back.repeat({ player, status, mode })
           : player.repeat(mode)
       );
-    // the menu of a button's modes, for more than on and off
-    const choiceOf = (icon, labels, modes, mode, set) =>
-      modes.length > fewModes
-        ? {
-            columns: modes.length,
-            choices: () =>
-              _.map(modes, name => ({
-                icon,
-                label:
-                  name === 'reshuffle' ? `reshuffle ${source}` : _.get(labels, [name, 0], name),
-                active: name === mode,
-                run: () => set(name)
-              }))
-          }
-        : {};
     const canSave =
       Boolean(this.save) && player.source === 'mpd' && _.get(status, 'queue.length', 0) > 0;
-    return [
+    // what the keys of the play order button do
+    const direct = [
       {
-        icon: icons.shuffle,
-        label: canShuffle ? shuffleLabels[shuffleMode][0] : 'shuffle',
-        hint: canShuffle ? modesHint(shuffleLabels, steppedModes, shuffleMode) : null,
         key: modeKeys.shuffle,
-        tone: tones.mode,
-        active: canShuffle && shuffleMode !== 'off',
         disabled: !canShuffle,
         run: () =>
           this.setMode(
             player,
             { shuffle: !status.shuffle, shuffleMode: status.shuffle ? 'off' : 'on' },
             () => player.shuffle('toggle')
-          ),
-        step: by => setShuffle(stepMode(steppedModes, steppedFrom, by)),
-        ...choiceOf(icons.shuffle, shuffleLabels, shuffleModes, shuffleMode, setShuffle)
+          )
       },
       {
-        icon: icons.repeat,
-        label: canRepeat ? _.get(repeatLabels, [status.repeat, 0]) : 'repeat',
-        hint: canRepeat ? modesHint(repeatLabels, repeatModes, status.repeat) : null,
         key: modeKeys.repeat,
-        tone: tones.mode,
-        active: canRepeat && status.repeat !== 'off',
         disabled: !canRepeat,
-        run: () => setRepeat(stepMode(repeatModes, status.repeat)),
-        step: by => setRepeat(stepMode(repeatModes, status.repeat, by)),
-        ...choiceOf(icons.repeat, repeatLabels, repeatModes, status.repeat, setRepeat)
+        run: () => setRepeat(stepMode(repeatModes, status.repeat))
       },
-      {
-        icon: icons.reshuffle,
-        label: 'reshuffle',
-        caption: source ? `reshuffle ${source}` : 'reshuffle',
-        key: modeKeys.reshuffle,
-        tone: tones.mode,
-        disabled: !source,
-        run: async () => {
-          await this.reshuffle.run();
-          await wait(this.settle);
+      { key: modeKeys.reshuffle, disabled: !source, run: () => setShuffle('reshuffle') }
+    ];
+    const shuffleChoices = _.map(shuffleModes, mode => ({
+      icon: mode === 'reshuffle' ? icons.reshuffle : icons.shuffle,
+      label: mode === 'reshuffle' ? `reshuffle ${source}` : _.get(shuffleLabels, mode, mode),
+      active: mode === shuffleMode,
+      run: () => setShuffle(mode)
+    }));
+    const repeatChoices = canRepeat
+      ? _.map(repeatModes, mode => ({
+          icon: icons.repeat,
+          label: _.get(repeatLabels, mode, mode),
+          active: mode === status.repeat,
+          run: () => setRepeat(mode)
+        }))
+      : [];
+    const modeLabels = _.compact([
+      canShuffle && _.get(shuffleLabels, shuffleMode, shuffleMode),
+      canRepeat && _.get(repeatLabels, status.repeat, status.repeat)
+    ]);
+    // the button has the icons of what is on and names it when it is one thing, the info panel says both
+    const on = _.compact([
+      canShuffle &&
+        shuffleMode !== 'off' && {
+          icon: shuffleMode === 'reshuffle' ? icons.reshuffle : icons.shuffle,
+          name: shuffleMode === 'on' ? 'shuffle' : modeLabels[0]
+        },
+      canRepeat &&
+        status.repeat !== 'off' && {
+          icon: icons.repeat,
+          name: _.get(repeatCaptions, status.repeat, _.last(modeLabels))
         }
+    ]);
+    const orderable = canShuffle || canRepeat || Boolean(source);
+    return [
+      {
+        icon: _.map(on, 'icon').join(' ') || icons.shuffle,
+        label: 'play order',
+        caption: on.length > 1 ? 'play order' : _.get(on, '0.name', 'in order'),
+        hint: orderable
+          ? [...modeLabels, `${modeKeys.shuffle} shuffle`, `${modeKeys.repeat} repeat`]
+              .concat(source ? `${modeKeys.reshuffle} reshuffle ${source}` : [])
+              .join('   ·   ')
+          : null,
+        key: modeKeys.order,
+        tone: tones.mode,
+        active: on.length > 0,
+        disabled: !orderable,
+        direct,
+        columns: shuffleChoices.length || repeatChoices.length,
+        choices: () => [...shuffleChoices, ...repeatChoices],
+        ...(canShuffle ? { step: by => setShuffle(stepMode(steppedModes, steppedFrom, by)) } : {})
       },
       {
         icon: icons.sideTripBack,
@@ -507,7 +523,7 @@ class Menu {
         caption: backTo ? `back to ${backTo}` : 'back',
         key: modeKeys.back,
         tone: tones.mode,
-        disabled: !backTo,
+        hidden: !backTo,
         run: async () => {
           await this.back.run();
           await wait(this.settle);
@@ -519,7 +535,7 @@ class Menu {
         hint: canSave ? "save MPD's queue as a playlist" : null,
         key: modeKeys.save,
         tone: tones.mode,
-        disabled: !canSave || !this.view.prompt,
+        hidden: !canSave || !this.view.prompt,
         columns: 3,
         // its choices open a rofi of their own
         asks: true,
@@ -907,7 +923,9 @@ class Menu {
     const { item, actions } = await build();
     const controls = this.controls(active);
     const modes = await this.modes(active);
-    const entries = [...controls, ...modes, ...actions];
+    const all = [...controls, ...modes, ...actions];
+    const entries = _.reject(all, 'hidden');
+    const keys = [quitKey, ..._.keys(stepKeys)];
     return {
       item,
       entries,
@@ -916,7 +934,9 @@ class Menu {
       menu: {
         ...item,
         entries,
-        keys: [quitKey, ..._.keys(stepKeys)],
+        keys,
+        // the keys of hidden buttons too, so the open menu can show them
+        bound: menuKeys({ entries: all, keys }),
         columns: Math.ceil(entries.length / mainRows),
         selected: _.findIndex(entries, { label: 'next' })
       }
@@ -925,12 +945,17 @@ class Menu {
 
   // the entry picked from a drawn main menu, null for none or one that does not apply to the song
   pickedEntry({ entries }, picked) {
-    const entry = _.isNumber(picked) ? entries[picked] : _.find(entries, { key: picked.key });
+    const entry = _.isNumber(picked)
+      ? entries[picked]
+      : _.find(
+          _.flatMap(entries, shown => [shown, ...(shown.direct || [])]),
+          { key: picked.key }
+        );
     return entry && !entry.disabled ? entry : null;
   }
 
   // whether a pick opens the entry's menu of choices: its own key does what the entry runs, when it runs
-  // something (shuffle, repeat)
+  // something
   opensChoices(entry, picked) {
     return Boolean(entry && entry.choices && (_.isNumber(picked) || !entry.run));
   }
@@ -1015,7 +1040,11 @@ class Menu {
           const button = stepKeys[picked.key] ? drawn.entries[picked.index] : entry;
           const done = button.repeats
             ? _.noop
-            : await session.wait([drawn.entries.indexOf(button)]);
+            : await session.wait([
+                _.findIndex(drawn.entries, shown =>
+                  [shown, ...(shown.direct || [])].includes(button)
+                )
+              ]);
           await this.attempt(action);
           drawn = await this.draw();
           if (!(await session.update(drawn.menu))) {

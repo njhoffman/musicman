@@ -75,11 +75,7 @@ describe('Menu', () => {
       'period',
       'less',
       'greater',
-      'u',
-      'r',
-      'o',
-      'b',
-      's'
+      'p'
     ]);
   });
 
@@ -87,7 +83,7 @@ describe('Menu', () => {
     const { menus, view } = fakeView([]);
     await menuWith({ players: [fakePlayer('spotify', 'playing')], view }).open();
     expect(menus[0].selected).to.equal(2);
-    expect(menus[0].columns).to.equal(5);
+    expect(menus[0].columns).to.equal(3);
   });
 
   it('should draw the progress bar in accent, the played part filled', () => {
@@ -97,7 +93,7 @@ describe('Menu', () => {
     expect(progressBar(0, 0, '#fff', 3)).to.include('●</span><span alpha="35%">──</span>');
   });
 
-  it('should offer back to the song of the back point, disabled without one', async () => {
+  it('should offer back to the song of the back point, hidden without one', async () => {
     const ran = [];
     const back = point => ({
       point: async () => point,
@@ -109,10 +105,8 @@ describe('Menu', () => {
       view: none.view,
       back: back(null)
     }).open();
-    expect(none.menus[0].entries.find(({ key }) => key === 'b')).to.include({
-      caption: 'back',
-      disabled: true
-    });
+    expect(none.menus[0].entries.find(({ key }) => key === 'b')).to.equal(undefined);
+    // its key stays bound, for when there is one
     const some = fakeView([{ key: 'b' }, { key: 'q' }]);
     await menuWith({
       players: [fakePlayer('spotify', 'playing')],
@@ -120,9 +114,9 @@ describe('Menu', () => {
       back: back('Band - Main')
     }).open();
     expect(some.menus[0].entries.find(({ key }) => key === 'b')).to.include({
-      caption: 'back to Band - Main',
-      disabled: false
+      caption: 'back to Band - Main'
     });
+    expect(none.menus[0].bound).to.include('b').and.to.deep.equal(some.menus[0].bound);
     expect(ran).to.deep.equal(['back']);
   });
 
@@ -134,20 +128,29 @@ describe('Menu', () => {
       player.repeat = async mode => player.calls.push(['repeat', mode]);
       return player;
     };
-    const modesOf = menu => menu.entries.filter(({ key }) => ['u', 'r', 'o'].includes(key));
+    const orderOf = menu => menu.entries.find(({ key }) => key === 'p');
+    const modesOf = menu => orderOf(menu).direct;
 
     it('should show the shuffle and repeat state and highlight modes that are on', async () => {
       const { menus, view } = fakeView([]);
       await menuWith({ players: [modePlayer(true, 'playlist')], view }).open();
-      const [shuffle, repeat] = modesOf(menus[0]);
-      expect(shuffle).to.include({ label: 'shuffle on', active: true, disabled: false });
-      expect(repeat).to.include({ label: 'repeat playlist', active: true, disabled: false });
+      expect(orderOf(menus[0])).to.include({
+        label: 'play order',
+        caption: 'play order',
+        icon: '\uf074 \uf01e',
+        active: true,
+        disabled: false
+      });
+      expect(orderOf(menus[0]).hint).to.match(/^shuffle on {3}· {3}repeat playlist/);
+      expect(modesOf(menus[0]).map(({ key }) => key)).to.deep.equal(['u', 'r', 'o']);
 
       const off = fakeView([]);
       await menuWith({ players: [modePlayer(false, 'off')], view: off.view }).open();
-      const [shuffleOff, repeatOff] = modesOf(off.menus[0]);
-      expect(shuffleOff).to.include({ label: 'shuffle off', active: false });
-      expect(repeatOff).to.include({ label: 'repeat off', active: false });
+      expect(orderOf(off.menus[0])).to.include({ caption: 'in order', active: false });
+
+      const one = fakeView([]);
+      await menuWith({ players: [modePlayer(false, 'track')], view: one.view }).open();
+      expect(orderOf(one.menus[0])).to.include({ caption: 'repeat 1', icon: '\uf01e' });
     });
 
     it('should toggle shuffle and step repeat to the next mode', async () => {
@@ -184,9 +187,9 @@ describe('Menu', () => {
         reshuffle: { source: async () => "Nick's Picks", run: async () => runs.push('run') }
       }).open();
       expect(modesOf(menus[0])[2]).to.include({
-        caption: "reshuffle Nick's Picks",
         disabled: false
       });
+      expect(orderOf(menus[0]).hint).to.include("o reshuffle Nick's Picks");
       expect(runs).to.deep.equal(['run']);
     });
   });
@@ -286,7 +289,7 @@ describe('Menu', () => {
     await menuWith({ players: [fakePlayer('spotify', 'playing')], view, songActions }).open();
     expect(menus[0].message).to.include('★★★★  4.0');
     expect(menus[0].status).to.include('in library');
-    expect(menus[0].entries[10]).to.include({ label: 'tag /m/a.mp3' });
+    expect(menus[0].entries[6]).to.include({ label: 'tag /m/a.mp3' });
     expect(ran).to.deep.equal(['a']);
   });
 
@@ -455,22 +458,17 @@ describe('Menu', () => {
       repeat: async mode => calls.push(['repeat', mode])
     };
     const step = (key, index) => ({ key, index });
-    // shuffle is the 6th button, repeat the 7th; next has no value
-    const picks = [step('L', 5), step('H', 5), step('H', 6), step('L', 6), step('L', 2)];
-    const { menus, view } = fakeView([...picks]);
+    // play order is the 6th button, which steps shuffle; next has no value
+    const picks = [step('L', 5), step('H', 5), step('L', 2)];
+    const { view } = fakeView([...picks]);
     await menuWith({ players: [player], view }).open();
     const expected = [
       ['shuffle', 'on'],
       // from the mode just set, though the player still reports the one before
-      ['shuffle', 'off'],
-      // without a back point there is no back to step to
-      ['repeat', 'off'],
-      ['repeat', 'playlist']
+      ['shuffle', 'off']
     ];
     expect(calls).to.deep.equal(expected);
     expect(player.calls).to.deep.equal([]);
-    expect(menus[0].entries[5].hint).to.include('[off] on albums');
-    expect(menus[0].entries[6].hint).to.include('off [playlist]').and.not.include('back');
     // the same where the menu stays open
     calls.length = 0;
     const live = liveView([...picks]);
@@ -478,7 +476,7 @@ describe('Menu', () => {
     expect(calls).to.deep.equal(expected);
   });
 
-  it('should open a menu of the modes on Enter, when they are more than on and off', async () => {
+  it('should open a menu of every play order on Enter or its key', async () => {
     const calls = [];
     const player = {
       ...fakePlayer('spotify', 'playing', { shuffle: true, repeat: 'playlist' }),
@@ -486,7 +484,7 @@ describe('Menu', () => {
       repeat: async mode => calls.push(mode)
     };
     const reshuffle = { source: async () => 'Mix', run: async () => calls.push('reshuffled') };
-    const picks = [5, 0, 5, 2, 6, 2, { key: 'r' }];
+    const picks = [5, 0, { key: 'p' }, 2, 5, 5, { key: 'r' }];
     const { menus, view } = fakeView([...picks]);
     await menuWith({ players: [player], view, reshuffle }).open();
     expect(calls).to.deep.equal(['off', 'reshuffled', 'track', 'off']);
@@ -494,13 +492,18 @@ describe('Menu', () => {
     expect(labels).to.deep.equal([
       ['shuffle off', false],
       ['shuffle on', true],
-      ['reshuffle Mix', false]
+      ['reshuffle Mix', false],
+      ['repeat off', false],
+      ['repeat playlist', true],
+      ['repeat track', false]
     ]);
-    // without a source there are only on and off, so Enter switches
+    expect(menus[1]).to.include({ columns: 3 });
+    // in a menu that stays open a key shows its change on the button
     calls.length = 0;
-    const live = liveView([5, { key: 'q' }]);
+    const live = liveView([{ key: 'u' }, 5, 4, { key: 'q' }]);
     await menuWith({ players: [player], view: live.view }).open();
-    expect(calls).to.deep.equal(['toggle']);
+    expect(calls).to.deep.equal(['toggle', 'track']);
+    expect(live.log.find(([name]) => name === 'wait')[1]).to.deep.equal([5]);
   });
 
   it("should name musicman's reshuffle and a smart shuffle, and step from them", async () => {
@@ -523,17 +526,18 @@ describe('Menu', () => {
           smart: () => smart
         }
       }).open();
-      return menus[0].entries[5];
+      const { caption, active } = menus[0].entries[5];
+      return { caption, active };
     };
     expect(await opened({ shuffle: true }, [{ key: 'L', index: 5 }])).to.include({
-      label: 'shuffle on'
+      caption: 'shuffle'
     });
     expect(await opened({ shuffle: true, smart: true }, [{ key: 'L', index: 5 }])).to.include({
-      label: 'smart shuffle',
+      caption: 'smart shuffle',
       active: true
     });
     expect(await opened({ shuffle: false, playing: true }, [{ key: 'L', index: 5 }])).to.include({
-      label: 'reshuffled'
+      caption: 'reshuffled'
     });
     expect(calls).to.deep.equal(['off', 'off', 'on']);
   });
@@ -634,7 +638,7 @@ describe('Menu', () => {
     const spotify = fakeView([]);
     spotify.view.prompt = view.prompt;
     await open(fakePlayer('spotify', 'playing'), spotify.view);
-    expect(spotify.menus[0].entries.find(({ key }) => key === 's').disabled).to.equal(true);
+    expect(spotify.menus[0].entries.find(({ key }) => key === 's')).to.equal(undefined);
   });
 
   it('should close for the smart playlists, then open again', async () => {
@@ -785,7 +789,7 @@ describe('Menu', () => {
       'open',
       'close'
     ]);
-    expect(log.find(([step]) => step === 'wait')[1]).to.deep.equal([10]);
+    expect(log.find(([step]) => step === 'wait')[1]).to.deep.equal([6]);
   });
 
   it('should show that a choice waits, and that several marked ones do', async () => {

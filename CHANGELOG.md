@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The menu has one play order button (`p`) in place of shuffle, repeat and reshuffle: it shows what is on, and Enter
+  lists every mode. `u`, `r` and `o` work as before, `H` and `L` on it step shuffle.
+- The menu hides `back` with nothing to go back to, `save` with no MPD queue to save, and `ignore` for a song that is
+  not a Spotify one outside the library.
+
 ## [1.130.0] - 2026-12-11
 
 ### Changed
