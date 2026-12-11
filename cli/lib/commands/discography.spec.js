@@ -5,6 +5,7 @@ const path = require('path');
 
 const { run } = require('./discography.js');
 const { openLibrary } = require('../db/index.js');
+const logger = require('../utils/logger.js');
 
 describe('discography command', () => {
   let directory;
@@ -127,7 +128,15 @@ describe('discography command', () => {
       ]);
       expect(missing).to.equal(undefined);
       expect(deps.pick.called).to.equal(false);
-      expect((await call([], { suggest: true, limit: '1' })).suggestions).to.have.length(1);
+      const info = sinon.spy(logger, 'info');
+      try {
+        expect((await call([], { suggest: true, limit: '1' })).suggestions).to.have.length(1);
+        expect(info.lastCall.args[0]).to.equal('1 of 2 artists with 2 singles or more');
+        await call([], { suggest: true });
+        expect(info.lastCall.args[0]).to.equal('2 artists with 2 singles or more');
+      } finally {
+        info.restore();
+      }
     });
 
     it('should refuse an artist with --suggest', async () => {

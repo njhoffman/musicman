@@ -49,8 +49,9 @@ const describeSuggestion = ({ name, singles, albums }) =>
  * --suggest: the artists with the most singles, listed; with --fzf the picked ones, whose albums are
  * looked up next (null: nothing picked).
  */
-const suggestArtists = (suggestions, { fzf, pick }) => {
-  const total = `${plural(suggestions.length, 'artist')} with 2 singles or more`;
+const suggestArtists = (suggestions, { fzf, pick, of = suggestions.length }) => {
+  const shown = of > suggestions.length ? `${suggestions.length} of ${of}` : of;
+  const total = `${shown} ${of === 1 ? 'artist' : 'artists'} with 2 singles or more`;
   if (!fzf) {
     _.each(suggestions, artist => logger.info(describeSuggestion(artist)));
     logger.info(total);
@@ -143,12 +144,17 @@ const discographyCommand = async ({
     let artists;
     if (switches.suggest) {
       const limit = Number(switches.limit) > 0 ? Number(switches.limit) : Infinity;
-      const suggestions = _.take(singleArtists(db, layouts(config), songs), limit);
+      const every = singleArtists(db, layouts(config), songs);
+      const suggestions = _.take(every, limit);
       if (suggestions.length === 0) {
         logger.info('No artist has 2 singles or more');
         return { suggestions };
       }
-      artists = suggestArtists(suggestions, { fzf: Boolean(switches.fzf), pick });
+      artists = suggestArtists(suggestions, {
+        fzf: Boolean(switches.fzf),
+        pick,
+        of: every.length
+      });
       if (!artists) {
         if (switches.fzf) {
           logger.info('Nothing picked');

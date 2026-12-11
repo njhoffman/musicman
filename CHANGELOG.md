@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `discography --suggest --limit N` says how many artists there are in all (`8 of 397 artists ...`), not
+  only the N listed.
+
 ## [1.136.0] - 2026-12-11
 
 ### Added
