@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Guidance for Claude Code in this repository. User-facing behavior is in the root `README.md` and `docs/`;
-history in `CHANGELOG.md`; open work in `TODO.md`.
+history in the root `CHANGELOG.md`; open work in `TODO.md`.
 
 ## Commands
 

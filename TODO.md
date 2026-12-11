@@ -615,14 +615,14 @@ Reviewed: 2026-12-11
       new credentials need the other command. Fix: have the Justfile call the script, or move all three
       units into the script; the latter also covers "Test the systemd units" above, since `unitText` has a
       spec (`cli/lib/notify/installDaemon.spec.js`).
-- [ ] **Stale `cli/CHANGELOG.md` and `common`'s test script.** (p3) [chore] (added 2026-11-27) leftovers from before the
+- [x] **Stale `cli/CHANGELOG.md` and `common`'s test script.** (p3) [chore] (added 2026-11-27) (done 2026-12-11 14:42) leftovers from before the
       workspace setup. `cli/CHANGELOG.md` is a tracked standard-version stub (1.1.1 and 1.2.0, 2025-07-27);
       `pnpm release` only writes the root one. `cli/CLAUDE.md` line 4 ("history in `CHANGELOG.md`"), read
       from `cli/`, points at the stub. `common/package.json`'s `test` is the npm placeholder (`echo "Error:
       no test specified" && exit 1`), so `pnpm -r test` fails even though the root `test` only runs the
       cli filter (common's specs live in `cli/lib/config/` and `cli/test/unit/config.js`). Delete the
       stub, and drop the script or point it at those specs.
-- [ ] **`defaultConfig.yml`: split comment and unused `library.basePath`.** (p3) [chore] (added 2026-11-27) two config defects.
+- [x] **`defaultConfig.yml`: split comment and unused `library.basePath`.** (p3) [chore] (added 2026-11-27) (done 2026-12-11 14:42) two config defects.
       The `hostSync` block (added in 239a1a0) went in between the two halves of the `analyze` comment
       (`common/config/defaultConfig.yml:194-201`). The `analyze` text now stops at "Each worker is a
       process of its own", and the `hostSync` block starts with an orphaned "keeping the library the same

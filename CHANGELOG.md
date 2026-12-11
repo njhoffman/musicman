@@ -21,6 +21,12 @@ All notable changes to this project are documented in this file. The format is b
 - `sync --push --yes` and `sync --pull --yes` apply without asking, as `--import --yes` does, so scripts and
   `musicman ui` can run them.
 
+### Removed
+
+- The unused `library.basePath` option (a config that still sets it gets a warning), the stale
+  `cli/CHANGELOG.md`, and `common`'s placeholder test script; the `analyze` and `hostSync` comments in the
+  default config are whole again.
+
 ## [1.133.1] - 2026-12-11
 
 ### Changed
