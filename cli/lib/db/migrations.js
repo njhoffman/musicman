@@ -269,5 +269,18 @@ module.exports = [
   // live databases reached this schema, so it stays
   `
   ALTER TABLE excluded_songs ADD COLUMN audio_hash TEXT;
+  `,
+  // recommend: what each run that added songs looked for songs like (its source: kind, the value as JSON,
+  // a label), in which playlist; each song recommended keeps its source
+  `
+  CREATE TABLE recommend_sources (
+    id INTEGER PRIMARY KEY,
+    playlist_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    value TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE recommendations ADD COLUMN source_id INTEGER REFERENCES recommend_sources (id);
   `
 ];

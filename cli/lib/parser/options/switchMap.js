@@ -113,6 +113,17 @@ module.exports = {
       return { repeat: optionList[i + 1] };
     }
   },
+  label: {
+    description:
+      'recommend: a short description of what the songs are found like, to pick them out later',
+    alias: '-lb',
+    value: 'label',
+    examples: ['--label="Chill songs for studying"'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { label: optionList[i + 1] };
+    }
+  },
   to: {
     description: 'With add, the Spotify playlist to add the songs to (name or URL)',
     alias: '-to',

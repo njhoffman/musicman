@@ -16,14 +16,35 @@ playlist musicman syncs, ignored ones, and those recommended before. At most two
 popular ones count for less. Of more than 25 songs to look for others like, 25 are drawn at random, so another run
 finds others. `musicman undo` takes a run's songs out of the playlist again.
 
+## Labels: what they were found like
+
+```
+musicman recommend --smart study --label "Chill songs for studying"
+musicman recommend mood:Lift --to "Gym finds"         # into another playlist of recommendations
+musicman recommend list                               # each playlist, with its labels and their songs
+musicman recommend play chill                         # play the songs of a label (part of it will do)
+musicman recommend save chill --to "Study"            # copy them into a playlist of your own
+musicman shuffle recommended:chill                    # shuffle them
+```
+
+Each run that adds songs keeps what it looked for songs like: the search terms, the playing song, the playlist, the
+smart playlist, the files, the genre, or the queue, under a label. `--label` gives the label; without one it is made
+from the source (`smart: study`, `mood:Lift`, `like Air - Sexy Boy`, `playlist: Dubstep`, `genre: trip hop`). Runs
+with the same label count together, so one big Recommended playlist can be gone through a label at a time.
+
+A label is matched whole, case ignored, else by a part that only one label has; `play` and `save` take several
+labels. Only songs still in their playlist count: one liked, rated or ignored has left it. `--to` names the playlist
+of recommendations to fill (`recommend.playlist`, Recommended, without it): yours already, or made when missing.
+Every one of them is checked like Recommended. Songs recommended before labels were kept have none.
+
 ## Where they come from
 
-| Source       | What it gives                                                | Needs                        |
-| ------------ | ------------------------------------------------------------ | ---------------------------- |
-| ListenBrainz | songs its listeners play along with one, else similar artists | the song's MusicBrainz ids  |
-| Deezer       | the radio of the song's artist                               |                              |
-| Spotify      | the songs of its genres (Every Noise's The Sound of lists)   |                              |
-| Last.fm      | similar songs, else the top songs of similar artists         | an API key (Last.fm Pro)     |
+| Source       | What it gives                                                 | Needs                      |
+| ------------ | ------------------------------------------------------------- | -------------------------- |
+| ListenBrainz | songs its listeners play along with one, else similar artists | the song's MusicBrainz ids |
+| Deezer       | the radio of the song's artist                                |                            |
+| Spotify      | the songs of its genres (Every Noise's The Sound of lists)    |                            |
+| Last.fm      | similar songs, else the top songs of similar artists          | an API key (Last.fm Pro)   |
 
 A song several name counts for more. They are sent artist and song names, never ratings or the account; answers are
 kept for a month (Deezer's a week). The Last.fm key is `LASTFM_API_KEY`, in the environment or in

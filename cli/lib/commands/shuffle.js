@@ -16,6 +16,7 @@ const {
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { localSpotifyIds } = require('../sync/plan.js');
 const { publishBack } = require('../player/backFile.js');
+const { sourceTracks, sourcesLabeled } = require('../recommend/store.js');
 const logger = require('../utils/logger.js');
 
 // database meta keys: the last source shuffled (reshuffled by musicman shuffle without one, and the
@@ -47,6 +48,26 @@ const isFilterTerms = (terms, config) => {
 };
 
 const sourceLabel = terms => terms.join(' ');
+
+// recommended:LABEL, the songs recommend found for a label (recommend --label)
+const recommendedPrefix = /^recommended:/i;
+const isRecommendedTerms = terms => terms.length > 0 && recommendedPrefix.test(terms[0]);
+
+/** The songs of recommend's runs labeled LABEL (recommended:LABEL) that their playlists still hold. */
+const recommendedSourceTracks = (db, terms) => {
+  const label = _.trim(sourceLabel(terms).replace(recommendedPrefix, ''));
+  if (!label) {
+    throw new Error('recommended: needs a label (musicman recommend list)');
+  }
+  const sources = sourcesLabeled(db, label);
+  const trackIds = sourceTracks(db, sources);
+  return {
+    name: `recommended: ${_.uniq(_.map(sources, 'label')).join(', ')}`,
+    trackIds,
+    skipped: 0,
+    total: trackIds.length
+  };
+};
 
 /**
  * Spotify ids of the library songs matching filter terms, the way search finds them. Songs without a
@@ -173,7 +194,8 @@ const playInOrder = async ({
 /**
  * shuffle [source]: writes the tracks of a source in uniformly random order into one playlist of your
  * own (shuffle.playlist, created when missing) and plays it with Spotify's shuffle off. Sources are
- * liked (Liked Songs), a playlist URL, URI or name, or library filters (rating:4.5 grouping:X). Without
+ * liked (Liked Songs), a playlist URL, URI or name, library filters (rating:4.5 grouping:X), or
+ * recommended:LABEL (the songs recommend found for a label, still in its playlists). Without
  * a source the last one is shuffled again. Playback starts as a list of the first tracks (see playTracks),
  * the playlist keeps the whole order for later.
  */
@@ -197,9 +219,14 @@ const shuffleCommand = async ({
     );
   }
 
-  const source = isFilterTerms(terms, config)
-    ? await readLibrary({ terms, config, db })
-    : await spotifySourceTracks(getClient(), sourceLabel(terms));
+  let source;
+  if (isRecommendedTerms(terms)) {
+    source = recommendedSourceTracks(db, terms);
+  } else if (isFilterTerms(terms, config)) {
+    source = await readLibrary({ terms, config, db });
+  } else {
+    source = await spotifySourceTracks(getClient(), sourceLabel(terms));
+  }
   if (source.skipped > 0) {
     logger.info(
       `${source.skipped} of ${source.total} songs in ${source.name} left out: ` +
@@ -275,12 +302,12 @@ module.exports = {
   name: 'shuffle',
   description:
     'Write a Spotify source in random order to your shuffle playlist and play it with shuffle off',
-  usage: 'musicman shuffle [liked | playlist name or URL | field:value ...]',
+  usage: 'musicman shuffle [liked | playlist name or URL | field:value ... | recommended:LABEL]',
   switches: ['dry-run'],
   switchHelp: {
     'dry-run': 'Show what would be written without writing the playlist or playing it'
   },
-  completes: ['playlists', 'filters'],
+  completes: ['playlists', 'recommended', 'filters'],
   wordHelp: {
     liked: 'Shuffle Liked Songs'
   },

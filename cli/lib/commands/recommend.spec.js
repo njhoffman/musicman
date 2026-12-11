@@ -18,6 +18,9 @@ describe('recommend command', () => {
     close = db.close.bind(db);
     db.close = () => {};
     writes = [];
+    // the playlists hold what a test adds to them
+    lists.recs = [];
+    lists[spotifyId('mine')] = [];
     const song = db.prepare('INSERT INTO songs (path, mtime, size, rating) VALUES (?, 1, 1, ?)');
     const tag = db.prepare('INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, ?, ?)');
     _.each(
@@ -69,6 +72,12 @@ describe('recommend command', () => {
       if (pathname === '/me') {
         return { id: 'me' };
       }
+      if (pathname === '/me/tracks/contains') {
+        return _.map(searchParams.get('ids').split(','), () => false);
+      }
+      if (pathname === '/me/player/devices') {
+        return { devices: [{ id: 'd', name: 'laptop', is_active: true }] };
+      }
       if (pathname === '/me/player/queue') {
         return {
           queue: [track('Air', 'queued'), track('Air', 'queued'), { id: 'e', type: 'episode' }]
@@ -76,7 +85,12 @@ describe('recommend command', () => {
       }
       const [, id] = /^\/playlists\/(\w+)$/.exec(pathname) || [];
       if (id && (owners[id] || lists[id])) {
-        return { name: id, owner: { id: owners[id] }, snapshot_id: 's' };
+        return {
+          name: id,
+          owner: { id: owners[id] },
+          // a new snapshot with every change, as Spotify gives
+          snapshot_id: `s${_.map(lists[id], 'id').join(',')}`
+        };
       }
       throw Object.assign(new Error('not found'), { status: 404 });
     },
@@ -84,8 +98,16 @@ describe('recommend command', () => {
       url.startsWith('/me/playlists')
         ? [{ id: spotifyId('mine'), name: 'Mine', owner: { id: 'me' } }]
         : _.map(lists[/^\/playlists\/(\w+)/.exec(url)[1]], item => ({ track: item })),
-    request: async (method, url, body) => {
+    request: async (method, url, body = {}) => {
       writes.push([method, url, body.name || body.uris]);
+      // songs added to a playlist are in it when it is read again
+      const [, added] = /^\/playlists\/(\w+)\/(?:items|tracks)/.exec(url) || [];
+      if (method === 'POST' && added) {
+        lists[added] = [
+          ...(lists[added] || []),
+          ..._.map(body.uris, item => ({ ...track('X', item), id: item.split(':')[2] }))
+        ];
+      }
       return url === '/me/playlists' ? { id: 'recs' } : { snapshot_id: 'x' };
     }
   });
@@ -267,5 +289,147 @@ describe('recommend command', () => {
     savePlaylist(db, { id: spotifyId('mine'), name: 'Mine', kind: 'added' });
     const { decided } = await recommend(['check']);
     expect(decided).to.deep.equal({ accepted: [], ignored: [] });
+  });
+
+  describe('the sources of recommendations', () => {
+    const destiny = `spotify:track:${spotifyId('Destiny')}`;
+    const twoRuns = async () => {
+      const first = await recommend(
+        ['air'],
+        { label: 'Chill songs for studying' },
+        { songs: [song('Zero 7', 'Destiny')] }
+      );
+      const second = await recommend(['mood:Lift'], {}, { songs: [song('Moby', 'Extreme')] });
+      return [first, second];
+    };
+
+    it('should keep what each run looked for, under its label or one made from the source', async () => {
+      const [first, second] = await twoRuns();
+      const sources = db
+        .prepare('SELECT id, playlist_id, label, kind, value FROM recommend_sources ORDER BY id')
+        .all()
+        .map(row => ({ ...row }));
+      expect(sources).to.deep.equal([
+        {
+          id: first.sourceId,
+          playlist_id: 'recs',
+          label: 'Chill songs for studying',
+          kind: 'terms',
+          value: '{"terms":["air"]}'
+        },
+        {
+          id: second.sourceId,
+          playlist_id: 'recs',
+          label: 'mood:Lift',
+          kind: 'terms',
+          value: '{"terms":["mood:Lift"]}'
+        }
+      ]);
+      const sourceOf = title =>
+        db.prepare('SELECT source_id FROM recommendations WHERE title = ?').get(title).source_id;
+      expect([sourceOf('Destiny'), sourceOf('Extreme')]).to.deep.equal([
+        first.sourceId,
+        second.sourceId
+      ]);
+      // list tells each label with its songs in the playlist
+      const { sources: listed } = await recommend(['list']);
+      expect(_.map(listed, ({ label, songs }) => [label, songs])).to.have.deep.members([
+        ['Chill songs for studying', 1],
+        ['mood:Lift', 1]
+      ]);
+    });
+
+    it('should name the genre and the queue in the label it makes', async () => {
+      const { sourceId } = await recommend(
+        ['air'],
+        { genre: 'trip hop' },
+        { songs: [song('Zero 7', 'Destiny')] }
+      );
+      const row = db
+        .prepare('SELECT label, kind, value FROM recommend_sources WHERE id = ?')
+        .get(sourceId);
+      expect({ ...row }).to.deep.equal({
+        label: 'air + genre: trip hop',
+        kind: 'terms',
+        value: '{"terms":["air"],"genre":"trip hop"}'
+      });
+    });
+
+    it('should keep nothing with --dry-run', async () => {
+      await recommend(
+        ['air'],
+        { dryRun: true, label: 'x' },
+        { songs: [song('Zero 7', 'Destiny')] }
+      );
+      expect(db.prepare('SELECT COUNT(*) AS n FROM recommend_sources').get().n).to.equal(0);
+    });
+
+    it('should play the songs of a label, matched in part and case ignored', async () => {
+      await twoRuns();
+      writes = [];
+      const { played } = await recommend(['play', 'chill']);
+      expect(played).to.deep.equal([spotifyId('Destiny')]);
+      expect(
+        _.find(writes, ([method, url]) => method === 'PUT' && url.startsWith('/me/player/play'))[2]
+      ).to.deep.equal([destiny]);
+      // several labels, given as words
+      expect((await recommend(['play', 'Chill songs for studying', 'lift'])).played).to.deep.equal([
+        spotifyId('Destiny'),
+        spotifyId('Extreme')
+      ]);
+      const error = await recommend(['play', 'nothing']).catch(err => err.message);
+      expect(error).to.match(/No recommendations are labeled 'nothing'/);
+      expect(await recommend(['play']).catch(err => err.message)).to.match(/by their label/);
+    });
+
+    it('should leave out a song decided on, no longer in its playlist', async () => {
+      await twoRuns();
+      lists.recs = _.reject(lists.recs, { id: spotifyId('Destiny') });
+      await recommend(['check']);
+      const error = await recommend(['play', 'chill']).catch(err => err.message);
+      expect(error).to.equal(
+        'No songs of Chill songs for studying are left in the playlists of recommendations'
+      );
+    });
+
+    it('should copy the songs of a label into a playlist, once', async () => {
+      await twoRuns();
+      writes = [];
+      const { saved, playlist } = await recommend(['save', 'chill'], { to: 'Mine' });
+      expect(saved).to.deep.equal([spotifyId('Destiny')]);
+      expect(playlist).to.equal(spotifyId('mine'));
+      expect(writes).to.deep.equal([['POST', `/playlists/${spotifyId('mine')}/items`, [destiny]]]);
+      expect((await recommend(['save', 'chill', 'lift'], { to: 'Mine' })).saved).to.deep.equal([
+        spotifyId('Extreme')
+      ]);
+      expect(await recommend(['save', 'chill']).catch(err => err.message)).to.match(/needs --to/);
+      // not into a playlist of recommendations
+      expect(
+        await recommend(['save', 'chill'], { to: 'Recommended' }).catch(err => err.message)
+      ).to.match(/one of recommend's own playlists/);
+    });
+
+    it('should fill the playlist --to names, and refuse one with another purpose', async () => {
+      const { playlist } = await recommend(
+        ['air'],
+        { to: 'Mine' },
+        { songs: [song('Zero 7', 'Destiny')] }
+      );
+      expect(playlist).to.equal(spotifyId('mine'));
+      expect(writes).to.deep.equal([['POST', `/playlists/${spotifyId('mine')}/items`, [destiny]]]);
+      // both are filled and checked from now on
+      await recommend(['moby'], {}, { songs: [song('Moby', 'Extreme')] });
+      expect(_.map((await recommend(['list'])).playlists, 'name').sort()).to.deep.equal([
+        'Mine',
+        'Recommended'
+      ]);
+      savePlaylist(db, { id: 'recs', name: 'Recommended', kind: 'accepted' });
+      const error = await recommend(
+        ['air'],
+        { to: 'Recommended' },
+        { songs: [song('A', 'B')] }
+      ).catch(err => err.message);
+      expect(error).to.match(/playlist of accepted recommendations/);
+    });
   });
 });

@@ -11,6 +11,12 @@ All notable changes to this project are documented in this file. The format is b
 - Every word a command takes (`recommend add|rm|list|check`, `smart show|save|...`, player actions, spotify
   settings and modes, ...) has a description: zsh completion shows it next to the word, and `--help` and the
   manpage list them under Words. `musicman spotify queue` now completes.
+- `musicman recommend` keeps what each run looked for songs like (search, playing song, playlist, smart
+  playlist, files, genre, queue) under a label: `--label TEXT`, else one made from the source. `recommend
+  list` shows each playlist's labels and their songs; `recommend play LABEL...` plays them, `recommend save
+  LABEL... --to PLAYLIST` copies them into a playlist of yours, `musicman shuffle recommended:LABEL`
+  shuffles them. `--to PLAYLIST` fills another playlist of recommendations than Recommended. Labels complete
+  in zsh. Adds schema 20 (`recommend_sources`).
 
 ### Changed
 

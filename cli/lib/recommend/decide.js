@@ -9,6 +9,7 @@ const {
   noteSong,
   playlistOfKind,
   recommendationPlaylists,
+  recommendedNamed,
   savePlaylist,
   songStatus
 } = require('./store.js');
@@ -28,7 +29,42 @@ const descriptions = {
 };
 
 // the playlist of a kind, made on Spotify the first time
+/**
+ * A playlist of recommendations to fill, by name (--to; recommend.playlist without one): one musicman fills
+ * already, else the user's own playlist of that name, else a new one. A playlist sync keeps, the accepted
+ * one, or one added (recommend add) is refused.
+ */
+const ensureRecommended = async ({ db, client, config, name }) => {
+  const wanted = name || _.get(config, 'recommend.playlist') || defaultNames.recommended;
+  const known = recommendedNamed(db, wanted);
+  if (known) {
+    return known;
+  }
+  const { id } = await ensurePlaylist(client, {
+    name: wanted,
+    description: descriptions.recommended
+  });
+  if ([ignorePlaylistId(config), ..._.map(playlistTargets(config), 'id')].includes(id)) {
+    throw new Error(`${wanted} is kept by sync (sync.playlists or sync.ignorePlaylist)`);
+  }
+  const other = db.prepare('SELECT * FROM recommend_playlists WHERE id = ?').get(id);
+  if (other) {
+    throw new Error(
+      other.kind === kinds.accepted
+        ? `${wanted} is the playlist of accepted recommendations`
+        : `${wanted} was added with recommend add: its songs are recommendations of others`
+    );
+  }
+  savePlaylist(db, { id, name: wanted, kind: kinds.recommended });
+  // one that exists already can hold songs
+  await refreshPlaylist(db, client, id);
+  return recommendedNamed(db, wanted);
+};
+
 const ensureKind = async ({ db, client, config, kind }) => {
+  if (kind === kinds.recommended) {
+    return ensureRecommended({ db, client, config });
+  }
   const known = playlistOfKind(db, kind);
   if (known) {
     return known;
@@ -244,4 +280,4 @@ const checkPlaylists = async ({ db, client, config, dryRun = false }) => {
   return { accepted: _.map(accepted, songOf), ignored: _.map(removable, songOf) };
 };
 
-module.exports = { checkPlaylists, decide, defaultNames, ensureKind };
+module.exports = { checkPlaylists, decide, defaultNames, ensureKind, ensureRecommended };

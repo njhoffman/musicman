@@ -103,7 +103,7 @@ describe('Completion', () => {
         shuffle: ['on', 'off', 'toggle'],
         repeat: ['off', 'playlist', 'track', 'next']
       });
-      expect(named('shuffle').completes).to.deep.equal(['playlists', 'filters']);
+      expect(named('shuffle').completes).to.deep.equal(['playlists', 'recommended', 'filters']);
       expect(named('shuffle').words).to.deep.equal(['liked']);
       expect(named('undo').completes).to.deep.equal(['runs']);
       expect(named('logs').completes).to.deep.equal(['commands', 'runs']);
@@ -146,7 +146,9 @@ describe('Completion', () => {
       expect(terms('edit')).to.include("'*: :_musicman_terms paths filters assignments'");
       expect(terms('undo')).to.include("'*: :_musicman_terms runs words:undo'");
       expect(terms('logs')).to.include("'*: :_musicman_terms commands runs words:logs'");
-      expect(terms('shuffle')).to.include("'*: :_musicman_terms playlists filters words:shuffle'");
+      expect(terms('shuffle')).to.include(
+        "'*: :_musicman_terms playlists recommended filters words:shuffle'"
+      );
       // spotify's words come with its settings
       expect(terms('spotify')).to.include("'*: :_musicman_terms pairs:spotify'");
       // each word with its description, as --help gives it
@@ -263,6 +265,13 @@ describe('Completion', () => {
           db.prepare(
             "INSERT INTO spotify_playlists (id, name) VALUES ('p1', '[Rock] Folk-Rock')"
           ).run();
+          ['Chill songs for studying', 'Lift', 'Lift'].forEach(label =>
+            db
+              .prepare(
+                "INSERT INTO recommend_sources (playlist_id, label, kind) VALUES ('recs', ?, 'terms')"
+              )
+              .run(label)
+          );
           db.close();
           const runs = path.join(dir, 'runs');
           fs.mkdirSync(runs);
@@ -307,7 +316,10 @@ describe('Completion', () => {
             'musicman discography ',
             'musicman discography a',
             'musicman view mood:Ni',
-            "musicman shuffle '[Ro"
+            "musicman shuffle '[Ro",
+            'musicman shuffle recommended:',
+            'musicman recommend play C',
+            'musicman recommend --label L'
           ];
           const output = execFileSync(
             'zsh',
@@ -347,6 +359,12 @@ describe('Completion', () => {
           expect(hits['musicman shuffle ']).to.deep.include(["'[Rock] Folk-Rock'"]);
           // after a quote typed, zsh quotes the name itself
           expect(hits["musicman shuffle '[Ro"]).to.deep.equal([['[Rock] Folk-Rock']]);
+          // the labels of recommend, once each, after recommended: for shuffle
+          expect(hits['musicman shuffle recommended:']).to.deep.equal([
+            ["'Chill songs for studying'", 'Lift']
+          ]);
+          expect(hits['musicman recommend play C']).to.deep.include(["'Chill songs for studying'"]);
+          expect(hits['musicman recommend --label L']).to.deep.equal([['Lift']]);
           expect(hits['musicman spotify ']).to.deep.equal([['shuffle', 'repeat', 'queue']]);
           expect(hits['musicman smart ']).to.deep.include([
             'list',

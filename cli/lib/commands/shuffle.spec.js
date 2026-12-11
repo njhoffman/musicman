@@ -167,6 +167,44 @@ describe('Shuffle Command', () => {
     expect(getMeta(db, shuffle.lastSourceKey).name).to.equal('rating:4.5 grouping:Dubstep.Singles');
   });
 
+  it('should shuffle the songs recommend found for a label, those still in their playlist', async () => {
+    const { noteSong, saveSource } = require('../recommend/store.js');
+    db.prepare("INSERT INTO spotify_playlists (id, name) VALUES ('recs', 'Recommended')").run();
+    const chill = saveSource(db, {
+      playlistId: 'recs',
+      label: 'Chill songs for studying',
+      kind: 'terms'
+    });
+    const lift = saveSource(db, { playlistId: 'recs', label: 'Lift', kind: 'terms' });
+    _.each(
+      [
+        ['a', chill, true],
+        ['b', chill, true],
+        ['c', chill, false],
+        ['d', lift, true]
+      ],
+      ([trackId, sourceId, held]) => {
+        noteSong(db, { trackId, status: 'recommended', sourceId });
+        if (held) {
+          db.prepare(
+            "INSERT INTO spotify_playlist_tracks (playlist_id, track_id) VALUES ('recs', ?)"
+          ).run(trackId);
+        }
+      }
+    );
+    const client = fakeClient();
+    const dry = await runShuffle(['recommended:chill', 'songs'], {
+      client,
+      switches: { dryRun: true }
+    });
+    expect(dry.source).to.deep.include({
+      name: 'recommended: Chill songs for studying',
+      trackIds: ['a', 'b']
+    });
+    const error = await runShuffle(['recommended:'], { client }).catch(err => err.message);
+    expect(error).to.match(/needs a label/);
+  });
+
   it('should write nothing in a dry run or for a source without Spotify tracks', async () => {
     const client = fakeClient();
     const player = fakePlayer();

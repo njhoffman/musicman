@@ -35,6 +35,7 @@ describe('Database', () => {
         'musixmatch',
         'recommend_cache',
         'recommend_playlists',
+        'recommend_sources',
         'recommendations',
         'song_tags',
         'songs',

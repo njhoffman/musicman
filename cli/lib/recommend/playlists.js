@@ -127,8 +127,11 @@ const queueSongs = async client => {
   return _.uniqBy(songsOf(_.get(body, 'queue')), 'trackId');
 };
 
-/** Appends songs ({ trackId, artist, title, isrc, reason }) to musicman's playlist, and notes them. */
-const fillPlaylist = async ({ db, client, playlist, songs }) => {
+/**
+ * Appends songs ({ trackId, artist, title, isrc, reason }) to musicman's playlist, and notes them, with the
+ * source they were found for (sourceId, recommend_sources) when given.
+ */
+const fillPlaylist = async ({ db, client, playlist, songs, sourceId = null }) => {
   for (const batch of _.chunk(songs, 100)) {
     const ids = _.map(batch, 'trackId');
     const response = await playlistRequest(client, 'POST', playlist.id, ids.map(uri));
@@ -142,7 +145,7 @@ const fillPlaylist = async ({ db, client, playlist, songs }) => {
         meta: song,
         synced: false
       });
-      noteSong(db, { ...song, status: 'recommended' });
+      noteSong(db, { ...song, status: 'recommended', sourceId });
     });
   }
 };

@@ -62,7 +62,8 @@ The library database: an index of the mp3 files, the Spotify sync state, and the
   and files moved. `history_runs.spotify_snapshot` is the Spotify snapshot saved before a push.
 - `analysis_failures`: songs `musicman analyze` failed on, left out after a few failures until the file
   changes.
-- `recommendations`, `recommend_playlists`, `recommend_cache`: `musicman recommend`
+- `recommendations`, `recommend_playlists`, `recommend_sources` (what each run looked for songs like, its
+  label), `recommend_cache`: `musicman recommend`
   (`docs/13-recommend.md`).
 - The view `spotify_track_files` (schema 10): the library files with a Spotify track id, read by other
   programs (`docs/09-contract.md`).

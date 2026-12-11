@@ -49,6 +49,7 @@ const completionModel = ({
       words: _.flatMap(orderNames, name => (name === 'random' ? [name] : [name, `-${name}`]))
     },
     playlist: { complete: '_musicman_playlists' },
+    label: { complete: '_musicman_labels' },
     preset: { complete: '_musicman_smart' },
     genre: { complete: '_musicman_genres' }
   };
