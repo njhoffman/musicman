@@ -16,6 +16,9 @@ All notable changes to this project are documented in this file. The format is b
 
 - `check --only=exclusive` no longer says "not in the library" for a playlist track that is another release
   of a library song (same ISRC): it names the file and its rating, and the playlist its tags call for.
+- A sync right after `musicman undo` of Spotify changes, or after `add --to`, no longer reads the playlist
+  as it was before: both keep the playlist cache and its snapshot as they write, as push and the menu do,
+  instead of refreshing while Spotify still answers the old snapshot.
 
 ## [1.141.0] - 2026-12-11
 

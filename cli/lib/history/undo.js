@@ -7,7 +7,8 @@ const { transaction } = require('../db/database.js');
 const { excludeSong, exclusionOf, includeSong } = require('../db/exclusions.js');
 const { updateDatabase } = require('../db/update.js');
 const { rewriteTags } = require('../metadata/write.js');
-const { refreshCache } = require('../sync/cache.js');
+const { noteSnapshot } = require('../sync/cache.js');
+const { recordChange } = require('../sync/song.js');
 const { likedBatch, playlistBatch, playlistRequest, uri } = require('../sync/push.js');
 const { readSnapshot, saveSnapshot } = require('../sync/snapshot.js');
 const { likedId } = require('../sync/targets.js');
@@ -359,8 +360,10 @@ const snapshotTracks = file => {
  * Reverses a plan's Spotify changes: tracks the run added are removed, tracks it removed are added back,
  * at their old playlist position when the snapshot saved before the run has it (Liked Songs get a new
  * added date). Spotify is saved as it is first (saveSnapshot); tracks already as they were before the
- * run are left alone. spotify_synced is updated so the next sync sees the undo as a local change, not
- * one made on Spotify. Returns { removed, added, skipped, snapshot } with { targetName, trackId } items.
+ * run are left alone. The playlist cache and spotify_synced follow each change (recordChange, and the
+ * snapshot_id of each answer), so the next sync sees the undo as a local change, not one made on
+ * Spotify, and does not read the playlist back as Spotify still shows it for a while after a write
+ * (its old snapshot_id). Returns { removed, added, skipped, snapshot } with { targetName, trackId } items.
  */
 const undoSpotify = async ({ db, config, client, plan }) => {
   const result = { removed: [], added: [], skipped: [], snapshot: null };
@@ -371,12 +374,6 @@ const undoSpotify = async ({ db, config, client, plan }) => {
   result.snapshot = saved.file;
   const current = snapshotTracks(saved.file);
   const before = snapshotTracks(plan.run.snapshot) || {};
-  const syncedDelete = db.prepare(
-    'DELETE FROM spotify_synced WHERE playlist_id = ? AND track_id = ?'
-  );
-  const syncedInsert = db.prepare(
-    'INSERT OR IGNORE INTO spotify_synced (playlist_id, track_id) VALUES (?, ?)'
-  );
 
   const byTarget = _.groupBy(plan.spotify, 'targetId');
   for (const targetId of _.keys(byTarget)) {
@@ -412,7 +409,8 @@ const undoSpotify = async ({ db, config, client, plan }) => {
       }
     } else {
       for (const ids of _.chunk(removeIds, playlistBatch)) {
-        await playlistRequest(client, 'DELETE', targetId, ids.map(uri));
+        const response = await playlistRequest(client, 'DELETE', targetId, ids.map(uri));
+        noteSnapshot(db, targetId, _.get(response, 'snapshot_id'));
         recordSpotify({ target, action: 'remove', trackIds: ids });
       }
       // in their old order, so each earlier position is already filled when a later one is added
@@ -423,20 +421,20 @@ const undoSpotify = async ({ db, config, client, plan }) => {
       });
       for (const trackId of positioned) {
         const index = order.indexOf(trackId);
-        await playlistRequest(client, 'POST', targetId, [uri(trackId)], {
+        const response = await playlistRequest(client, 'POST', targetId, [uri(trackId)], {
           position: index === -1 ? null : index
         });
+        noteSnapshot(db, targetId, _.get(response, 'snapshot_id'));
         recordSpotify({ target, action: 'add', trackIds: [trackId] });
       }
     }
     transaction(db, () => {
-      removeIds.forEach(trackId => syncedDelete.run(targetId, trackId));
-      addIds.forEach(trackId => syncedInsert.run(targetId, trackId));
+      removeIds.forEach(trackId => recordChange(db, { targetId, trackId, action: 'remove' }));
+      addIds.forEach(trackId => recordChange(db, { targetId, trackId, action: 'add' }));
     });
     result.removed.push(..._.map(removeIds, trackId => ({ targetName: target.name, trackId })));
     result.added.push(..._.map(addIds, trackId => ({ targetName: target.name, trackId })));
   }
-  await refreshCache(db, client, _.without(_.keys(byTarget), likedId), { config });
   return result;
 };
 

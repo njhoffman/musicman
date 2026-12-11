@@ -428,7 +428,7 @@ describe('Undo History', () => {
           } else {
             spotify.playlist = _.difference(spotify.playlist, ids);
           }
-          return {};
+          return url === '/me/tracks' ? {} : { snapshot_id: `after-${requests.length}` };
         },
         get: async () => ({ name: 'Mix', snapshot_id: spotify.playlist.join(',') }),
         paginate: async url =>
@@ -476,6 +476,48 @@ describe('Undo History', () => {
           .map(({ playlist_id: id, track_id: track }) => `${id}:${track}`)
       ).to.deep.equal([`${playlistId}:y`]);
       expect(run('undo')).to.include({ undoes: 'push', spotify: 3 });
+    });
+
+    it('should keep the playlist cache in step, though Spotify still shows the playlist as before', async () => {
+      const client = fakeClient();
+      begin('push', 'sync');
+      recordSpotifySnapshot((await saveSnapshot(client, config)).file);
+      await pushPlan(client, [
+        { id: 'liked', name: 'Liked Songs', add: [{ trackId: 'b' }] },
+        { id: playlistId, name: 'Mix', add: [{ trackId: 'w' }], reject: [{ track_id: 'y' }] }
+      ]);
+      endJournal();
+      // the cache as the last sync left it, with the snapshot Spotify keeps answering for a while
+      db.prepare(
+        "INSERT OR REPLACE INTO spotify_playlists (id, name, snapshot_id) VALUES (?, 'Mix', 'stale')"
+      ).run(playlistId);
+      db.prepare('DELETE FROM spotify_playlist_tracks').run();
+      db.prepare(
+        "INSERT OR IGNORE INTO spotify_playlists (id, name) VALUES ('liked', 'Liked Songs')"
+      ).run();
+      const cache = db.prepare(
+        'INSERT INTO spotify_playlist_tracks (playlist_id, track_id, is_local) VALUES (?, ?, 0)'
+      );
+      ['x', 'z', 'w'].forEach(track => cache.run(playlistId, track));
+      ['a', 'b'].forEach(track => cache.run('liked', track));
+      client.get = async () => ({ name: 'Mix', snapshot_id: 'stale' });
+
+      await applyUndo({ db, config, client, plan: planUndo(db, run('push')) });
+      const cached = id =>
+        _.map(
+          db
+            .prepare(
+              'SELECT track_id FROM spotify_playlist_tracks WHERE playlist_id = ? ORDER BY 1'
+            )
+            .all(id),
+          'track_id'
+        );
+      expect(cached(playlistId)).to.deep.equal(['x', 'y', 'z']);
+      expect(cached('liked')).to.deep.equal(['a']);
+      expect(
+        db.prepare('SELECT snapshot_id FROM spotify_playlists WHERE id = ?').get(playlistId)
+          .snapshot_id
+      ).to.match(/^after-/);
     });
 
     it('should leave tracks alone that are already as they were before the run', async () => {

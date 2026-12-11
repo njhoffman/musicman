@@ -59,7 +59,7 @@ Reviewed: 2026-12-11
       and its rating, since that decides which playlist the track belongs in. `cli/lib/check/playlists.js` links
       tracks to files by track id only (`pathsByTrack`); the ISRC lookup the player and notifications use since
       1.96.5 (`trackIsrc`, `releaseTrack` in `cli/lib/sync/releases.js`) could link them (checked 2026-12-04).
-- [~] **`sync` can read a playlist as it was just before a change.** (p3) [bug] (added 2026-11-03) on 2026-11-03 the first
+- [x] **`sync` can read a playlist as it was just before a change.** (p3) [bug] (added 2026-11-03) (done 2026-12-11 16:43) on 2026-11-03 the first
       `sync --dry-run` after removing tracks through the Web API still showed the old playlists, and the next one
       was right (twice). Cause found 2026-12-04: right after a write, Spotify answers a playlist's `snapshot_id`
       from before it for a while, so the unchanged-snapshot check skips the fetch. The push (1.99.1) and the menu

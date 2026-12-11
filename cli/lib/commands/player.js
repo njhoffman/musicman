@@ -27,6 +27,8 @@ const {
 } = require('../spotify/shuffle.js');
 const { localSpotifyIds } = require('../sync/plan.js');
 const { playlistBatch, playlistRequest } = require('../sync/push.js');
+const { noteSnapshot } = require('../sync/cache.js');
+const { recordChange } = require('../sync/song.js');
 const { detourKey, readDetour } = require('../player/detour.js');
 const { clock } = require('../menu/menu.js');
 const { emitFormatted, songColumns, songOneline, songRecords } = require('../output/emit.js');
@@ -422,20 +424,39 @@ const addSongs = async ({ player, status, songs, config, client, queue, next, op
   return { source: 'spotify', count: ids.length, ...(detour ? { detour } : {}) };
 };
 
-// add --to: the songs with a Spotify id into one of the user's playlists, leaving out those it holds
-const addToPlaylist = async ({ name, songs, client }) => {
+/**
+ * add --to: the songs with a Spotify id into one of the user's playlists, leaving out those it holds. The
+ * playlist cache gets the tracks and the snapshot of each answer, as a refresh would read them (not as
+ * synced), since Spotify shows the playlist as before for a while after a write.
+ */
+const addToPlaylist = async ({ name, songs, client, openDb = null }) => {
   const spotify = client();
   const id = playlistIdOf(name) || findPlaylist(await userPlaylists(spotify), name).id;
   const playlist = await playlistTracks(spotify, id);
   const { ids, missing } = spotifyIds(songs);
   const added = _.difference(ids, playlist.trackIds);
   for (const batch of _.chunk(added, playlistBatch)) {
-    await playlistRequest(
+    const response = await playlistRequest(
       spotify,
       'POST',
       id,
       _.map(batch, trackId => ({ uri: `spotify:track:${trackId}` }))
     );
+    const db = openDb ? openDb() : null;
+    if (db) {
+      try {
+        noteSnapshot(db, id, _.get(response, 'snapshot_id'));
+        const cached = db.prepare('SELECT 1 FROM spotify_playlists WHERE id = ?').get(id);
+        // a playlist the cache does not hold is fetched whole by its first refresh
+        if (cached) {
+          batch.forEach(trackId =>
+            recordChange(db, { targetId: id, trackId, action: 'add', synced: false })
+          );
+        }
+      } finally {
+        db.close();
+      }
+    }
   }
   const notes = _.compact([
     ids.length > added.length && `${ids.length - added.length} already there`,
@@ -709,7 +730,8 @@ const playerCommand = async ({
     return addToPlaylist({
       name: switches.to,
       songs: switches.files ? withSpotifyIds(listed, openDb, config) : listed,
-      client
+      client,
+      openDb
     });
   }
   // songs to play go to MPD (every library song is a file there); add and --main to the player in use

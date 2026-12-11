@@ -282,6 +282,46 @@ describe('Player command', () => {
       expect(result).to.deep.equal({ playlistId: 'p1', added: 1, missing: 1 });
     });
 
+    it('should keep the playlist cache in step with --to, as a refresh would read it', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-addto-'));
+      const file = path.join(dir, 'musicman.sqlite');
+      try {
+        const db = openDatabase(file);
+        db.prepare(
+          "INSERT INTO spotify_playlists (id, name, snapshot_id) VALUES ('p1', 'Road Trip', 'before')"
+        ).run();
+        db.close();
+        await runWith(['add', 'x'], [fakePlayer('spotify', 'playing')], {
+          options: { terms: ['add', 'x'], switches: { to: 'road trip' } },
+          openDb: () => openDatabase(file),
+          client: () => ({
+            get: async () => ({ name: 'Road Trip' }),
+            paginate: async url =>
+              url.startsWith('/me/playlists')
+                ? [{ id: 'p1', name: 'Road Trip', owner: { id: 'me' } }]
+                : [],
+            request: async () => ({ snapshot_id: 'after' })
+          })
+        });
+        const check = openDatabase(file);
+        expect(
+          check.prepare("SELECT snapshot_id FROM spotify_playlists WHERE id = 'p1'").get()
+        ).to.deep.equal({ snapshot_id: 'after' });
+        expect(
+          check
+            .prepare(
+              "SELECT track_id FROM spotify_playlist_tracks WHERE playlist_id = 'p1' ORDER BY 1"
+            )
+            .all()
+        ).to.deep.equal([{ track_id: 'ta' }, { track_id: 'tc' }]);
+        // not as synced: the next sync reads them as a refresh would
+        expect(check.prepare('SELECT COUNT(*) AS n FROM spotify_synced').get().n).to.equal(0);
+        check.close();
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it('should play the Spotify ids of songs on the active Spotify with --main, leaving out songs without one', async () => {
       const spotify = fakePlayer('spotify', 'paused');
       const mpd = fakePlayer('mpd', 'stopped');
