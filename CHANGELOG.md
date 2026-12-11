@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The timed lyrics icon of notifications is a muted blue.
+
 ## [1.125.0] - 2026-12-10
 
 ### Added

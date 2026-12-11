@@ -27,7 +27,7 @@ const barDefaults = {
     paused: '#666666',
     time: '#777777',
     instrumental: '#7dcfff',
-    lyrics: '#6b7089',
+    lyrics: '#5a7db8',
     heart: '#ff8fc7',
     unrated: '#555555',
     low: '#666666',
