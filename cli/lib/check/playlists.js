@@ -3,6 +3,7 @@ const _ = require('lodash');
 const { toRawTags } = require('../db/read.js');
 const { parseMetadata } = require('../metadata/read.js');
 const { exclusiveGroups } = require('../sync/targets.js');
+const { releaseFinder } = require('../sync/releases.js');
 
 // parsed metadata ([file, meta] as the filters take it) of the checked songs, from the database
 const storedSongs = (db, config, songs) => {
@@ -50,6 +51,12 @@ const exclusive = ({ db, config, songs }) => {
       .all(),
     'value'
   );
+  // a track no song is linked to stands for the library song with its ISRC (another release of it)
+  const releaseOf = releaseFinder(db, config);
+  const rated = songPath => {
+    const rating = _.get(metaByPath.get(songPath), 'rating');
+    return rating ? `rated ${rating}` : 'unrated';
+  };
   // the playlists of a group a song's tags put it in
   const belongs = (group, songPath) =>
     _.uniq(
@@ -84,7 +91,9 @@ const exclusive = ({ db, config, songs }) => {
       _.map(_.groupBy(tracks, 'track_id'), (rows, trackId) => {
         // in the order of sync.playlists, so findings read the same on every run
         const inPlaylists = _.sortBy(_.uniq(_.map(rows, 'playlist_id')), id => ids.indexOf(id));
-        const linked = _.map(pathsByTrack[trackId], 'path');
+        const own = _.map(pathsByTrack[trackId], 'path');
+        const release = own.length === 0 && inPlaylists.length > 1 ? releaseOf(trackId) : null;
+        const linked = release ? _.map(pathsByTrack[release], 'path') : own;
         const files = _.filter(linked, songPath => metaByPath.has(songPath));
         // tracks of checked songs, and of no song at all when the whole library is checked
         if (
@@ -103,7 +112,9 @@ const exclusive = ({ db, config, songs }) => {
             ? 'not in the library'
             : disagree
               ? `copies disagree: ${_.map(perFile, ({ songPath, ids }) => `${songPath} says ${say(ids)}`).join('; ')}`
-              : `tags say ${say(wanted)}`;
+              : release
+                ? `another release of ${files[0]} (${rated(files[0])}), whose tags say ${say(wanted)}`
+                : `tags say ${say(wanted)}`;
         return {
           file: files[0] || null,
           detail: `${group.field}: ${rows[0].artists} - ${rows[0].name} on Spotify in ${_.map(inPlaylists, nameOf).join(', ')}; ${expected}`,

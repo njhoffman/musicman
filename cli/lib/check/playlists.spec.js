@@ -110,6 +110,31 @@ describe('Playlist checks', () => {
     ]);
   });
 
+  it('should find another release of a library song by its ISRC, naming the file and its rating', () => {
+    addSong('c.mp3', {
+      TIT1: 'IndieRock.Singles',
+      POPM: popm(4.5),
+      'TXXX.sp_track_id': 'track4',
+      'TXXX.sp_isrc': 'USABC0000001'
+    });
+    db.prepare(
+      `INSERT INTO spotify_playlist_tracks (playlist_id, track_id, name, artists, isrc)
+       VALUES (?, 'other4', 'Four', 'Band', 'usabc0000001')`
+    ).run(ids.indie);
+    db.prepare(
+      `INSERT INTO spotify_playlist_tracks (playlist_id, track_id, name, artists, isrc)
+       VALUES (?, 'other4', 'Four', 'Band', 'usabc0000001')`
+    ).run(ids.folk);
+    const [finding] = check();
+    expect(finding).to.include({ file: 'c.mp3', trackId: 'other4' });
+    expect(finding.detail).to.equal(
+      'grouping: Band - Four on Spotify in [Rock] Indie-Rock, [Rock] Folk-Rock; another release of c.mp3 (rated 4.5), whose tags say [Rock] Indie-Rock'
+    );
+    // narrowed to another song, the release is not reported
+    addSong('d.mp3', { TIT1: 'IndieRock.Singles' });
+    expect(check(['d.mp3'])).to.deep.equal([]);
+  });
+
   it('should report a song whose tags match two playlists of a group', () => {
     addSong('b.mp3', { TIT1: 'IndieRock.Artists FolkRock.Artists' });
     expect(check()).to.deep.equal([

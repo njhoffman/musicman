@@ -12,6 +12,11 @@ All notable changes to this project are documented in this file. The format is b
   and string-width and glob load on first use; `musicman --version` takes 0.12 s instead of 0.25-0.35 s, and
   one-shot commands like `player toggle` start about 0.1 s sooner.
 
+### Fixed
+
+- `check --only=exclusive` no longer says "not in the library" for a playlist track that is another release
+  of a library song (same ISRC): it names the file and its rating, and the playlist its tags call for.
+
 ## [1.141.0] - 2026-12-11
 
 ### Added

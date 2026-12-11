@@ -53,7 +53,7 @@ Reviewed: 2026-12-11
       matched to the wrong recording (often a live file matched to the studio track), then remove the
       track from the playlist it no longer belongs in. Done 2026-11-03: the last 23 songs decided one by one;
       15 duplicate files trashed, 3 wrong recordings unlinked, 31 Spotify changes; the check reports none.
-- [~] **`check --only=exclusive` says "not in the library" for songs it has.** (p3) [bug] (added 2026-11-03) a playlist track that is
+- [x] **`check --only=exclusive` says "not in the library" for songs it has.** (p3) [bug] (added 2026-11-03) (done 2026-12-11 16:40) a playlist track that is
       another release of a library song (same ISRC) is reported as not in the library: on 2026-11-03 Nas - If I
       Ruled the World, Incubus - Talk Shows on Mute, and Goldfrapp - Ooh La La all have rated files. Name the file
       and its rating, since that decides which playlist the track belongs in. `cli/lib/check/playlists.js` links

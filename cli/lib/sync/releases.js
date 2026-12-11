@@ -100,6 +100,27 @@ const releaseTrack = (db, config, trackId) => {
   return isrcTracks(db, config).get(isrc) || null;
 };
 
+/**
+ * releaseTrack for many tracks: the library's ISRCs and the tracks never counted as releases are read
+ * once, on the first lookup.
+ */
+const releaseFinder = (db, config) => {
+  let known = null;
+  return trackId => {
+    const isrc = trackId && isrcKey(trackIsrc(db, trackId));
+    if (!isrc) {
+      return null;
+    }
+    known = known || {
+      isrcs: isrcTracks(db, config),
+      skipped: [rejectedTracks(db, config), excludedTracks(db), ignoredTracks(db, config)]
+    };
+    return _.some(known.skipped, tracks => tracks.has(trackId))
+      ? null
+      : known.isrcs.get(isrc) || null;
+  };
+};
+
 // the ISRC Spotify gives for a track, '' when it has none; rejects when the request fails
 const fetchIsrc = client => async trackId => {
   const track = await client().get(`/tracks/${encodeURIComponent(trackId)}`);
@@ -149,6 +170,7 @@ module.exports = {
   learnIsrc,
   needsIsrc,
   notRelease,
+  releaseFinder,
   releaseTrack,
   trackIsrc
 };
