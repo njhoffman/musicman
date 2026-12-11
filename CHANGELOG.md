@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.137.0] - 2026-12-11
+
 ### Added
 
 - Every word a command takes (`recommend add|rm|list|check`, `smart show|save|...`, player actions, spotify
@@ -2528,7 +2530,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.136.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.137.0...HEAD
+[1.137.0]: https://github.com/njhoffman/musicman/compare/v1.136.0...v1.137.0
 [1.136.0]: https://github.com/njhoffman/musicman/compare/v1.135.0...v1.136.0
 [1.135.0]: https://github.com/njhoffman/musicman/compare/v1.134.0...v1.135.0
 [1.134.0]: https://github.com/njhoffman/musicman/compare/v1.133.1...v1.134.0
