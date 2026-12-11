@@ -6,7 +6,7 @@ open/done counts and pick items. Every item has a priority, `(p1)` high, `(p2)` 
 category: bug, feature, refactor, docs, test, chore, or perf. `(due YYYY-MM-DD)` adds a date and an OVERDUE
 flag. Feature specs live in `docs/`.
 
-Reviewed: 2026-12-04
+Reviewed: 2026-12-11
 
 ## 3. Library data
 
@@ -104,10 +104,6 @@ Reviewed: 2026-12-04
       spotify-id, multi, case, and drift, after one confirmation, recorded for `musicman undo`.
 - [x] **Clean up duplicate TXXX fields.** (p2) [chore] (done 2026-11-01 12:54) `check --fix` renames each name to its most used
       spelling (the configured tag id or a `check.names` entry first); running it is the item above.
-- [ ] **Empty grouping playlists.** (p2) [chore] (added 2026-12-04) `Ambient.Artists`, `ElectronicFunk.Artists`, and
-      `ElectronicFunk.Singles` have `sync.playlists` entries but no songs (2026-12-04), so their playlists push
-      empty; `ContemporaryInstrumental.Singles` has 1. Drop the entries or file songs under them. (The unmapped
-      `Dubstep.Singles` was renamed to `Bigbeat.Singles` on 2026-12-04, 47 songs, sharing the Bigbeat playlist.)
 - [x] **`check` command (report).** (p2) [feature] (done 2026-11-01 03:35) `musicman check` reports every planned check without
       changing anything (`docs/08-check.md`); repairs are the open `check --fix` item.
 - [x] **Clean up context and mood values.** (p2) [chore] (done 2026-10-28 22:58) fixed `mood:Ubpeat`, moved values between context, mood,
@@ -367,7 +363,7 @@ Reviewed: 2026-12-04
       the manifest, fetch them with spotDL (see the next item), and import them (the `import` command above), with
       the grouping guess.
 - [ ] **`download --missing`.** (p2) [feature] (added 2026-11-01) scan the library for albums of wanted artists that are not in it and
-      suggest them. An artist with their own folder (`.../Artists/<artist>/`) means their full catalogue is wanted.
+      suggest them (`musicman discography` does, since 1.126.0; left is the notice at the start). An artist with their own folder (`.../Artists/<artist>/`) means their full catalogue is wanted.
       Cache the Spotify discographies so the check is quick, and say at the start of the command how much is
       missing, e.g. "notice: 28 albums across 15 artists are not imported yet".
 - [ ] **Revisit running spotDL from musicman.** (p3) [feature] (added 2026-11-01) downloads run as a separate script (`pnpm download`)
@@ -559,7 +555,7 @@ Reviewed: 2026-12-04
 
 ## 11. Research and other services
 
-- [ ] **Smart playlists on Spotify.** (p3) [feature] (added 2026-11-01) generate playlists from the library's own metadata (context,
+- [x] **Smart playlists on Spotify.** (p3) [feature] (added 2026-11-01) (done 2026-12-11 11:09) generate playlists from the library's own metadata (context,
       mood, picks, rating, grouping, Spotify genres and popularity) instead of only fixed filters, and push them like
       the mapped playlists. First look into services or libraries that build better smart playlists from that kind
       of metadata.
@@ -598,7 +594,7 @@ Reviewed: 2026-12-04
       `musicman-analyze` service and timer are printf lines in the Justfile with no test; a typo shows only
       when systemd refuses them. Run `systemd-analyze --user verify` on them in `install-check`, or write them
       from a script with a spec.
-- [ ] **Drop the `profile` script.** (p3) [chore] (added 2026-11-15) `cli/package.json`'s `profile` runs `ndb`, which is not
+- [x] **Drop the `profile` script.** (p3) [chore] (added 2026-11-15) (done 2026-12-11 11:09) `cli/package.json`'s `profile` runs `ndb`, which is not
       installed; `node --cpu-prof lib/cli.js` (or `--prof`) does the same without it.
 - [ ] **Remove `common/config/musicrater.service`.** (p3) [chore] (added 2026-11-15) a leftover systemd template from the old
       name (`ExecStart=/var/www/myapp/app.js`, user nobody); nothing uses it, the units come from `just install`.
@@ -686,6 +682,225 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `~/.aws/config`) from charon, rsync the library over the LAN, copy charon's database once on the same
       build (matches and history come along), `sync --hosts --init` on both; then rate a song on each and
       check both hosts end up with both ratings.
+
+## 16. Deep scan (2026-12-11)
+
+- [ ] **A `sync.playlists` entry taken out empties its playlist on `sync --push --prune`.** (p1) [bug] (added 2026-12-11)
+      `syncPlan` (`cli/lib/sync/plan.js:94`) makes a target of every `spotify_playlists` row, so a playlist
+      without a mapping has no members and every track musicman synced to it is pruned; the snapshot before
+      a push leaves it out. Build the targets from Liked Songs and `playlistTargets(config)` only.
+- [ ] **`sync --pull` queues the songs of recommendation playlists.** (p1) [bug] (added 2026-12-11)
+      The same loop takes playlists `recommend` cached (Recommended, 20 tracks, none in the library) for
+      sync targets: their tracks go to the manifest and on to spotDL, their library songs show as DECIDE for
+      good. Same fix as the item above.
+- [ ] **A tag write that is cut off destroys the mp3.** (p1) [bug] (added 2026-12-11) `node-id3` reads the
+      file, then truncates and writes it in place (`cli/lib/metadata/write.js:104`); a kill, full disk or
+      power loss in between leaves part of it (reproduced with a file size limit: 129 KB became 40 KB, only
+      an Error returned). `keepingFrames` writes twice, holding the unknown frames in memory, and nothing
+      notices a file sleeve or beets changed since it was read. Write a temporary file beside it, fsync,
+      check mtime and size, rename.
+- [ ] **A long run loses its undo history once 50 newer runs end.** (p1) [bug] (added 2026-12-11) `pruneHistory`
+      (`cli/lib/history/journal.js:285`) keeps the newest 50 runs, also dropping one still going; its later
+      changes then fail their foreign key and only log. Each menu press is a run, and `youtube --videos` and
+      `analyze` take hours. Never prune a run that is going (`runningRuns`), insert its row again when it is
+      gone, and do not count menu presses against `history.keep`.
+- [ ] **Unknown and unsupported switches are ignored, so `--dry-run` writes.** (p1) [bug] (added 2026-12-11)
+      `edit t.mp3 title=X --dry-run` changes the file, and `check --fix --dryrun --yes` (a typo) would
+      repair for real: `cli/lib/parser/options/switches.js` takes every switch for every command, and a
+      mistyped one is a search term. Refuse a switch the command does not list and any other `--word`
+      (before a `--`); `youtube --videos --review` must honor the dry run; give `edit` a real one that shows
+      its table of differences.
+- [ ] **Tags menu: Escape with marks while a tag is busy leaves the spinner running.** (p1) [bug] (added 2026-12-11)
+      `chooseSeveral` (`cli/lib/menu/menu.js:863`) drops the session without closing it, so its timer goes
+      on sending the old tag rows to the menus opened after it and keeps the process alive. New in 1.130.0.
+      `await session.close()` there, and a spec with the real `panelView`.
+- [ ] **A `|` in a hint or row id makes menu buttons run their neighbor.** (p1) [bug] (added 2026-12-11)
+      A live menu's first rows are joined with `|` (`cli/lib/menu/rofi.js`, `liveRows`) but only captions
+      have it replaced; a playlist named `Chill | Vibes` in the play order hint adds a row and shifts every
+      button after it. Replace it in the whole row, or use a control character as the separator.
+- [ ] **`musicman logs` reads 1.5 GB of run reports.** (p1) [perf] (added 2026-12-11) `listRuns`
+      (`cli/lib/utils/runs.js:118`) parses every report; 64.7 s and 2 GB of memory for 770 of them on
+      2026-12-11, once per cursor move in `logs --fzf`. The sync reports hold the whole plan (up to 34 MB).
+      Store counts, parse only the run asked for, and shrink or prune the old ones.
+- [ ] **A rating out of range or not a number erases the rating.** (p2) [bug] (added 2026-12-11) `musicman
+      45` (for 4.5), `musicman 8` or `rating=abc` writes 0 (`cli/lib/parser/options/assignments.js:11`,
+      `toRating` in `metadata/write.js`); with several files, to all of them. Refuse anything but half steps
+      from 0 to `rating.max`, and escape the dot of the pattern (`4:5` passes).
+- [ ] **`field=value` is cut at a second `=`, and loses its double quotes.** (p2) [bug] (added 2026-12-11)
+      `cli/lib/parser/options/assignments.js:7`: `video_url=https://www.youtube.com/watch?v=ID` writes
+      `.../watch?v`, `title=12" Mix` writes `12 Mix`. Split at the first `=`, and strip only a pair of
+      quotes around the value.
+- [ ] **`edit` and the menu report success when the write failed.** (p2) [bug] (added 2026-12-11) Both drop
+      the Errors `saveMetadata` returns (`cli/lib/commands/edit.js:44`, `commands/menu.js:68`): a read only
+      file keeps its tags, exit 0. Log each, set the exit code, throw in the menu.
+- [ ] **`edit` writes every library field back.** (p2) [bug] (added 2026-12-11) `mergeAssignments`
+      (`cli/lib/metadata/write.js:87`) returns all the fields read before the question, so a rating or tag
+      set while it waits is reverted, and POPM's play counter is reset. Write the assigned fields only,
+      reading the file again for `+` and `-`.
+- [ ] **One file moved by beets ends a whole analyze or `--videos` run.** (p2) [bug] (added 2026-12-11)
+      `updateDatabase({ files })` stats its list unguarded (`cli/lib/db/update.js:113`): rating a song in
+      the menu between flushes moves it, and the ENOENT ends the run. Count a file that is gone as failed
+      (and follow `moved`).
+- [ ] **`db --update` drops rows of songs that exist.** (p2) [bug] (added 2026-12-11) It lists the files,
+      then reads the rows: a song another process adds in between is removed with its match. Two updates
+      finding the same new file crash on the unique path, and an unmounted or empty music directory removes
+      every song without asking. Read the rows first, check the file before each removal, look the path up
+      in the transaction, and refuse to remove a large share without a switch.
+- [ ] **`db --restore` fails when the current database is corrupt.** (p2) [bug] (added 2026-12-11)
+      It saves the current one with `VACUUM INTO` first, which throws on a damaged file
+      (`cli/lib/db/restore.js:104`). Move the file aside then, and go on.
+- [ ] **A partial undo is marked done and cannot be tried again.** (p2) [bug] (added 2026-12-11) `recordUndo`
+      (`cli/lib/history/undo.js:433`) does not look at what failed or was held back, and tags of a trashed
+      copy are planned as missing before its file moves back. Plan the tags after the moves, mark the run
+      undone only when all of it was, and let `--force` retry.
+- [ ] **`check --fix` can trash a numbered copy without keeping its rating.** (p2) [bug] (added 2026-12-11)
+      An unrated `Song.mp3` and a rated `Song.1.mp3` with the same audio in an Unrated album give no copy to
+      keep (`planGroup`, `cli/lib/check/duplicates.js`), and the rating is merged only into one. Keep the
+      original.
+- [ ] **Rejecting a review match removes a track musicman never added.** (p2) [bug] (added 2026-12-11)
+      The next `sync --push` unlikes it and takes it out of every cached playlist
+      (`cli/lib/sync/plan.js:74`), also when it was added by hand; docs/06 says "when it was pushed". Count
+      it only when `spotify_changes` or `spotify_synced` says musicman added it.
+- [ ] **`recommend check` likes library songs whatever their rating.** (p2) [bug] (added 2026-12-11)
+      A recommended library song rated 4.0 after it came in is added to Liked Songs (`likedRating` 4.5) and
+      shows as DECIDE from then on (`cli/lib/recommend/decide.js`, `checkPlaylists`). Pass `like: false` for
+      a song of the library, as the menu does.
+- [ ] **The menu's push adds a second release of a song already there.** (p2) [bug] (added 2026-12-11)
+      `pushSong` (`cli/lib/sync/song.js:131`) asks `cachedIn` for the library's track id only, so another
+      release (same ISRC) in the playlist is not seen; `syncPlan` does see it. 383 such pairs on 2026-12-11,
+      from whatever cause. Compare by ISRC.
+- [ ] **MPD closing a connection mid command freezes the notify daemon.** (p2) [bug] (added 2026-12-11)
+      Nothing rejects a pending command when the socket ends, and only the connect has a time limit
+      (`mpdCommand`, `cli/lib/player/players.js`), so the bar, notification or scrobble queue waiting for it
+      stops until a restart, with nothing logged. Reject the queued handlers on close, and time each command
+      out.
+- [ ] **playerctl ended by a signal is never started again.** (p2) [bug] (added 2026-12-11) `cli/lib/notify/notification.js:419`
+      takes `code === null` for a stop, so Spotify notifications and scrobbles end until the daemon
+      restarts. Return only when `stopped`.
+- [ ] **The menu waits for Spotify's Web API before it opens.** (p2) [perf] (added 2026-12-11) `draw` awaits
+      where the song plays from, the reshuffle source and the like, each with its retries: 24.4 s to the
+      first drawing with a client whose requests fail, and an answer slower than 1.5 s is asked for again
+      (`keepAnswer`, `cli/lib/commands/menu.js:188`). Cap them at about a second, date an answer from when
+      it came, and keep playlist names.
+- [ ] **A key pressed as the song changes rates the next song.** (p2) [bug] (added 2026-12-11) While
+      `liveMenu` redraws, rofi shows the old song but the pick is looked up in the new drawing
+      (`cli/lib/menu/menu.js`). Drop the picks of song buttons made before the new drawing is up; keep
+      playback keys.
+- [ ] **The smart playlist builder loses its draft on a colon in free text.** (p2) [bug] (added 2026-12-11)
+      `re:stacks` as a word throws from `service.preview` outside the loop's `try`
+      (`cli/lib/smart/builder.js:186`). Tell the error and go back to the draft.
+- [ ] **`GET //` ends `musicman ui`.** (p2) [bug] (added 2026-12-11) `new URL(req.url, ...)` is outside the
+      `try` and before the origin check (`cli/lib/ui/server.js`, `createHandler`), so any web page with an
+      image at that address can stop it, even during a repair. Parse it inside.
+- [ ] **`musicman ui` leaks open files, and dies on one it cannot read.** (p2) [bug] (added 2026-12-11)
+      `createReadStream().pipe(res)` (`cli/lib/ui/server.js:85`, `105`, `122`) leaves the file open when the
+      browser aborts (20 aborted requests, 20 open files), and an error on opening ends the process. Use
+      `stream.pipeline`.
+- [ ] **`musicman youtube` takes any 11 letter word for a video id.** (p2) [bug] (added 2026-12-11)
+      `youtube bruce springsteen` looks up the video `springsteen` and drops the rest
+      (`cli/lib/youtube/links.js:6`). Take bare ids only when every term is an id or url.
+- [ ] **A switch's value that is also a file name becomes the target.** (p2) [bug] (added 2026-12-11)
+      `getTarget` (`cli/lib/parser/target.js:15`) looks through the raw arguments: where a folder `a`
+      exists, `playlist title:E -w a` writes over `default.m3u`. Parse the switches first. Also make the
+      folder of a `-w "Folder/Name"` that does not exist, as documented.
+- [ ] **Publishing a build has no lock.** (p2) [bug] (added 2026-12-11) Each commit starts
+      `scripts/publish-local.sh` in the background, so of two close commits the slower one wins `current`,
+      maybe the older; it also publishes from any branch. Pruning keeps 30 builds (16 hours' worth on
+      2026-12-11) and can delete one a running `ui` or `analyze` still loads files from. Use `flock`, move
+      `current` only forward on master, and keep builds that are in use.
+- [ ] **A personal permission file is tracked.** (p2) [chore] (added 2026-12-11) `cli/.claude/settings.local.json`
+      (from 2025-07) allows `rm:*` and `node:*`, and `cli/.claude/preferences.json` is boilerplate for other
+      tools. Remove both from git and ignore `.claude/settings.local.json`.
+- [ ] **`pnpm test` runs the real sleeve and beets.** (p2) [test] (added 2026-12-11) `notify/barPublisher.spec.js`
+      does not inject `instrumental` (11 calls of `sleeve now`), and `beets/lyrics.spec.js` runs `beet
+      version` with the user's config. Inject the first, give the second a temporary `BEETSDIR`.
+- [ ] **Cover the risky commands.** (p2) [test] (added 2026-12-11) 93.5% of statements are covered, but
+      `commands/sort.js` 31%, `ui.js` 33%, `cli.js` 48%, `menu.js` 56%, `sync.js` 58% (export, phone, match,
+      import, review) and `notify-daemon.js` 0% (it runs when required). Start with `sort` and `sync
+      --import`, which move files; put `run()` behind `require.main === module`.
+- [ ] **The Spotify docs call built features planned.** (p2) [docs] (added 2026-12-11) docs/06 has the Local
+      Files export and the full import as planned or pending, docs/04 "has not yet run end to end", docs/06
+      and docs/05 say songs outside `sync.scope` are never matched (they are), docs/09 names `check
+      --duplicates` (`check --fix --only=duplicates`), and docs/10 gives `sync --hosts` commands that are
+      not built.
+- [ ] **"database is locked" without waiting.** (p3) [bug] (added 2026-12-11) `journal_mode = WAL` runs
+      before `busy_timeout` (`cli/lib/db/database.js:87`), so 6 to 9 of 200 opens failed with 3 processes, 0
+      the other way around; and `transaction` uses plain `BEGIN`, which fails at once when it reads first.
+      Set the timeout first, and use `BEGIN IMMEDIATE`.
+- [ ] **Exclusions do not follow a moved file.** (p3) [bug] (added 2026-12-11) An excluded copy beets moves
+      comes back as a new song, and `excluded_songs.kept` goes stale when the kept one moves
+      (`cli/lib/db/update.js:281`). Update `kept` there, and know excluded files by their audio hash.
+- [ ] **A timed out POST to Spotify is sent again.** (p3) [bug] (added 2026-12-11) `cli/lib/spotify/api.js:74`
+      retries any method, so tracks Spotify did add come twice (no exact duplicates on 2026-12-11). Retry a
+      POST only after a 429, or read the playlist first.
+- [ ] **One failed ReccoBeats request loses the whole `sync --features` run.** (p3) [bug] (added 2026-12-11)
+      Tags are written only after all lookups (`cli/lib/sync/features.js:66`). Retry, and write per batch.
+- [ ] **`sync --export` stays broken after it was stopped.** (p3) [bug] (added 2026-12-11) Links are made in
+      `stage/` before `export.json` is written, and the next run fails on them with EEXIST (`applyExport`,
+      `cli/lib/sync/localFiles.js`). Remove a target before linking it.
+- [ ] **`sync --import` overwrites tracks added to the manifest meanwhile.** (p3) [bug] (added 2026-12-11)
+      It writes back the manifest it read at its start, so what a pull or the page adds during a long import
+      is gone. Read it again, and set only `importedAt`.
+- [ ] **The Spotify token file is written in place.** (p3) [bug] (added 2026-12-11) A reader during another
+      process's refresh, or after a crash, sees an empty file and fails with a JSON error until `sync
+      --login` (`cli/lib/spotify/auth.js:114`). Write and rename, and take a broken file for not logged in.
+- [ ] **Internet radio breaks `status` and notifications.** (p3) [bug] (added 2026-12-11) A stream url in
+      MPD's queue is joined to the music directory and read as a file (ENOENT), and a new title on the same
+      station is not noticed (`cli/lib/player/players.js`, `status/nowPlaying.js`). Mark it as a stream
+      without a file, with its title in `trackKey`.
+- [ ] **Taking a rare tag off removes it from the open tags menu.** (p3) [bug] (added 2026-12-11) A tag
+      fewer than `menu.tagMinSongs` songs have is listed only while the song has it (`tagList`,
+      `cli/lib/menu/actions.js`), so a mistaken press cannot be taken back with another. Keep what the menu
+      showed when it opened.
+- [ ] **A title starting with `-` gets no notification.** (p3) [bug] (added 2026-12-11) notify-send takes it
+      for options (`cli/lib/notify/notification.js:126`, and `notifyError`, `notifyNotice` in
+      `menu/menu.js`). Put `--` before it.
+- [ ] **Clearing a value in the details editor does nothing.** (p3) [bug] (added 2026-12-11) docs/07 says
+      empty removes the tag; `edit` in `cli/lib/menu/menu.js` ignores it. Remove it (not the rating or
+      `instrumental`).
+- [ ] **Command line mistakes show as "Unhandled Rejection".** (p3) [bug] (added 2026-12-11) `view -i` (no
+      value) and `view --format=xml` (`cli/lib/cli.js`, switches parsed outside the `try`). Have
+      `parseSwitches` say which switch needs a value.
+- [ ] **Closing a pipe early is an unhandled error.** (p3) [bug] (added 2026-12-11) `musicman view DIR
+      --format=csv | head -1` prints `write EPIPE`, and a command that writes stops halfway with its report
+      left running. Exit quietly, or go on without output when the run is archived.
+- [ ] **An empty section in `~/.musicmanrc.yml` crashes every command.** (p3) [bug] (added 2026-12-11)
+      A bare `logger:` is null and replaces the defaults (`buildConfig`, `common/config/index.js`). Take it
+      for absent, and expand `~` in `mpd.baseDirectory` and `playlist.outputDirectory`.
+- [ ] **Ctrl-c in `musicman ui` closes the database under a running action.** (p3) [bug] (added 2026-12-11)
+      `cli/lib/commands/ui.js` does not await the action queue before `db.close()`, and handles no SIGHUP.
+- [ ] **Each sync fetches all of Liked Songs, each push every playlist.** (p3) [perf] (added 2026-12-11)
+      `fetchLiked` never compares the `snapshot_id` it gets (38 pages), and `saveSnapshot` refetches what
+      `refreshCache` just did. Mind the stale snapshot ids right after a write ("`sync` can read a playlist
+      as it was just before a change").
+- [ ] **Push snapshots are never deleted.** (p3) [chore] (added 2026-12-11) 138 MB in `.musicman/spotify`,
+      9.5 MB per push, copied by `sync --backup`. Compress them, or keep those of the runs in the history.
+- [ ] **Slow and timing based tests.** (p3) [test] (added 2026-12-11) `commands/sync.spec.js:175` waits 7.5
+      s for real retries, `notify/notification.spec.js:482` asserts under 150 ms, `ui/app.spec.js` waits for
+      real debounces. Pass the delays in.
+- [ ] **Dead tooling files, and hooks that check too little.** (p3) [chore] (added 2026-12-11) `.huskyrc.js`,
+      `.bin/prePushVersion.sh` (bumps and pushes by itself), `common/config/.eslintrc` and `.eslintignore`
+      are read by nothing. The pre-commit hook formats the working copy rather than what is staged, and
+      nothing runs eslint.
+- [ ] **The last 7 security alerts (moderate).** (p3) [chore] (added 2026-12-11) `rimraf` and `copy-dir`
+      (`cli/test/utils.js`) can be `fs.rmSync` and `fs.cpSync`; `pretty-error` can be Node's own error
+      output; c8's wait for a release. None is reachable (checked 2026-12-11).
+- [ ] **Smaller errors in the docs.** (p3) [docs] (added 2026-12-11) README and the manpage say bare
+      `musicman` lists the current directory (it is the whole library); docs/07 names `forkSince`, a README
+      section "Side trips", and ignore as disabled; `cli/CLAUDE.md` lacks `lib/youtube/`; `pnpm download`
+      and `daemon:install` run from `cli/` only; `view`, `stats`, `playlist`, `--recursive`, `--include`,
+      `--exclude` and `--write` are in no doc.
+- [ ] **`musicman history <song>`.** (p3) [feature] (added 2026-12-11) The `changes` table holds every
+      rating and tag change since it was added, by song, never pruned (about 92 of the database's 216 MB),
+      and nothing shows it. List a song's changes (when, from, to, which run) and put one back, also past
+      the 50 runs undo keeps.
+- [ ] **Show podcast episodes.** (p3) [feature] (added 2026-12-11) Both Spotify players give no track for an
+      episode, so the bar is empty, the menu says nothing plays and cannot seek. Give its title, show and
+      position, left out of tags, scrobbles and the library.
+- [ ] **Guard the live database from repo code.** (p3) [feature] (added 2026-12-11) The scripts that ran it
+      are gone (1.131.2), but `node lib/cli.js` from the working tree still opens and migrates it. Have
+      `openDatabase` refuse to migrate an existing database from a git checkout, unless it is in the
+      temporary folder.
 
 ## Completed
 
