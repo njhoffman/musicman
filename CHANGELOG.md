@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman recommend --files` looks for songs like those whose paths it reads on stdin (fzx's music module uses it).
+
 ## [1.128.1] - 2026-12-10
 
 ### Changed

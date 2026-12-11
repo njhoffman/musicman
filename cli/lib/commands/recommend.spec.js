@@ -114,6 +114,27 @@ describe('recommend command', () => {
   const song = (artist, title, score = 0.5) => ({ artist, title, score });
   const titles = ({ songs }) => _.map(songs, 'title');
 
+  it('should look for songs like the files on stdin', async () => {
+    const result = await recommend(
+      [],
+      { files: true },
+      {
+        songs: [song('Zero 7', 'Destiny')],
+        files: [],
+        readInput: async () => '/music/b.mp3\na.mp3\ngone.mp3\n',
+        exists: file => !file.endsWith('gone.mp3')
+      }
+    );
+    expect(titles(result)).to.deep.equal(['Destiny']);
+    expect(result.songs[0].reason).to.match(/^like (Air - Sexy Boy|Moby - Porcelain) /);
+    const nothing = recommend([], { files: true }, { readInput: async () => '' });
+    await nothing.then(
+      () => expect.fail('it should refuse'),
+      error =>
+        expect(error.message).to.equal('--files reads paths on stdin, one per line, and got none')
+    );
+  });
+
   it('should add the best songs to Recommended, and never the same again', async () => {
     const songs = [song('Zero 7', 'Destiny', 0.9), song('Moby', 'Extreme', 0.4)];
     const result = await recommend(['air'], {}, { songs });

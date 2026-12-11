@@ -4,6 +4,7 @@ const path = require('path');
 const chalk = require('chalk').default;
 
 const { reportErrors } = require('./common.js');
+const { readAll, songsOfFiles } = require('./player.js');
 const { findSongs } = require('./search.js');
 const { openLibrary } = require('../db/index.js');
 const { libraryFileForPlaying } = require('../player/library.js');
@@ -64,7 +65,9 @@ const seedsOf = async ({
   library,
   find,
   presets,
-  players
+  players,
+  readInput,
+  exists
 }) => {
   const ofFiles = files => {
     const byPath = _.keyBy(library, 'path');
@@ -75,6 +78,10 @@ const seedsOf = async ({
     const { name, songs } = await sourceSongs(client(), switches.playlist);
     const byTrack = _.keyBy(_.filter(library, 'trackId'), 'trackId');
     return { label: name, seeds: _.map(songs, song => byTrack[song.trackId] || song) };
+  }
+  if (switches.files) {
+    const songs = songsOfFiles(await readInput(), config, exists);
+    return { label: plural(songs.length, 'song'), seeds: ofFiles(_.map(songs, 0)) };
   }
   if (switches.smart) {
     const preset = findPreset(presets(), switches.smart);
@@ -174,12 +181,12 @@ const reportDecided = ({ accepted, ignored }) => {
 };
 
 /**
- * recommend [terms]: songs like the one playing, those matching the terms, or those of --playlist, --smart, added
+ * recommend [terms]: songs like the one playing, those matching the terms, or those of --playlist, --smart, --files (paths on stdin), added
  * to the Spotify playlist Recommended (recommend.playlist); --genre and --queue take the songs of a genre's playlist
  * or of Spotify's queue. Songs in the library, in a Spotify playlist musicman keeps a copy of, ignored, or
  * recommended before are left out. recommend add and rm say which other playlists hold recommendations, and check
  * carries out what was decided on them in the Spotify app (recommend/decide.js), which every run does first.
- * Dependencies (tests): client, open, find, sources, players, presets, random.
+ * Dependencies (tests): client, open, find, sources, players, presets, readInput, exists, random.
  */
 const recommendCommand = async ({
   options = {},
@@ -191,6 +198,8 @@ const recommendCommand = async ({
   sources = createSources,
   players = () => [spotifyPlayer(), mpdPlayer(config)],
   presets = () => readPresets(smartFile(env)),
+  readInput = () => readAll(process.stdin),
+  exists = fs.existsSync,
   random = Math.random
 }) => {
   const switches = options.switches || {};
@@ -245,7 +254,9 @@ const recommendCommand = async ({
       library,
       find,
       presets,
-      players
+      players,
+      readInput,
+      exists
     });
     if (label && seeds.length === 0) {
       throw new Error(`No songs to look for others like: ${label}`);
@@ -331,15 +342,16 @@ module.exports = {
   usage: [
     'musicman recommend [field:value ...] [--limit N] [--new-artists] [--dry-run]',
     '                                               songs like the one playing, or those matching',
-    '  musicman recommend --playlist PLAYLIST | --smart NAME | --genre GENRE | --queue',
+    '  musicman recommend --playlist PLAYLIST | --smart NAME | --files | --genre GENRE | --queue',
     '  musicman recommend add PLAYLIST              treat its songs as recommendations (rm: no longer)',
     '  musicman recommend list                      the playlists of recommendations',
     '  musicman recommend check                     carry out what was liked or ignored on Spotify'
   ].join('\n'),
-  switches: ['playlist', 'smart', 'genre', 'queue', 'new-artists', 'limit', 'dry-run'],
+  switches: ['playlist', 'smart', 'files', 'genre', 'queue', 'new-artists', 'limit', 'dry-run'],
   switchHelp: {
     playlist: 'Songs like those of this Spotify playlist (URL or name)',
     smart: 'Songs like those of this smart playlist',
+    files: 'Songs like those whose paths are on stdin, one per line',
     genre: "Songs of a genre, from Spotify's The Sound of playlists",
     queue: 'The songs next in the Spotify queue, e.g. of a radio started in the app',
     'new-artists': 'Only artists the library does not have',

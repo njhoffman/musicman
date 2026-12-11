@@ -49,6 +49,11 @@ no header, tabs and line breaks in values turned into spaces:
 A name that is not there exits 1. `musicman smart save NAME TERMS...` adds or replaces one, `musicman smart
 rm NAME...` removes them (each exits 1 for a bad name, an unknown field, or an unknown playlist).
 
+### musicman recommend, musicman discography
+
+Used by the fzx music module: `musicman recommend --files` (paths under the MPD music directory on stdin, one per
+line), `musicman recommend --smart NAME` and `musicman discography ARTIST --fzf`.
+
 ### musicman player
 
 Used by the fzx music module; the arguments and their meaning stay as they are:

@@ -259,7 +259,7 @@ const songsOfFiles = (text, config, exists = fs.existsSync) => {
   const baseDirectory = path.resolve(config.mpd.baseDirectory);
   const lines = _.compact(_.map(`${text || ''}`.split('\n'), line => line.trim()));
   if (lines.length === 0) {
-    throw new Error('--files reads the paths to play on stdin, one per line, and got none');
+    throw new Error('--files reads paths on stdin, one per line, and got none');
   }
   const resolved = _.map(lines, line => {
     const file = path.resolve(baseDirectory, line);
@@ -878,6 +878,7 @@ module.exports = {
   checkSwitches,
   parseArgs,
   parseSeek,
+  readAll,
   songsOfFiles,
   parseVolume,
   pickPlayer

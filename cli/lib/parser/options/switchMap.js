@@ -57,7 +57,7 @@ module.exports = {
   },
   files: {
     description:
-      'Read tags from the files instead of the library database; with player play or add, play the files on stdin (paths under the MPD music directory, one per line)',
+      'Read tags from the files instead of the library database; with player play or add, play the files on stdin (paths under the MPD music directory, one per line), with recommend find songs like them',
     alias: '-f',
     func: () => ({ files: true })
   },

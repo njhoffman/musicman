@@ -5,6 +5,7 @@ musicman recommend                            # songs like the one playing
 musicman recommend mood:Mellow rating:4.5     # like the songs of a search
 musicman recommend --playlist "Dubstep"       # like those of a Spotify playlist (name or URL)
 musicman recommend --smart blue               # like those of a smart playlist
+musicman recommend --files < songs.txt        # like the songs whose paths it reads
 musicman recommend --genre "trip hop"         # a genre's songs
 musicman recommend --queue                    # what Spotify plays next
 ```
