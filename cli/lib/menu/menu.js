@@ -38,7 +38,11 @@ const icons = {
 };
 
 // the icon of lyrics timed by word and by line, and of an instrumental; others are not shown
-const lyricsIcons = { words: '\uf130', lines: '\uf001', instrumental: glyphs.instrumental };
+const lyricsIcons = {
+  words: glyphs.wordTimed,
+  lines: glyphs.lineTimed,
+  instrumental: glyphs.instrumental
+};
 
 // characters of where the song plays from in the status, beside the song
 const fromLength = 32;

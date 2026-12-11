@@ -32,6 +32,12 @@ const likedWaitMs = 1000;
 // time for Spotify to report the whole new track after the first metadata change
 const spotifySettleMs = 300;
 
+// how long after a notification went without sleeve's word on the lyrics it is asked again
+const lyricsLaterMs = 2000;
+
+// the icons of timed lyrics, by how they are timed (menu/lyrics.js); others show none
+const lyricsIcons = { words: glyphs.wordTimed, lines: glyphs.lineTimed };
+
 // waits before reconnecting to MPD after the connection drops: doubled each failure up to the last
 const reconnectMs = [1000, 2000, 5000, 10000, 30000];
 
@@ -57,14 +63,16 @@ const colored = (color, text, font) =>
   )}">${text}</span>`;
 
 /**
- * What goes right of the title (Pango markup, for notifyd's x-notifyd-title-end hint): the bar's heart
- * (status/bar.js glyph and color) when the song is in Liked Songs, then the rating of a rated library
+ * What goes right of the title (Pango markup, for notifyd's x-notifyd-title-end hint): the icon of lyrics timed
+ * by word or by line, the bar's heart (status/bar.js glyph and color) when the song is in Liked Songs, then the rating of a rated library
  * song as a number, or a small question mark for an unrated one; '' when there is nothing to show. The
- * heart is drawn in font (a Nerd Font; '' for the daemon's own).
+ * icons are drawn in font (a Nerd Font; '' for the daemon's own).
  */
 const titleEnd = (notice, colors = barSettings({}).colors, font = defaultGlyphFont) => {
   const value = Number(notice.rating);
+  const lyrics = lyricsIcons[notice.lyrics];
   return _.compact([
+    lyrics ? colored(colors.lyrics, lyrics, font) : null,
     notice.liked ? colored(colors.heart, glyphs.heart, font) : null,
     notice.inLibrary ? (value ? value.toFixed(1) : unratedMark) : null
   ]).join(' ');
@@ -143,7 +151,8 @@ const answerWithin = (ask, trackId, ms) =>
  * liked(trackId) Spotify's answer (optional; the daemon shares it with the bar), likes the local likes
  * (optional), learn(trackId) (optional) fetching and keeping the ISRC of a Spotify track the library
  * does not know (sync/releases.js learnIsrc), resolving to whether it kept one, and for tests
- * confirmedLiked(file). A track found nowhere waits up to likedWait ms for its ISRC, so another release
+ * confirmedLiked(file). lyrics(context, { file }) (optional) resolves to how its lyrics are timed, as { kind, source }
+ * or null. A track found nowhere waits up to likedWait ms for its ISRC, so another release
  * of a library song shows as that song the first time it plays.
  */
 const songNotice = async (
@@ -156,6 +165,7 @@ const songNotice = async (
     liked = null,
     likes = null,
     learn = null,
+    lyrics = null,
     confirmedLiked = undefined,
     likedWait = likedWaitMs
   }
@@ -187,11 +197,14 @@ const songNotice = async (
     facts = libraryFacts() || facts;
   }
   const { file } = facts;
-  const [meta, answer, art] = await Promise.all([
+  const [meta, answer, art, timed] = await Promise.all([
     file ? Promise.resolve(readSong(file)).then(read => read || null) : null,
     answering,
     Promise.resolve()
       .then(() => cover(track, { file }))
+      .catch(() => null),
+    Promise.resolve()
+      .then(() => (lyrics ? lyrics(context, { file }) : null))
       .catch(() => null)
   ]);
   return {
@@ -204,7 +217,10 @@ const songNotice = async (
     inLibrary: Boolean(meta),
     liked: isHearted(_.isBoolean(answer) ? { ...facts, catalogLiked: answer } : facts, likes),
     meta,
-    cover: art
+    cover: art,
+    file,
+    lyrics: _.get(timed, 'kind', null),
+    lyricsFrom: _.get(timed, 'source', null)
   };
 };
 
@@ -213,10 +229,12 @@ const songNotice = async (
  * other than the last one notified for that player, sends a notification that replaces the previous one
  * (any player's). Pausing, seeking, or a track starting again changes nothing.
  * Dependencies: describe(context) builds the notice (songNotice), send(notice, replaceId) shows it and
- * resolves to its id.
+ * resolves to its id, and later(context, notice) (optional) resolves to the notice with what took longer to
+ * find, or null; it replaces the one shown while its song is still the last one notified.
  */
-const createNotifier = ({ describe, send, onTrack = null }) => {
+const createNotifier = ({ describe, send, later = null, onTrack = null }) => {
   const last = {};
+  let shown = null;
   let replaceId = null;
   let queue = Promise.resolve();
   const check = async player => {
@@ -232,8 +250,20 @@ const createNotifier = ({ describe, send, onTrack = null }) => {
         logger.error(`After the song change in ${player.name}: ${err.message}`)
       );
     }
-    const notice = await describe({ player, track: status.track });
+    const context = { player, track: status.track };
+    const notice = await describe(context);
     replaceId = (await send(notice, replaceId)) || replaceId;
+    shown = key;
+    if (later) {
+      // not waited for: the next song is not held up
+      Promise.resolve()
+        .then(() => later(context, notice))
+        .then(
+          fuller =>
+            fuller && shown === key && last[player.source] === key && send(fuller, replaceId)
+        )
+        .catch(err => logger.debug(`Nothing more about ${notice.title}: ${err.message}`));
+    }
     return notice;
   };
   return {
@@ -249,6 +279,23 @@ const createNotifier = ({ describe, send, onTrack = null }) => {
     }
   };
 };
+
+/**
+ * A later(context, notice) for createNotifier: the notice with the lyrics' icon, when sleeve did not answer in time
+ * and knows them timed (better) after a moment; else null.
+ */
+const lyricsLater =
+  (lyrics, { waitMs = lyricsLaterMs } = {}) =>
+  async (context, notice) => {
+    if (notice.lyrics === 'instrumental' || (notice.lyricsFrom && notice.lyricsFrom !== 'file')) {
+      return null;
+    }
+    await wait(waitMs);
+    const { kind, source } = (await lyrics(context, { file: notice.file })) || {};
+    return lyricsIcons[kind] && kind !== notice.lyrics
+      ? { ...notice, lyrics: kind, lyricsFrom: source }
+      : null;
+  };
 
 /**
  * Shows a notice with the daemon config; resolves to the notification id notify-send prints, or null.
@@ -388,7 +435,7 @@ const watchSpotify = (
 /**
  * Notifies about each new track MPD or the Spotify desktop app plays, starting with the ones playing now.
  * Dependencies: players { mpd, spotify } (player objects with state()), openDb, readSong, liked and likes
- * for the heart and learn for the ISRC of a track the library does not know (songNotice), and the watchers, notify-send runner and cover lookup for tests. onEvent
+ * for the heart, lyrics for the icon of timed lyrics, and learn for the ISRC of a track the library does not know (songNotice), and the watchers, notify-send runner and cover lookup for tests. onEvent
  * (optional) is told of each player event, with the player it came from (mpd or spotify).
  */
 const watchSongs = async (
@@ -403,6 +450,7 @@ const watchSongs = async (
     liked = null,
     likes = null,
     learn = null,
+    lyrics = null,
     onTrack = null,
     onEvent = _.noop,
     mpdWatcher = watchMpd,
@@ -411,8 +459,9 @@ const watchSongs = async (
 ) => {
   const notifier = createNotifier({
     describe: context =>
-      songNotice(context, { config, openDb, readSong, cover, liked, likes, learn }),
+      songNotice(context, { config, openDb, readSong, cover, liked, likes, learn, lyrics }),
     send,
+    later: lyrics && lyricsLater(lyrics),
     onTrack
   });
   const stopSpotify = spotifyWatcher(() => {
@@ -441,6 +490,7 @@ module.exports = {
   titleEnd,
   defaultFields,
   libraryDb,
+  lyricsLater,
   sendNotification,
   songNotice,
   trackKey,

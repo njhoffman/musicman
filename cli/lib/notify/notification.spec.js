@@ -6,6 +6,7 @@ const { barDefaults, glyphs } = require('../status/bar.js');
 const {
   buildNotification,
   createNotifier,
+  lyricsLater,
   titleEnd,
   sendNotification,
   songNotice,
@@ -135,6 +136,18 @@ describe('Notify Daemon', () => {
       expect(titleEnd({ inLibrary: false, liked: true })).to.equal(heart);
     });
 
+    it('should put a dim icon of timed lyrics before the heart', () => {
+      const icon = glyph => paint(colors.lyrics, glyph);
+      const song = { inLibrary: true, rating: '4.5', liked: true };
+      expect(titleEnd({ ...song, lyrics: 'words' })).to.equal(
+        `${icon(glyphs.wordTimed)} ${heart} 4.5`
+      );
+      expect(titleEnd({ inLibrary: false, lyrics: 'lines' })).to.equal(icon(glyphs.lineTimed));
+      ['plain', 'instrumental', null].forEach(lyrics =>
+        expect(titleEnd({ ...song, lyrics })).to.equal(`${heart} 4.5`)
+      );
+    });
+
     it('should draw the heart in daemon.glyphFont, or the daemon font when it is empty', () => {
       const song = { ...notice, liked: true };
       const end = daemonConfig =>
@@ -149,6 +162,66 @@ describe('Notify Daemon', () => {
     it('should leave the title-end hint out when there is nothing to show', () => {
       const { args } = buildNotification({ ...notice, inLibrary: false, meta: null }, daemon);
       expect(args.some(arg => arg.includes('x-notifyd-title-end'))).to.equal(false);
+    });
+  });
+
+  describe('lyrics found later', () => {
+    const later = (answer, notice) =>
+      lyricsLater(async () => answer, { waitMs: 0 })({ track: {} }, notice);
+
+    it('should add the icon sleeve was too late with, or a better one than the file has', async () => {
+      const found = { kind: 'words', source: 'lrclib' };
+      expect(await later(found, { title: 'A', lyrics: null })).to.deep.equal({
+        title: 'A',
+        lyrics: 'words',
+        lyricsFrom: 'lrclib'
+      });
+      expect(await later(found, { lyrics: 'lines', lyricsFrom: 'file' })).to.include({
+        lyrics: 'words'
+      });
+    });
+
+    it('should leave a notification alone that has its icon, or gets none', async () => {
+      expect(await later({ kind: 'words' }, { lyrics: 'lines', lyricsFrom: 'lrclib' })).to.equal(
+        null
+      );
+      expect(await later({ kind: 'lines' }, { lyrics: 'lines', lyricsFrom: 'file' })).to.equal(
+        null
+      );
+      expect(await later({ kind: 'plain' }, { lyrics: null })).to.equal(null);
+      expect(await later(null, { lyrics: null })).to.equal(null);
+    });
+
+    it('should replace the notification, unless another song is notified by then', async () => {
+      const sent = [];
+      const waiting = [];
+      let title = 'A';
+      const player = {
+        source: 'mpd',
+        name: 'MPD',
+        state: async () => ({ state: 'playing', track: { title, artist: 'X' } })
+      };
+      const notifier = createNotifier({
+        describe: async ({ track }) => ({ title: track.title }),
+        later: (context, shown) =>
+          new Promise(resolve => {
+            waiting.push(() => resolve({ ...shown, lyrics: 'words' }));
+          }),
+        send: async (shown, id) => {
+          sent.push([shown.title, shown.lyrics, id]);
+          return '7';
+        }
+      });
+      await notifier.check(player);
+      title = 'B';
+      await notifier.check(player);
+      waiting.forEach(done => done());
+      await tick();
+      expect(sent).to.deep.equal([
+        ['A', undefined, null],
+        ['B', undefined, '7'],
+        ['B', 'words', '7']
+      ]);
     });
   });
 
@@ -212,6 +285,28 @@ describe('Notify Daemon', () => {
         delete tags['/music/a.mp3'].sp_album;
         fs.rmSync(dir, { recursive: true, force: true });
       }
+    });
+
+    it('should say how the lyrics are timed, and do without an answer', async () => {
+      const context = {
+        player: { source: 'mpd', name: 'MPD' },
+        track: { file: '/music/a.mp3', title: 'A' }
+      };
+      const asked = [];
+      const lyrics = async (given, { file }) => {
+        asked.push(file);
+        return { kind: 'words', source: 'lrclib' };
+      };
+      const result = await songNotice(context, { ...deps(), lyrics });
+      expect(result).to.include({ lyrics: 'words', lyricsFrom: 'lrclib' });
+      expect(asked).to.deep.equal(['/music/a.mp3']);
+      const failed = await songNotice(context, {
+        ...deps(),
+        lyrics: async () => {
+          throw new Error('no sleeve');
+        }
+      });
+      expect(failed).to.include({ title: 'A', lyrics: null });
     });
 
     it('should find the library song of a Spotify track, else use its own cover', async () => {

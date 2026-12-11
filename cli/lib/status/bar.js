@@ -7,6 +7,9 @@ const glyphs = {
   heart: '\uf004',
   starFilled: '',
   starOutline: '',
+  // lyrics timed by word (a microphone) and by line (a note)
+  wordTimed: '\uf130',
+  lineTimed: '\uf001',
   // nf-md-piano
   instrumental: '\u{f067d}',
   pause: ''
@@ -24,6 +27,7 @@ const barDefaults = {
     paused: '#666666',
     time: '#777777',
     instrumental: '#7dcfff',
+    lyrics: '#6b7089',
     heart: '#ff8fc7',
     unrated: '#555555',
     low: '#666666',

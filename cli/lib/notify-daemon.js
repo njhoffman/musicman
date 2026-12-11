@@ -9,11 +9,13 @@ const { openLibrary } = require('./db/index.js');
 const { backWhenDone } = require('./notify/backWhenDone.js');
 const { detour } = require('./notify/detour.js');
 const { oneAtATime } = require('./notify/oneAtATime.js');
+const { lyricsReader } = require('./menu/lyrics.js');
 const { startBar } = require('./notify/barPublisher.js');
 const { likedOnSpotify, localLikes, sharedAnswers } = require('./notify/liked.js');
 const { libraryDb, watchSongs } = require('./notify/notification.js');
 const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('./player/players.js');
 const { pollHandoff, shuffleHandoff } = require('./notify/shuffleHandoff.js');
+const { instrumentalTags } = require('./status/instrumental.js');
 const { getCredentials, missingCredentials } = require('./spotify/credentials.js');
 const { lazyUserClient } = require('./spotify/userClient.js');
 const { fetchIsrc, learnIsrc } = require('./sync/releases.js');
@@ -75,6 +77,19 @@ const run = () => {
   // the ISRC of a track the library does not know, fetched once, finds another release of a library song
   const fetchTrackIsrc = fetchIsrc(client);
   const learn = trackId => learnIsrc({ openDb, fetch: fetchTrackIsrc }, trackId);
+  // how the lyrics of a song are timed, as sleeve shows them, else by the lyrics tags of its file
+  const lyrics = lyricsReader({
+    tags: file => {
+      const db = openDb();
+      try {
+        return db ? instrumentalTags(db, config, file) : [];
+      } finally {
+        if (db) {
+          db.close();
+        }
+      }
+    }
+  });
   bar = startBar(config, { players, openDb, readSong, liked, likes });
   // returns from a temporary playlist once MPD has played its songs
   const returnBack = backWhenDone({ openDb, ...players, client });
@@ -110,6 +125,7 @@ const run = () => {
     liked,
     likes,
     learn,
+    lyrics,
     onTrack: handoff(openDb),
     onEvent: source => {
       if (bar) {

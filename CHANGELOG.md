@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Song notifications show a dim icon before the heart when the song has timed lyrics: a microphone for lyrics timed by
+  word, a note for those timed by line (color: `bar.colors.lyrics`).
+
 ## [1.124.0] - 2026-12-10
 
 ### Added
