@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.130.0] - 2026-12-11
+
 ### Changed
 
 - The menu's tags button says how many tags the song has: `9 tags`.
@@ -2298,7 +2300,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.129.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.130.0...HEAD
+[1.130.0]: https://github.com/njhoffman/musicman/compare/v1.129.0...v1.130.0
 [1.129.0]: https://github.com/njhoffman/musicman/compare/v1.128.1...v1.129.0
 [1.128.1]: https://github.com/njhoffman/musicman/compare/v1.128.0...v1.128.1
 [1.128.0]: https://github.com/njhoffman/musicman/compare/v1.127.0...v1.128.0
