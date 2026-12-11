@@ -596,7 +596,7 @@ Reviewed: 2026-12-11
       from a script with a spec.
 - [x] **Drop the `profile` script.** (p3) [chore] (added 2026-11-15) (done 2026-12-11 11:09) `cli/package.json`'s `profile` runs `ndb`, which is not
       installed; `node --cpu-prof lib/cli.js` (or `--prof`) does the same without it.
-- [~] **Remove `common/config/musicrater.service`.** (p3) [chore] (added 2026-11-15) a leftover systemd template from the old
+- [x] **Remove `common/config/musicrater.service`.** (p3) [chore] (added 2026-11-15) (done 2026-12-11 14:51) a leftover systemd template from the old
       name (`ExecStart=/var/www/myapp/app.js`, user nobody); nothing uses it, the units come from `just install`.
 - [x] **cli dev scripts run repo code on the live database.** (p2) [chore] (added 2026-11-27) (done 2026-12-11 10:55) `start`, `start:stats` (`dev` is
       gone since 1.131.1). In `cli/package.json` they (`node lib/cli.js`, `node lib/cli.js stats`)
@@ -894,9 +894,6 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       rating and tag change since it was added, by song, never pruned (about 92 of the database's 216 MB),
       and nothing shows it. List a song's changes (when, from, to, which run) and put one back, also past
       the 50 runs undo keeps.
-- [ ] **Show podcast episodes.** (p3) [feature] (added 2026-12-11) Both Spotify players give no track for an
-      episode, so the bar is empty, the menu says nothing plays and cannot seek. Give its title, show and
-      position, left out of tags, scrobbles and the library.
 - [x] **Guard the live database from repo code.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 13:00) The scripts that ran it
       are gone (1.131.2), but `node lib/cli.js` from the working tree still opens and migrates it. Have
       `openDatabase` refuse to migrate an existing database from a git checkout, unless it is in the
