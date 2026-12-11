@@ -629,7 +629,7 @@ Reviewed: 2026-12-11
       on several computers". Separately, `library.basePath: "/home/nicholas/Music"` (line 363, schema in
       `validator.js:205`) is read nowhere; `mpd.baseDirectory` is the library root. Fix the comments and
       drop `basePath` (a warning for user configs that still set it).
-- [ ] **Docs index, outline, and database schema lag the code.** (p3) [docs] (added 2026-11-27) three docs are out of date.
+- [x] **Docs index, outline, and database schema lag the code.** (p3) [docs] (added 2026-11-27) (done 2026-12-11 14:43) three docs are out of date.
       The README Documentation table stops at `docs/09-contract.md` and leaves out
       `docs/10-host-sync.md`. The `docs/01-outline.md` layout has no `lib/analyze/`, `lib/smart/`,
       `lib/config/` (the config specs) or `scripts/essentia-analyze.py`, and gives `share/` as only the

@@ -1,9 +1,10 @@
 ## SQLite integration
 
-- Add the following config values with defaults: `
-  - `db.path` defaults to directory of `mpd.baseDirectory` and name of `musicman.sqlite`.
-  - `db.backupDirectory` defaults to directory of `mpd.baseDirectory` and subdir of `.musicman`
-  - `db.backupInterval` defaults to `1 day`
+The library database: an index of the mp3 files, the Spotify sync state, and the undo and change history.
+
+- `db.path`: the database file, by default `musicman.sqlite` in the directory of `mpd.baseDirectory`.
+- `db.backupDirectory`: backups and copies made before a migration, by default `.musicman` there.
+- `db.backupInterval`: how often a command that changes the library backs the database up first (`1 day`).
 
 ### Design decisions (agreed 2026-10-20)
 
@@ -46,42 +47,36 @@
   (`host`), the time, and the run. Never pruned with the undo history; `origin` and `pushed_at` are for host
   sync (`docs/10-host-sync.md`).
 
-### Prerequisites
+- `spotify_matches`: the Spotify track of each song (`sync --match`): `status`, `track_id`, `source`, the best
+  `candidate` of an unsure match, when it was checked and reviewed, and the track ids `rejected` in review.
+- `spotify_playlists`, `spotify_playlist_tracks`: the cache of Liked Songs and the mapped playlists, with each
+  list's `snapshot_id` and its tracks in order (`isrc` finds other releases of a library song).
+- `spotify_synced`: the tracks each target and the local tags last agreed on, which tells a change made on
+  Spotify from one made in the library.
+- `spotify_track_isrcs`: the ISRC of tracks no synced playlist holds, looked up once.
+- `excluded_songs`: duplicate copies kept on disk but out of the library and Spotify (`check --fix`), with
+  the copy `kept` and the `reason`. `audio_hash` (schema 19) is unused: the audio of excluded files is kept in
+  `meta` (`db.excludedAudio`).
+- `history_runs`, `tag_changes`, `spotify_changes`, `match_changes`, `file_changes`: what each archived run
+  changed, for `musicman undo` (the last 50 runs): frames as they were, tracks added and removed, match rows,
+  and files moved. `history_runs.spotify_snapshot` is the Spotify snapshot saved before a push.
+- `analysis_failures`: songs `musicman analyze` failed on, left out after a few failures until the file
+  changes.
+- `recommendations`, `recommend_playlists`, `recommend_cache`: `musicman recommend`
+  (`docs/13-recommend.md`).
+- The view `spotify_track_files` (schema 10): the library files with a Spotify track id, read by other
+  programs (`docs/09-contract.md`).
 
-- ~~Track the test fixtures in `cli/test/data` so database tests run from a fresh clone.~~ Done.
-- ~~Write progress output to stderr, only when it is a TTY, so it does not mix with command output.~~ Done.
-- ~~Move tag, view, and legacy-key validation into `validator.js` with a single fatal/warning policy before
-  adding the custom field definition check.~~ Done: errors are fatal and all reported together, unknown
-  options are warnings.
+### Commands
 
-### Database initialization
-
-- On startup, if it doesn't exist, create a new sqlite database with the following tables:
-  - songs
-  - any other tables that make sense adding?
-- Import the tags.json data into the database under a 'tags' table, and add all defined custom
-fields (in my local config) to that table.
-- take special care not to overwrite existing tags
-
-### Database command
-
-- Add a `db` command that without arguments shows stats about the db including last backup and sync.
-  - Add a `--update` switch that will update the database from the mpd base directory. A path target
-    can be used to limit the update to only that directory recursively, otherwise it will scan and
-    update the entire mpd base directory.
-  - Show a dynamic progress bar and percentage of the current update with other data like total
-    files processed and database entries updated.
-  - Leave a detailed log of all the files that were updated in the database with `debug` level,
-    output summary with `info` level to log and to stdout with colors and pretty formatting.
-
-- Update the `stats`, `view`, and `edit` command to use the database instead of the mpd base directory.
-- add a 'search' command
-  - specific fields can be searched by how this project uses them (rating:5.0, title:"some title") or how mpc does it
-    (r(rating 5.0 title "some title")
-  - if no fields are specified, take a search string as an argument for title and artist
-  - if --add switch, append to playlist
-  - if --play switch, create a new playlist with the results and play the new playlist right away
-- Add appropriate tests and error handling for the database commands, including the `--update` switch.
+- `musicman db`: the counts, last update and last backup.
+- `musicman db --update [target]`: reads the files changed since the last update (by mtime and size) into
+  the database, the whole library or the folder given, with a progress bar and a log of every file at
+  `debug`. A file that moved is followed by its audio hash or MusicBrainz id. When most of the library is
+  gone (an unmounted share) it stops and says so; `--force` removes the songs anyway.
+- `musicman db --excluded`, `--readmit [path]`: the copies taken out of the library, and putting one back.
+- `view`, `stats`, `search`, `playlist`, `values` and the menu read the database; `edit` writes the file
+  first and then updates its row.
 
 ### Backups and restore
 

@@ -20,6 +20,8 @@ All notable changes to this project are documented in this file. The format is b
   left, so songs added later and moods given since are counted.
 - `sync --push --yes` and `sync --pull --yes` apply without asking, as `--import --yes` does, so scripts and
   `musicman ui` can run them.
+- `docs/02-database.md` lists every table and the `db` commands as they are, and the outline names
+  `lib/config/`, `essentia-analyze.py` and the keeplrc plugin.
 
 ### Removed
 

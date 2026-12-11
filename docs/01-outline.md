@@ -23,7 +23,7 @@ cli/                      the musicman command (package musicman-cli)
 │   ├── beets/            the beets layout, and sorting rated songs out of Unrated
 │   ├── check/            musicman check: library, frames, duplicates, playlists, fixes
 │   ├── history/          the run journal and musicman undo
-│   ├── analyze/          Essentia analysis
+│   ├── analyze/          Essentia analysis, the background run, mood suggestions
 │   ├── youtube/          songs and videos from YouTube
 │   ├── musixmatch/       songs and charts on Musixmatch
 │   ├── recommend/        songs like others, and Spotify playlists of recommendations
@@ -38,9 +38,10 @@ cli/                      the musicman command (package musicman-cli)
 │   ├── output/           table, list, stats, review, and progress output
 │   ├── completion/       zsh completion (help.js and manpage.js: --help and the manpage)
 │   ├── clients/          the MPD connection
+│   ├── config/           the specs of the config validator (the validator is in common/)
 │   └── utils/            logger, runs directory, files, paths, prompts, clipboard
-├── scripts/              spotDL download, notify daemon install, config check
-├── share/                the rofi theme
+├── scripts/              spotDL download, notify daemon install, config check, essentia-analyze.py
+├── share/                the rofi theme, and the keeplrc beets plugin (beets/keeplrc.py)
 └── test/                 integration tests, fixtures (data/), a fake MPD server
 common/                   shared by the cli (package musicman-common)
 ├── config/               defaults, validation, tags.json
