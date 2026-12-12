@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- The rofi menu has a `playlist` button (`n`): every MPD playlist and every Spotify playlist of yours in one
+  list; an MPD one replaces MPD's queue and plays, a Spotify one plays on the active Spotify device, and the
+  other player stops.
+
 ## [1.143.0] - 2026-12-11
 
 ### Added

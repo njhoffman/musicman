@@ -33,6 +33,7 @@ const icons = {
   grouping: '\uf07b',
   save: '\uf0c7',
   smart: '\uf0eb',
+  playlists: '\uf0ca',
   // where the song plays from
   from: '\uf03a'
 };
@@ -81,7 +82,8 @@ const modeKeys = {
   reshuffle: 'o',
   back: 'b',
   save: 's',
-  smart: 'm'
+  smart: 'm',
+  playlists: 'n'
 };
 
 // accent colors per source, so which player the menu controls shows at a glance
@@ -194,7 +196,8 @@ const notifyNotice = (message, { exec = execFile } = {}) =>
  * hidden is not drawn, and the ones in its direct have only a key.
  * back (optional) is { point(): the song player back returns to, or null, run(), repeat({ player,
  * status, mode }) }; save (optional) { suggest(): a name, run(to, name): what was saved } saves MPD's
- * queue as a playlist; smart (optional) { open(view, tell) } opens the smart playlists. from(active) and lyrics(active, song) (optional) resolve to where the song plays
+ * queue as a playlist; smart (optional) { open(view, tell) } opens the smart playlists, and playlists
+ * (optional) { open(view, tell) } the MPD and Spotify playlists to play. from(active) and lyrics(active, song) (optional) resolve to where the song plays
  * from and to its lyrics, { kind (words, lines, plain, instrumental), source }, or null.
  */
 class Menu {
@@ -206,6 +209,7 @@ class Menu {
     back = null,
     save = null,
     smart = null,
+    playlists = null,
     from = async () => null,
     lyrics = async () => null,
     cover = coverFor,
@@ -221,6 +225,7 @@ class Menu {
     this.back = back;
     this.save = save;
     this.smart = smart;
+    this.playlists = playlists;
     this.from = from;
     this.lyrics = lyrics;
     this.cover = cover;
@@ -562,6 +567,23 @@ class Menu {
               tone: tones.mode,
               // menus of its own, with the main one closed
               opens: () => this.smart.open(this.view, text => this.notice(text))
+            }
+          ]
+        : []),
+      ...(this.playlists
+        ? [
+            {
+              icon: icons.playlists,
+              label: 'playlist',
+              hint: 'play an MPD or Spotify playlist',
+              key: modeKeys.playlists,
+              tone: tones.mode,
+              // a menu of its own, with the main one closed
+              opens: () =>
+                this.playlists.open(this.view, text => this.notice(text), {
+                  spotify: icons.spotify,
+                  mpd: icons.mpd
+                })
             }
           ]
         : [])

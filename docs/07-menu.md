@@ -103,6 +103,10 @@ menu of the shuffle modes, reshuffle and the repeat modes. Their own keys work w
 - `m` smart: the smart playlists (README "Smart playlists"), to play, edit, remove, or make one: each filter is a
   row, Enter changes it, and the line above counts the songs found. In a list of values Enter adds or removes one
   and Escape is done. Escape from a playlist asks before it loses changes.
+- `n` playlist: every MPD playlist and every playlist of your Spotify account in one list, A to Z, each
+  marked with its player's icon (type to filter). An MPD playlist replaces MPD's queue and plays; a Spotify one
+  plays on the active Spotify device, else this computer's app. The other player stops first when it plays.
+  The Spotify list falls back to the cached playlists when Spotify cannot be asked.
 - `s` save (MPD): saves the queue, such as a side trip's, as a playlist. It asks where (Spotify, MPD or both)
   and for a name, the side trip's terms suggested; the same as `musicman save <name>`. A playlist of that
   name is never changed. Spotify gets the songs that have a Spotify id.

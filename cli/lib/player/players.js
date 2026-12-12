@@ -685,6 +685,7 @@ const choosePlayer = async (
 
 module.exports = {
   choosePlayer,
+  mpdCommand,
   mpdPlayer,
   parseMpdSongs,
   nextRepeat,

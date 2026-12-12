@@ -680,6 +680,35 @@ describe('Menu', () => {
     expect(opened).to.have.length(2);
   });
 
+  it('should close for the playlists of both players, then open again', async () => {
+    const opened = [];
+    const playlists = {
+      open: async (shownView, tell, icons) => {
+        opened.push(icons);
+        await tell('Playing hot in MPD');
+      }
+    };
+    const notes = [];
+    const live = liveView([{ key: 'n' }]);
+    await menuWith({
+      players: [fakePlayer('spotify', 'playing')],
+      playlists,
+      notice: async text => notes.push(text),
+      view: live.view
+    }).open();
+    expect(opened).to.have.length(1);
+    expect(_.keys(opened[0])).to.deep.equal(['spotify', 'mpd']);
+    expect(notes).to.deep.equal(['Playing hot in MPD']);
+    expect(live.steps().filter(step => step === 'open')).to.have.length(2);
+    const { menus, view } = fakeView([{ key: 'q' }]);
+    await menuWith({ players: [fakePlayer('mpd', 'paused')], playlists, view }).open();
+    expect(menus[0].entries.find(({ key }) => key === 'n').label).to.equal('playlist');
+    // without the playlists there is no button
+    const without = fakeView([{ key: 'q' }]);
+    await menuWith({ players: [fakePlayer('mpd', 'paused')], view: without.view }).open();
+    expect(without.menus[0].entries.find(({ key }) => key === 'n')).to.be.undefined;
+  });
+
   describe('choosing several tags', () => {
     const mark = index => ({ key: 'Shift+Return', index });
     // a tags menu that is opened, takes picks, and is left; what it ran, and the tags menus drawn
