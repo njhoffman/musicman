@@ -296,11 +296,11 @@ describe('Menu', () => {
     expect(ran).to.deep.equal(['a']);
   });
 
-  it("should put the smart and playlist buttons after the song's tags button", async () => {
+  it("should put the smart and playlist buttons after the song's tags and rating buttons", async () => {
     const songActions = {
       song: async () => ({ file: '/m/a.mp3' }),
       entries: async () =>
-        ['details', 'grouping', 'tags', '4.0', 'like'].map(label => ({
+        ['details', 'grouping', 'tags', 'rating 4.0', 'rating 5.0', 'like'].map(label => ({
           label,
           run: async () => {}
         }))
@@ -317,9 +317,10 @@ describe('Menu', () => {
     }).open();
     const labels = menus[0].entries.map(({ label }) => label);
     const at = label => labels.indexOf(label);
-    expect(at('smart')).to.equal(at('tags') + 1);
-    expect(at('playlist')).to.equal(at('tags') + 2);
-    expect(at('4.0')).to.equal(at('tags') + 3);
+    expect(at('rating 4.0')).to.equal(at('tags') + 1);
+    expect(at('smart')).to.equal(at('rating 5.0') + 1);
+    expect(at('playlist')).to.equal(at('rating 5.0') + 2);
+    expect(at('like')).to.equal(at('playlist') + 1);
     expect(at('save')).to.be.below(at('details'));
   });
 

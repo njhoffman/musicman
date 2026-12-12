@@ -112,7 +112,7 @@ const defaultChip = ['#b8e09a', '#1b2415'];
 
 // the key the main menu answers besides its buttons': q closes it (submenus filter as you type, so
 // Escape goes back there)
-// mode buttons placed after the song's tags button
+// mode buttons placed after the song's tags and rating buttons
 const afterTags = ['smart', 'playlist'];
 
 const quitKey = 'q';
@@ -996,9 +996,12 @@ class Menu {
     const { item, actions } = await build();
     const controls = this.controls(active);
     const modes = await this.modes(active);
-    // the smart and playlist buttons come after the song's tags button, when there is one
+    // the smart and playlist buttons come after the song's tags and rating buttons, when it has them
     const [moved, otherModes] = _.partition(modes, ({ label }) => afterTags.includes(label));
-    const tagsAt = _.findIndex(actions, { label: 'tags' });
+    const tagsAt = _.findLastIndex(
+      actions,
+      ({ label }) => label === 'tags' || _.startsWith(label, 'rating ')
+    );
     const all =
       tagsAt < 0
         ? [...controls, ...modes, ...actions]

@@ -8,7 +8,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- The menu's smart and playlist buttons come after the song's tags button.
+- The menu's smart and playlist buttons come after the song's tags and rating buttons.
 
 ### Added
 
