@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.144.1] - 2026-12-12
+
 ### Fixed
 
 - `--format` completes only the formats each command prints (smart: tsv; status, check and spotify queue:
@@ -2632,7 +2634,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.144.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.144.1...HEAD
+[1.144.1]: https://github.com/njhoffman/musicman/compare/v1.144.0...v1.144.1
 [1.144.0]: https://github.com/njhoffman/musicman/compare/v1.143.0...v1.144.0
 [1.143.0]: https://github.com/njhoffman/musicman/compare/v1.142.0...v1.143.0
 [1.142.0]: https://github.com/njhoffman/musicman/compare/v1.141.0...v1.142.0
