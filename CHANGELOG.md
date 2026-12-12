@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.154.0] - 2026-12-12
+
 ### Added
 
 - `musicman sync --hosts` pushes the changes made on this computer to the bucket the other computers read (`hostSync.bucket` and `hostSync.profile`, `docs/10-host-sync.md`); `--init` starts a computer, keeping its changes so far local, `--status` shows this computer's last push and what waits to go and each host in the bucket, `--dry-run` counts without sending. Pulling and applying the other computers' changes comes next.
@@ -2779,7 +2781,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.153.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.154.0...HEAD
+[1.154.0]: https://github.com/njhoffman/musicman/compare/v1.153.0...v1.154.0
 [1.153.0]: https://github.com/njhoffman/musicman/compare/v1.152.1...v1.153.0
 [1.152.1]: https://github.com/njhoffman/musicman/compare/v1.152.0...v1.152.1
 [1.152.0]: https://github.com/njhoffman/musicman/compare/v1.151.0...v1.152.0
