@@ -325,7 +325,7 @@ module.exports = {
   },
   since: {
     description:
-      'With history, the changes across the library in this period: 12h, 7d, 2w, 3m (months), or since a date (2026-12-01)',
+      'With history, the changes across the library in this period, with report the period it covers: 12h, 7d, 2w, 3m (months), or since a date (2026-12-01)',
     alias: '-si',
     value: 'period',
     examples: ['--since 7d', '--since=2026-12-01'],

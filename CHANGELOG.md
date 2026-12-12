@@ -16,6 +16,9 @@ All notable changes to this project are documented in this file. The format is b
   completes only `arc`
 - `musicman player video` and the menu's `v` button open the playing song's video (`video_url`) in mpv,
   muted, at the song's place; the button shows only for a song with a video, and closes the menu
+- `musicman report [--since PERIOD]`: what changed in a period (7 days by default): songs rated and
+  imported, tags changed by hand, the most played songs, what sync pushed and pulled, and what waits
+  (unrated, matches to review, songs Spotify lacks, downloads); `--format json` for scripts
 
 ## [1.146.0] - 2026-12-12
 

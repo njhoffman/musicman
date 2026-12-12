@@ -29,6 +29,7 @@ musicman recommend mood:Mellow rating:4.5   # songs like these, added to the Spo
 musicman discography Radiohead --fzf        # albums the library lacks, picked ones downloaded
 musicman ui                                 # the management page at http://127.0.0.1:6660/ (below)
 musicman scrobble                           # whether plays go to Last.fm, and the last ones
+musicman report                             # the week: rated, imported, tags, plays, Spotify, what waits
 musicman --help                             # the commands, filters and examples (or man musicman)
 ```
 

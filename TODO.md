@@ -933,9 +933,12 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       cool-down), instead of random or by field.
 - [x] **Watch the video of the playing song.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:43) 3419 songs have `video_url`: a menu
       button and `musicman player video` open it in mpv, muted and seeked to the song's position.
-- [ ] **A weekly digest.** (p3) [feature] (added 2026-12-12) `musicman report [--since 7d]`: songs rated and imported,
+- [x] **A weekly digest.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:47) `musicman report [--since 7d]`: songs rated and imported,
       tags changed, most played (scrobbles), Spotify changes pulled and pushed, and what waits (unrated,
       review, manifest); optional as a notification from the daemon on Mondays.
+- [ ] **The digest as a Monday notification.** (p3) [feature] (added 2026-12-12) the musicman-notify daemon sends a
+      short `musicman report` (rated, imported, waiting) as a notification once a week (`report.notify`, off by
+      default), the rest a click away (`musicman report` in a terminal).
 - [x] **Ungrouped rated singles were taken for album tracks by `sync --pull`.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04)
       beets files them under `Unrated/_Singles`, which `isSingle` did not match, so a genre playlist add was
       kept off and pruned again. Fixed in `cli/lib/sync/membership.js`.

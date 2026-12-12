@@ -40,7 +40,8 @@ const sources = [
   ['charts', () => require('./charts.js')],
   ['recommend', () => require('./recommend.js')],
   ['discography', () => require('./discography.js')],
-  ['scrobble', () => require('./scrobble.js')]
+  ['scrobble', () => require('./scrobble.js')],
+  ['report', () => require('./report.js')]
 ];
 
 /** A command that loads its module when anything but its name or help is read. */

@@ -318,6 +318,23 @@ module.exports = {
     examples: [['musicman menu', 'Open the menu (bound to a key in i3)']],
     seeAlso: ['musicman status', 'musicman player']
   },
+  report: {
+    formats: ['default', 'json'],
+    description: 'What changed in the library this week, and what waits',
+    details:
+      'Songs rated and imported, the tags changed by hand, the most played songs (the Last.fm plays scrobble fetch keeps), what sync pushed to and pulled from Spotify, and what waits: unrated songs, matches to review, songs Spotify lacks, downloads.',
+    usage: ['musicman report [switches]'],
+    switchHelp: {
+      since: 'The period it covers: 12h, 7d, 2w, 3m (months), or a date (default: 7d)',
+      format: 'Output format (default, json; default: default)'
+    },
+    examples: [
+      ['musicman report', 'The last seven days'],
+      ['musicman report --since 1m', 'The last month'],
+      ['musicman report -o json', 'The digest as JSON, for scripts']
+    ],
+    seeAlso: ['musicman history', 'musicman status', 'musicman db']
+  },
   triage: {
     description: 'Play the unrated songs one by one to rate them from the menu',
     details:

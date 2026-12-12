@@ -27,7 +27,7 @@ const loadedAfter = code => {
 
 describe('the command registry', () => {
   it('should list every command in help order, each with its help', () => {
-    expect(_.map(commands, 'name')).to.have.length(32);
+    expect(_.map(commands, 'name')).to.have.length(33);
     commands.forEach(command =>
       expect(command.description).to.equal(helpText[command.name].description)
     );
