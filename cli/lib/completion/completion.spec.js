@@ -542,6 +542,13 @@ describe('Completion', () => {
       expect(complete('musicman view -o c')).to.deep.equal(['csv']);
       expect(complete('musicman smart list --format=')).to.deep.equal(['default', 'tsv', 'json']);
       expect(complete('musicman status -o ')).to.deep.equal(['default', 'json']);
+      expect(complete('musicman shuffle --order=')).to.deep.equal(['arc']);
+      expect(complete('musicman smart save x --order=a')).to.deep.equal([
+        'added',
+        'artist',
+        'album',
+        'arc'
+      ]);
       expect(complete('musicman view -i rating,mo')).to.deep.equal(['rating,mood']);
       expect(complete('musicman spotify ')).to.have.members(['shuffle', 'repeat', 'queue']);
       expect(complete('musicman spotify repeat ')).to.deep.equal([

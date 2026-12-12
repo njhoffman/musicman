@@ -6,7 +6,7 @@ const commands = require('../commands/index.js');
 const switchMap = require('../parser/options/switchMap.js');
 const globalSwitches = require('../parser/options/globalSwitches.js');
 const { checkNames } = require('../check/index.js');
-const { orderNames } = require('../smart/songs.js');
+const { oneWay, orderNames } = require('../smart/songs.js');
 const { formats } = require('../output/formats.js');
 const { switchText, wordDescriptions } = require('../commands/describe.js');
 
@@ -51,7 +51,7 @@ const completionModel = ({
     repeat: { words: ['off', 'playlist', 'track'] },
     checks: { words: checkNames, separator: ',' },
     order: {
-      words: _.flatMap(orderNames, name => (name === 'random' ? [name] : [name, `-${name}`]))
+      words: _.flatMap(orderNames, name => (oneWay.includes(name) ? [name] : [name, `-${name}`]))
     },
     playlist: { complete: '_musicman_playlists' },
     label: { complete: '_musicman_labels' },
@@ -78,6 +78,7 @@ const completionModel = ({
     words = [],
     pairs = null,
     formats: commandFormats = null,
+    switchValues: ownValues = {},
     switchHelp = {},
     commands: actions = {},
     args = []
@@ -99,7 +100,9 @@ const completionModel = ({
     wordHelp: wordDescriptions({ commands: actions, args }),
     ...(pairs ? { pairs } : {}),
     // the --format values of a command that prints only some of them
-    ...(commandFormats ? { formats: commandFormats } : {})
+    ...(commandFormats ? { formats: commandFormats } : {}),
+    // the values of other switches a command takes only some of ({ order: ['arc'] })
+    switchValues: { ...ownValues, ...(commandFormats ? { format: commandFormats } : {}) }
   });
   const commandModels = [
     ..._.map(commands, commandModel),

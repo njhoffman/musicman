@@ -20,6 +20,7 @@ const { publishBack } = require('../player/backFile.js');
 const { sourceTracks, sourcesLabeled } = require('../recommend/store.js');
 const logger = require('../utils/logger.js');
 const lastfm = require('../scrobble/lastfm.js');
+const { arcOrder, libraryEnergies } = require('../smart/arc.js');
 const {
   defaultMonths,
   defaultRating,
@@ -281,6 +282,12 @@ const shuffleCommand = async ({
   hostname = os.hostname()
 }) => {
   const dryRun = Boolean(_.get(options, 'switches.dryRun'));
+  const arc = _.get(options, 'switches.order');
+  if (arc && arc !== 'arc') {
+    throw new Error(
+      `shuffle takes --order arc only (rising to a peak and down again), not '${arc}'`
+    );
+  }
   const db = givenDb || openDb(config);
   const terms = _.isEmpty(options.terms) ? lastSource(db) : options.terms;
   if (!terms) {
@@ -312,11 +319,23 @@ const shuffleCommand = async ({
     return { source, written: false };
   }
 
-  const order = shuffleOrder(source.trackIds, random);
+  // the arc places the songs by energy; songs of the library without one, and tracks it lacks, come
+  // after in random order
+  let order = shuffleOrder(source.trackIds, random);
+  if (arc) {
+    const energies = libraryEnergies(db);
+    order = arcOrder(order, trackId => energies.get(trackId));
+    const unknown = _.filter(order, trackId => _.isNil(energies.get(trackId))).length;
+    if (unknown > 0) {
+      logger.info(
+        `${unknown} of ${order.length} tracks have no energy (not analysed, or not in the library): they come last`
+      );
+    }
+  }
   const playlistName = _.get(config, 'shuffle.playlist') || defaultPlaylistName;
   if (dryRun) {
     logger.info(
-      `Would write ${order.length} tracks of ${source.name} in random order to '${playlistName}'`
+      `Would write ${order.length} tracks of ${source.name} in ${arc ? 'an energy arc' : 'random order'} to '${playlistName}'`
     );
     return { source, order, written: false };
   }
@@ -337,7 +356,7 @@ const shuffleCommand = async ({
   setMeta(db, backKey, null);
   publishBack(null, env);
   logger.info(
-    `Wrote ${order.length} tracks of ${source.name} in random order to '${playlistName}'`
+    `Wrote ${order.length} tracks of ${source.name} in ${arc ? 'an energy arc' : 'random order'} to '${playlistName}'`
   );
 
   // a list shorter than the order is continued by the notify daemon (shuffleHandoff); the desktop app
@@ -372,7 +391,7 @@ const defaultTarget = baseDirectory => baseDirectory;
 
 module.exports = {
   name: 'shuffle',
-  switches: ['dry-run'],
+  switches: ['dry-run', 'order'],
   completes: ['playlists', 'recommended', 'filters'],
   words: ['liked', 'forgotten'],
   func: reportErrors(shuffleCommand),

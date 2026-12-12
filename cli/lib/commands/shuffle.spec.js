@@ -257,6 +257,25 @@ describe('Shuffle Command', () => {
     expect(jazz.source.trackIds).to.deep.equal(['j']);
   });
 
+  it('should write the tracks in an energy arc with --order arc, those without an energy last', async () => {
+    const song = db.prepare('INSERT INTO songs (path, mtime, size) VALUES (?, 1, 1)');
+    const tag = db.prepare('INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, ?, ?)');
+    _.each({ a: 0.1, b: 0.9, c: 0.5 }, (party, trackId) => {
+      const id = song.run(`${trackId}.mp3`).lastInsertRowid;
+      tag.run(id, 'TXXX.sp_track_id', trackId);
+      tag.run(id, 'TXXX.es_mood_party', party);
+    });
+    const client = fakeClient();
+    const { order } = await runShuffle(['liked'], { client, switches: { order: 'arc' } });
+    // d and e are not in the library
+    expect(order.slice(0, 3)).to.deep.equal(['a', 'b', 'c']);
+    expect(order.slice(3)).to.have.members(['d', 'e']);
+    const error = await runShuffle(['liked'], { client, switches: { order: 'rating' } }).catch(
+      err => err.message
+    );
+    expect(error).to.match(/--order arc only/);
+  });
+
   it('should write nothing in a dry run or for a source without Spotify tracks', async () => {
     const client = fakeClient();
     const player = fakePlayer();

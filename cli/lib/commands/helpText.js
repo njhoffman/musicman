@@ -349,14 +349,21 @@ module.exports = {
         'Songs rated 4.5 or more not played in scrobble.forgotten months (scrobble fetch keeps the plays); filters after it narrow them'
       ]
     ],
+    switchValues: { order: ['arc'] },
     switchHelp: {
-      'dry-run': 'Show what would be written, without writing or playing'
+      'dry-run': 'Show what would be written, without writing or playing',
+      order:
+        'arc: by energy, rising to a peak at two thirds and down again, instead of random (arc)'
     },
     examples: [
       ['musicman shuffle liked', 'Shuffle Liked Songs and start playing'],
       ['musicman shuffle mood:Chill rating:4', 'The Chill songs rated 4 or more'],
       ['musicman shuffle Dreamy -n', 'The order of the Dreamy playlist, without touching Spotify'],
-      ['musicman shuffle forgotten genre:Jazz', 'The jazz favourites not heard in six months']
+      ['musicman shuffle forgotten genre:Jazz', 'The jazz favourites not heard in six months'],
+      [
+        'musicman shuffle mood:Party --order arc',
+        'Party songs warming up to a peak and cooling down'
+      ]
     ],
     seeAlso: ['musicman play', 'musicman smart', 'musicman recommend']
   },
@@ -542,7 +549,7 @@ module.exports = {
       stay: playSwitches.stay,
       main: 'Play it as a new main list: player back forgets what played before',
       order:
-        'The order of the songs saved (rating, added, year, popularity, artist, title, album, -rating ..., random, none)',
+        'The order of the songs saved (rating, added, year, popularity, artist, title, album, -rating ..., random, arc: by energy up to a peak and down, none)',
       spotify: 'Keep the one saved as a playlist on Spotify (updated by push, and when syncing)',
       'dry-run': 'With push, save or rm, show what would change'
     },

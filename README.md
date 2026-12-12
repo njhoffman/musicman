@@ -165,7 +165,9 @@ musicman smart browse                 # list them to play, edit or remove
 ```
 
 `--order` is `rating`, `added` (newest in the library first), `year`, `popularity`, `artist`, `title`, `album`
-(`-rating` is the other way around), `random`, or `none`; `--limit` keeps the first N songs of that order (0:
+(`-rating` is the other way around), `random`, `arc`, or `none`. `arc` orders by energy (Essentia's
+danceability and party, aggressive and relaxed moods, and the bpm where a file has one): rising from the
+calmest to a peak at two thirds, then down again; songs not analysed come last. `--limit` keeps the first N songs of that order (0:
 all). Saving a playlist again keeps the settings not given.
 
 `--spotify` makes a private playlist of that name at the next `smart push` or `sync --push`, and each later one
@@ -321,6 +323,7 @@ musicman shuffle                               # the last source again, in a new
 musicman shuffle liked --dry-run               # count the tracks, write nothing
 musicman shuffle recommended:LABEL             # one recommend run's songs (musicman recommend list)
 musicman shuffle forgotten [FILTER ...]        # favourites not played in 6 months (musicman scrobble fetch)
+musicman shuffle mood:Party --order arc        # in an energy arc instead of random (smart's arc)
 ```
 
 It writes the source's tracks in a uniformly random order (every order equally likely, artists not

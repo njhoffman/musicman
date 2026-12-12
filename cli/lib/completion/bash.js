@@ -10,16 +10,17 @@ const array = words => `(${_.map(words, quote).join(' ')})`;
 const sqlText = text => String(text).replace(/'/g, "''");
 
 // the case branch giving a switch value's candidates: words (a list after a separator), or a source
-// the format values: those of the command typed ($cmd, set by _musicman) when it prints only some
-const formatBranch = ({ value }, commands) => {
-  const narrowed = _.filter(commands, 'formats');
+// a switch's values when some command takes only some of them: those of the command typed ($cmd, set
+// by _musicman), else all
+const narrowedBranch = ({ name: switchName, value }, commands) => {
+  const narrowed = _.filter(commands, ({ switchValues = {} }) => switchValues[switchName]);
   return [
-    '    format)',
+    `    ${switchName})`,
     '      case $cmd in',
     ..._.map(
       narrowed,
-      ({ name, formats }) =>
-        `        ${name}) _musicman_words "$cur" ${_.map(formats, quote).join(' ')} ;;`
+      ({ name, switchValues }) =>
+        `        ${name}) _musicman_words "$cur" ${_.map(switchValues[switchName], quote).join(' ')} ;;`
     ),
     `        *) _musicman_words "$cur" ${_.map(value.words, quote).join(' ')} ;;`,
     '      esac',
@@ -231,8 +232,8 @@ const renderBash = (model, { version }) => {
     '  local cur=$2',
     '  case $1 in',
     ..._.map(valueSwitches, valueSwitch =>
-      valueSwitch.name === 'format'
-        ? formatBranch(valueSwitch, model.commands)
+      _.some(model.commands, ({ switchValues = {} }) => switchValues[valueSwitch.name])
+        ? narrowedBranch(valueSwitch, model.commands)
         : valueBranch(valueSwitch)
     ),
     '  esac',

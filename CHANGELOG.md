@@ -11,6 +11,9 @@ All notable changes to this project are documented in this file. The format is b
 - `scrobble fetch` keeps the Last.fm plays in the library database (the first time all of them, resuming
   where it stopped; then only new ones), and `shuffle forgotten [FILTER ...]` shuffles the songs rated 4.5
   or more not played in `scrobble.forgotten` months (6)
+- `--order arc` for smart playlists and `shuffle`: songs by energy (Essentia danceability, party, aggressive
+  and relaxed moods, and bpm where set) rising to a peak at two thirds and falling again; `shuffle --order`
+  completes only `arc`
 
 ## [1.146.0] - 2026-12-12
 

@@ -928,7 +928,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **Rediscover forgotten favourites.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:33) a `shuffle` source `forgotten` (and a
       smart preset): songs rated 4.5 or more that no scrobble has played in N months (`scrobble.forgotten`,
       default 6), so the shuffle playlist leans on what has not been heard lately.
-- [ ] **Energy arc order.** (p3) [feature] (added 2026-12-12) `--order arc` for smart playlists and shuffle: songs
+- [x] **Energy arc order.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:39) `--order arc` for smart playlists and shuffle: songs
       ordered by Essentia energy and bpm to rise to a peak at two thirds and fall again (warm-up, peak,
       cool-down), instead of random or by field.
 - [ ] **Watch the video of the playing song.** (p3) [feature] (added 2026-12-12) 3419 songs have `video_url`: a menu

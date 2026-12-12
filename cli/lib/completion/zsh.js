@@ -221,13 +221,13 @@ const valueFunctions = ({
   '}'
 ];
 
-const argumentsCall = (switchNames, model, rest, switchHelp = {}, formats = null) => {
+const argumentsCall = (switchNames, model, rest, switchHelp = {}, switchValues = {}) => {
   const specs = _.flatMap(switchNames, name => {
     const { value } = model.switches[name];
     return switchSpecs({
       ...model.switches[name],
       description: switchHelp[name] || model.switches[name].description,
-      ...(formats && name === 'format' ? { value: { ...value, words: formats } } : {})
+      ...(switchValues[name] ? { value: { ...value, words: switchValues[name] } } : {})
     });
   });
   return [
@@ -243,7 +243,7 @@ const commandFunction = (command, model) => {
   const rest = args.length > 0 ? quote(`*: :_musicman_terms ${args.join(' ')}`) : null;
   return [
     `_musicman_cmd_${command.name}() {`,
-    argumentsCall(command.switches, model, rest, command.switchHelp, command.formats),
+    argumentsCall(command.switches, model, rest, command.switchHelp, command.switchValues),
     '}'
   ].join('\n');
 };

@@ -6,6 +6,7 @@ const path = require('path');
 
 const { openLibrary } = require('../db/index.js');
 const { shuffleOrder } = require('../spotify/shuffle.js');
+const { arcOrder, energyOf } = require('./arc.js');
 
 const numberOf = value => {
   const number = parseFloat(value);
@@ -25,14 +26,18 @@ const orders = {
   album: { by: ({ album }) => textOf(album) }
 };
 const randomOrder = 'random';
-const orderNames = [..._.keys(orders), randomOrder];
+// rising by energy to a peak at two thirds, then falling (smart/arc.js)
+const arcName = 'arc';
+const orderNames = [..._.keys(orders), randomOrder, arcName];
+// the orders that cannot be turned around
+const oneWay = [randomOrder, arcName];
 
 // an order as written (rating, or -rating for the other way around), or an error listing them
 const checkOrder = order => {
   const name = `${order}`.replace(/^-/, '');
-  if (!orderNames.includes(name) || order === `-${randomOrder}`) {
+  if (!orderNames.includes(name) || (`${order}`.startsWith('-') && oneWay.includes(name))) {
     throw new Error(
-      `A smart playlist's order is ${orderNames.join(', ')} (a - before one but random turns it around), not '${order}'`
+      `A smart playlist's order is ${orderNames.join(', ')} (a - before one but random and arc turns it around), not '${order}'`
     );
   }
   return `${order}`;
@@ -76,6 +81,9 @@ const sortSongs = (songs, order, { added = new Map(), random = Math.random } = {
   if (order === randomOrder) {
     return shuffleOrder(songs, random);
   }
+  if (order === arcName) {
+    return arcOrder(songs, ([, meta]) => energyOf(meta || {}));
+  }
   const { by, descending = false } = orders[order.replace(/^-/, '')];
   const [known, unknown] = _.partition(
     _.map(songs, song => ({ song, value: by(song[1] || {}, added.get(song[0])) })),
@@ -99,4 +107,12 @@ const smartSongs = async (
   return { songs: limit ? _.take(sorted, limit) : sorted, found: all.length };
 };
 
-module.exports = { addedDates, checkLimit, checkOrder, orderNames, smartSongs, sortSongs };
+module.exports = {
+  addedDates,
+  checkLimit,
+  checkOrder,
+  oneWay,
+  orderNames,
+  smartSongs,
+  sortSongs
+};

@@ -130,7 +130,9 @@ const songLabel = ({ artist, title, rating }) =>
 const askOrder = async ({ ui, service, draft }) => {
   const orders = [
     '',
-    ..._.flatMap(service.orders, name => (name === 'random' ? [name] : [name, `-${name}`]))
+    ..._.flatMap(service.orders, name =>
+      ['random', 'arc'].includes(name) ? [name] : [name, `-${name}`]
+    )
   ];
   const index = await ui.choose({
     title: 'order',
