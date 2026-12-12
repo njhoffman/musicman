@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.155.0] - 2026-12-12
+
 ### Added
 
 - `musicman artists`: pictures of artists for sleeve and backdrop, several per artist, portraits and wide backgrounds
@@ -2792,7 +2794,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.154.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.155.0...HEAD
+[1.155.0]: https://github.com/njhoffman/musicman/compare/v1.154.0...v1.155.0
 [1.154.0]: https://github.com/njhoffman/musicman/compare/v1.153.0...v1.154.0
 [1.153.0]: https://github.com/njhoffman/musicman/compare/v1.152.1...v1.153.0
 [1.152.1]: https://github.com/njhoffman/musicman/compare/v1.152.0...v1.152.1
