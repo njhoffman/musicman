@@ -8,6 +8,7 @@ const _ = require('lodash');
 const commands = require('../commands/index.js');
 const switchMap = require('../parser/options/switchMap.js');
 const { formats } = require('../output/formats.js');
+const { checkNames } = require('../check/index.js');
 const { completionModel } = require('./model.js');
 const { wordDescriptions } = require('../commands/describe.js');
 const { renderZsh } = require('./zsh.js');
@@ -132,6 +133,22 @@ describe('Completion', () => {
         expect(body).to.include('--help').and.include('-V[');
       });
       expect(script).to.include(`${_.map(commands, 'name').join('|')}|completion)`);
+    });
+
+    it('should complete only the formats a command prints, which its --format help names', () => {
+      const body = name => script.split(`_musicman_cmd_${name}() {`)[1].split('\n}')[0];
+      expect(body('smart')).to.include(':format:(default tsv json)');
+      expect(body('back')).to.include(':format:(json)');
+      expect(body('view')).to.include(`:format:(${formats.join(' ')})`);
+      expect(_.find(model().commands, { name: 'check' }).switchHelp.only).to.include(
+        `(${checkNames.join(', ')})`
+      );
+      _.filter(model().commands, ({ switches }) => switches.includes('format')).forEach(
+        ({ name, formats: own = formats, switchHelp }) => {
+          const listed = switchHelp.format.match(/\(([^;)]*)/)[1].split(', ');
+          expect(listed, name).to.deep.equal(own);
+        }
+      );
     });
 
     it('should complete switch values after = and as the next word', () => {
@@ -485,6 +502,8 @@ describe('Completion', () => {
       expect(complete('musicman shuffle --dr')).to.deep.equal(['--dry-run']);
       expect(complete('musicman view --format=j')).to.deep.equal(['json']);
       expect(complete('musicman view -o c')).to.deep.equal(['csv']);
+      expect(complete('musicman smart list --format=')).to.deep.equal(['default', 'tsv', 'json']);
+      expect(complete('musicman status -o ')).to.deep.equal(['default', 'json']);
       expect(complete('musicman view -i rating,mo')).to.deep.equal(['rating,mood']);
       expect(complete('musicman spotify ')).to.have.members(['shuffle', 'repeat', 'queue']);
       expect(complete('musicman spotify repeat ')).to.deep.equal([

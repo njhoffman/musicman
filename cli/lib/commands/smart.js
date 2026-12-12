@@ -19,20 +19,12 @@ const { smartService, songRow } = require('../smart/service.js');
 const { checkTerms, describePreset } = require('../smart/terms.js');
 const { describePlan, planSmart, pushSmart } = require('../smart/spotify.js');
 const logger = require('../utils/logger.js');
+const helpText = require('./helpText.js');
 
-const usage = [
-  'musicman smart [--list] [--format tsv|json]   the smart playlists, with their song counts',
-  '  musicman smart show NAME [--limit N] [--format tsv|json]',
-  '  musicman smart save NAME TERMS... [--order ORDER] [--limit N] [--spotify]',
-  '                                                add or replace one (search terms: field:value, text)',
-  '  musicman smart new                           build one step by step (fzf); edit NAME changes one',
-  '  musicman smart push [NAME...] [--dry-run]     bring their Spotify playlists up to date',
-  '  musicman smart unlink NAME                    no longer keep one on Spotify',
-  '  musicman smart rm NAME...',
-  '  musicman smart NAME [--shuffle] [--main]      play it (player play: back returns to what played)'
-].join('\n');
+// the usage of musicman smart --help, for errors
+const usage = ['Usage:', ...helpText.smart.usage.map(line => `  ${line}`)].join('\n');
 
-const formats = ['default', 'tsv', 'json'];
+const { formats } = helpText.smart;
 
 // a value for one tsv field: tabs and line breaks would split it
 const tsvField = value => `${_.isNil(value) ? '' : value}`.replace(/[\t\r\n]+/g, ' ');

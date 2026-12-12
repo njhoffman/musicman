@@ -83,7 +83,7 @@ module.exports = {
     func: () => ({ mpd: true })
   },
   shuffle: {
-    description: 'With player play or add, play the songs in random order',
+    description: 'With player play or add, or smart, play the songs in random order',
     alias: '-s',
     func: () => ({ shuffle: true })
   },
@@ -125,7 +125,8 @@ module.exports = {
     }
   },
   to: {
-    description: 'With add, the Spotify playlist to add the songs to (name or URL)',
+    description:
+      'With add, player add, recommend and recommend save, the Spotify playlist to add the songs to (name or URL)',
     alias: '-to',
     value: 'playlist',
     examples: ['--to="Road Trip"'],
@@ -215,7 +216,7 @@ module.exports = {
   },
   fix: {
     description:
-      'With check, repair field names, duplicated standard frames, leftover Spotify ids, multi values, case, and drift after asking',
+      'With check, repair field names, duplicated standard frames, leftover Spotify ids, multi values, case, drift, covers and singles albums, after asking',
     alias: '-E',
     func: () => ({ fix: true })
   },
@@ -274,7 +275,7 @@ module.exports = {
   },
   limit: {
     description:
-      'How many at most: songs to list, look up or analyse (smart, analyze, youtube, musixmatch, charts, recommend)',
+      'How many at most: songs to list, look up or analyse (smart, analyze, youtube, musixmatch, charts, recommend, discography)',
     alias: '-M',
     value: 'N',
     examples: ['--limit 20', '-M 5'],
@@ -330,7 +331,7 @@ module.exports = {
   },
   yes: {
     description:
-      'Answer yes to the question: sync --import (musicman ui runs it, without a terminal), sync --push and --pull, sync --features, db --restore, analyze, check --fix',
+      'Answer yes to the question: sync --import (musicman ui runs it, without a terminal), sync --push and --pull, sync --features, db --restore, analyze, check --fix, charts --spotify',
     alias: '-Q',
     func: () => ({ yes: true })
   },
@@ -359,7 +360,7 @@ module.exports = {
   },
   force: {
     description:
-      'With sync --backup, also update backup files held back because their copy has frames the library copy lacks; with undo, also restore files changed since the run',
+      'With sync --backup, also update backup files held back because their copy has frames the library copy lacks; with undo, also restore files changed since the run; with db --update, also remove the songs that are gone when they are most of the library',
     alias: '-O',
     func: () => ({ force: true })
   },

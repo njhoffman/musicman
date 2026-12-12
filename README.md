@@ -182,16 +182,18 @@ calm:
   spotify: true # its URL once it is made
 ```
 
-Names are letters, digits, `_ . -`, and not one of smart's own words (`list`, `show`, `save`, `rm`, `push`, `unlink`, `new`, `edit`). `save` checks the fields of
+Names are letters, digits, `_ . -`, and not one of smart's own words (`list`, `show`, `save`, `rm`, `push`, `unlink`, `new`, `edit`, `browse`). `save` checks the fields of
 `field:value` terms and replaces a playlist of that name in place; `save` and `rm` rewrite the file, so
 comments in it are not kept. Playing one is `musicman play` with its terms.
 
 `musicman check` reports library problems without changing anything: database drift, unreadable files,
 frames a rewrite would lose, custom field names that differ by case or duplicate standard frames, leftover
 Spotify id frames, multi value formatting, ratings off the half step scale, garbled text, and duplicate
-songs, rare context, mood, and picks values, and songs in two rating or grouping playlists. It exits 1
+songs, rare context, mood, and picks values, songs in two rating or grouping playlists, and singles that
+belong on an album of the artist (`--only=singles`). It exits 1
 when it finds something. `musicman check --fix` repairs field names, fields duplicating standard frames,
-leftover Spotify ids, multi value formatting, case, and artwork after one confirmation, then repairs
+leftover Spotify ids, multi value formatting, case, drift, artwork and singles albums after one
+confirmation, then repairs
 duplicates by rules (album over single, Rated over Unrated) with fzf to pick and confirm: Singles copies
 of album songs and identical numbered copies go to a trash folder, other copies leave the library and
 Spotify with their files kept, and live copies are matched to their own tracks; everything is recorded
@@ -265,6 +267,8 @@ musicman stats [filters]                    # counts by rating, grouping, and th
 musicman playlist mood:Calm -w Calm/Evening # an m3u of the songs found within playlist.scope, under playlist.outputDirectory
 musicman history <file>                     # its rating and tag changes, oldest first (the playing song without one)
 musicman history <file> --put-back ID       # write the value that change replaced back
+musicman db                                 # library counts; --update reads new and changed files
+musicman db --compact                       # drop the change log of analyzed fields after history.changeDays
 ```
 
 Development: `pnpm install`, then `pnpm test` and `pnpm lint` from the root; `cli/CLAUDE.md` describes
@@ -309,6 +313,7 @@ musicman shuffle https://open.spotify.com/playlist/...
 musicman shuffle rating:4.5 grouping:Dubstep   # library songs with a Spotify id, any view filters
 musicman shuffle                               # the last source again, in a new order
 musicman shuffle liked --dry-run               # count the tracks, write nothing
+musicman shuffle recommended:LABEL             # one recommend run's songs (musicman recommend list)
 ```
 
 It writes the source's tracks in a uniformly random order (every order equally likely, artists not

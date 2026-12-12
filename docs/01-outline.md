@@ -36,7 +36,7 @@ cli/                      the musicman command (package musicman-cli)
 │   ├── notify/           song change notifications (the musicman-notify daemon)
 │   ├── ui/               musicman ui, the local management page (server and public/)
 │   ├── output/           table, list, stats, review, and progress output
-│   ├── completion/       zsh completion (help.js and manpage.js: --help and the manpage)
+│   ├── completion/       zsh and bash completion (help.js, helpCache.js and manpage.js: --help and the manpage)
 │   ├── clients/          the MPD connection
 │   ├── config/           the specs of the config validator (the validator is in common/)
 │   └── utils/            logger, runs directory, files, paths, prompts, clipboard

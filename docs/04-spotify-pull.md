@@ -2,7 +2,7 @@
 
 How changes made on Spotify reach the library: tag changes for songs you already have, and downloading and
 importing tracks you do not have. The commands to run are in `06-spotify-sync-runbook.md`; the plan columns
-are explained in `05-spotify-push.md`. Last updated 2026-11-01.
+are explained in `05-spotify-push.md`. Last updated 2026-12-12.
 
 ## Two kinds of pull
 
@@ -23,9 +23,15 @@ sync) tells a change made on Spotify from one made locally; see the table in `05
 - A playlist whose filter is one value of a multi value field (`context:Study`, `picks:Hot`) can be inverted
   (`filterTag`, `lib/sync/membership.js`): a track added there gets the value, one removed loses it. These
   are the `TAG` lines, applied after one confirmation.
-- Liked Songs (no rating can be inferred from it) and rating or grouping playlists (grouping also decides the
-  folder) cannot; they are `DECIDE` lines. Change the rating or grouping with `musicman edit`, or undo the
-  change on Spotify. They stay listed, and push neither re-adds nor prunes them, until the two sides agree.
+- Liked Songs, the Rating playlists and the genre (grouping) playlists turn into ratings and groupings by
+  the rules in [06-spotify-sync-runbook.md](06-spotify-sync-runbook.md#two-way-changes-made-on-spotify-to-songs-you-already-have)
+  (since 1.143.0): unliking gives 4.0, liking an unrated song 4.5, one Rating playlist added sets that
+  rating, and a single moved from one genre playlist to another (or to its first) takes that genre. These
+  are `TAG` lines too. Album tracks added to a genre playlist and likes of songs rated below 4.5 are `KEEP`
+  lines: the library is kept and the next `--push --prune` undoes the change on Spotify. `--keep-local=PATH`
+  (`|` between several) keeps the library for every change to songs whose path contains one of them.
+  Anything else is a `DECIDE` line: change the rating or grouping with `musicman edit`, or undo the change
+  on Spotify. They stay listed, and push neither re-adds nor prunes them, until the two sides agree.
 - The first sync has no stored state, so everything on Spotify but not in the tags counts as added on
   Spotify: read the `--dry-run` output before applying it.
 

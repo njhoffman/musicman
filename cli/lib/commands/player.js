@@ -45,19 +45,13 @@ const {
 } = require('../player/players.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
 const logger = require('../utils/logger.js');
+const helpText = require('./helpText.js');
 
+// the usage of musicman player --help, for errors
 const usage = [
-  'musicman player [mpd | spotify] [action]',
-  '  status (default) | toggle | play | pause | stop | next | prev',
-  '  seek -30 | +30 | 90 | 1:30     vol -5 | +5 | 40',
-  '  shuffle on|off|toggle          repeat off|playlist|track|next',
-  '  in MPD also: shuffle albums|ratings, repeat consume|back',
-  '  queue [count]                  play <terms>   add <terms>   (search terms: field:value, text)',
-  '  back                           return to what played before the last play <terms>',
-  '  play and add: --shuffle (random order), --files (paths on stdin); add: --to=PLAYLIST (Spotify)',
-  '  play and add: --fzf (pick from the songs found, the whole library without terms)',
-  '  play: --straight, --repeat=off|playlist|track, --stay (no return at the end), --main (forget back)',
-  '  back --peek [--format json]    print the back point; --peek --path: the file it is published to'
+  'Usage:',
+  ...helpText.player.usage.map(line => `  ${line}`),
+  'Run musicman player --help for details.'
 ].join('\n');
 
 const sources = ['mpd', 'spotify'];

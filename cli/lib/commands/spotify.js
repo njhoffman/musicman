@@ -1,5 +1,6 @@
 const _ = require('lodash');
 
+const helpText = require('./helpText.js');
 const { outputFormat } = require('../output/formats.js');
 const { nextRepeat, repeatCycle, spotifyPlayer } = require('../player/players.js');
 const { describeQueue, spotifyQueue } = require('../spotify/queue.js');
@@ -11,8 +12,8 @@ const shuffleModes = ['on', 'off', 'toggle'];
 // repeat next steps through off, playlist, track
 const repeatModes = [...repeatCycle, 'next'];
 
-const usage =
-  'musicman spotify [shuffle on|off|toggle] [repeat off|playlist|track|next], status without arguments; musicman spotify queue [--format json]';
+// the usage of musicman spotify --help, for errors
+const usage = helpText.spotify.usage.join('; ');
 
 /**
  * The changes asked for by terms: [{ setting: 'shuffle' | 'repeat', mode }]. Throws for anything else,

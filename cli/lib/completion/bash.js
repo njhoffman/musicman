@@ -10,6 +10,23 @@ const array = words => `(${_.map(words, quote).join(' ')})`;
 const sqlText = text => String(text).replace(/'/g, "''");
 
 // the case branch giving a switch value's candidates: words (a list after a separator), or a source
+// the format values: those of the command typed ($cmd, set by _musicman) when it prints only some
+const formatBranch = ({ value }, commands) => {
+  const narrowed = _.filter(commands, 'formats');
+  return [
+    '    format)',
+    '      case $cmd in',
+    ..._.map(
+      narrowed,
+      ({ name, formats }) =>
+        `        ${name}) _musicman_words "$cur" ${_.map(formats, quote).join(' ')} ;;`
+    ),
+    `        *) _musicman_words "$cur" ${_.map(value.words, quote).join(' ')} ;;`,
+    '      esac',
+    '      ;;'
+  ].join('\n');
+};
+
 const valueBranch = ({ name, value }) => {
   const { words = [], separator, complete } = value;
   const source = complete ? complete.replace(/^_musicman_/, '') : null;
@@ -190,7 +207,11 @@ const renderBash = (model, { version }) => {
     '_musicman_value() {',
     '  local cur=$2',
     '  case $1 in',
-    ..._.map(valueSwitches, valueBranch),
+    ..._.map(valueSwitches, valueSwitch =>
+      valueSwitch.name === 'format'
+        ? formatBranch(valueSwitch, model.commands)
+        : valueBranch(valueSwitch)
+    ),
     '  esac',
     '}',
     '',

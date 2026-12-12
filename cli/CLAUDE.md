@@ -62,7 +62,7 @@ A single spec: `NODE_ENV=test npx mocha --no-config --require ./test/setup.js li
 | `notify/`     | song change notifications (the `musicman-notify` daemon, `notify-daemon.js`)            |
 | `ui/`         | `musicman ui`: the local management page (`server.js`, `public/`)                       |
 | `output/`     | table, list, stats, and other formatters; `views.table` and `views.list` configure them |
-| `completion/` | zsh completion; `help.js` and `manpage.js` render `--help` and the manpage              |
+| `completion/` | zsh and bash completion; `help.js`, `helpCache.js`, `manpage.js`: `--help`, the manpage |
 | `clients/`    | the MPD connection                                                                      |
 | `utils/`      | logger, runs directory, files, paths, clipboard, prompts                                |
 | `config/`     | the spec of the config validator (the validator is in `common/`)                        |

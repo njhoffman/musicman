@@ -16,7 +16,7 @@ binds it to `$mod+Shift+m`.
 │          │  Study    Drive    Mellow    Nick          │             │
 └──────────┴──────────────────────────────────────────────┴─────────────┘
  prev  pause  next  -30s  +30s  play order  back  save   , t . < > p b s
- smart  details  genre  9 tags  4.0  4.5  5.0  like  ignore   m i g e 1 2 3 y x
+ smart  playlist  details  genre  9 tags  4.0  4.5  5.0  like  ignore   m n i g e 1 2 3 y x
 ```
 
 `h` `j` `k` `l` move between buttons as the arrows do, in the main menu and the submenus; `H` and `L` step

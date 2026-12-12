@@ -2,7 +2,8 @@
  * The help of every command (help-format v1): description (line 1, the command list and the completion,
  * at most 70 characters), details (Description), usage (one line per form), commands (sub-action words),
  * args (operands: [label, text], an operand's literal values as words), switchHelp (the command's own
- * wording of a switch), examples ([command, what it does]), and seeAlso. commands/index.js puts it on the
+ * wording of a switch), formats (the --format values of a command that does not print all of them),
+ * examples ([command, what it does]), and seeAlso. commands/index.js puts it on the
  * command modules; help.js, manpage.js and the completion render it.
  */
 
@@ -11,7 +12,7 @@ const filterArg = ['FILTER ...', 'field:value filters (musicman --help)'];
 const termsArg = ['TERMS ...', 'field:value filters or free text (musicman --help)'];
 const playSwitches = {
   shuffle: 'Play the songs in random order, each once',
-  straight: 'Play the songs in the order found (player.search.order: shuffle)',
+  straight: 'Play the songs in the order found, when player.search.order is shuffle',
   repeat: 'Repeat the songs until going back (off, playlist, track)',
   stay: 'Do not go back by itself when the songs end',
   return: 'Go back to what played before when the songs end (the default)',
@@ -169,8 +170,8 @@ module.exports = {
       'musicman sync --login',
       'musicman sync --match [--refresh] [--recheck] [--verbose]',
       'musicman sync --review [--accept | --reject]',
-      'musicman sync --push [--prune] [--dry-run]',
-      'musicman sync --pull [--keep-local=PATH] [--dry-run]',
+      'musicman sync --push [--prune] [--dry-run | --yes]',
+      'musicman sync --pull [--keep-local=PATH] [--dry-run | --yes]',
       'musicman sync --export [--confirm]',
       'musicman sync --import [--yes]',
       'musicman sync --features [--refresh] [--yes]',
@@ -200,7 +201,7 @@ module.exports = {
       import: 'Tag the downloads of the --pull manifest and import them with beets',
       features:
         'Write audio features from ReccoBeats (tempo, key, energy, ...) to songs with a Spotify id',
-      yes: 'Answer yes to the question of --import or --features',
+      yes: 'Answer yes to the question of --push, --pull, --import or --features',
       backup: 'Mirror the library files to backup.directory after confirming',
       force:
         'With --backup, also update files held back because the backup copy has frames the library lacks',
@@ -313,6 +314,7 @@ module.exports = {
     seeAlso: ['musicman play', 'musicman smart', 'musicman recommend']
   },
   spotify: {
+    formats: ['default', 'json'],
     description: 'Show or set shuffle and repeat in the Spotify app, or the queue',
     details: 'The same as musicman player spotify shuffle and repeat. Alone, it shows both.',
     usage: [
@@ -375,6 +377,7 @@ module.exports = {
     seeAlso: ['musicman play', 'musicman save']
   },
   back: {
+    formats: ['json'],
     description: 'Go back to what played before the search results',
     usage: ['musicman back', 'musicman back --peek [--path | --format=json]'],
     switchHelp: {
@@ -403,6 +406,7 @@ module.exports = {
     seeAlso: ['musicman play', 'musicman playlist']
   },
   player: {
+    formats: ['json'],
     description: 'Control MPD or the Spotify app: play, pause, skip, seek, volume',
     details:
       'Without a player, the one playing is used. In MPD, shuffle also takes albums and ratings, repeat consume and back.',
@@ -448,6 +452,7 @@ module.exports = {
     seeAlso: ['musicman play', 'musicman spotify', 'musicman status']
   },
   smart: {
+    formats: ['default', 'tsv', 'json'],
     description: 'Smart playlists (named searches): list, show, save, remove, play',
     details:
       'Kept in smart.yml. A smart playlist saved with --spotify is also kept as a Spotify playlist, updated by push and by sync. musicman smart NAME plays one.',
@@ -479,7 +484,7 @@ module.exports = {
     switchHelp: {
       list: 'List the smart playlists with their song counts (also without any word)',
       limit: 'Songs to list (show), or the most it holds (save; 0: all)',
-      format: 'With list or show, the output format (tsv, json)',
+      format: 'With list or show, the output format (default, tsv, json; default: default)',
       shuffle: 'Play the smart playlist in random order',
       straight: playSwitches.straight,
       repeat: playSwitches.repeat,
@@ -502,6 +507,7 @@ module.exports = {
     seeAlso: ['musicman play', 'musicman playlist', 'musicman recommend']
   },
   check: {
+    formats: ['default', 'json'],
     description: 'Report library problems: drift, duplicates, names, ratings, encoding',
     details:
       'Checks: drift, unreadable, frames, names, standard, spotify-id, multi, case, rare, rating, encoding, duplicates, artwork, singles, exclusive.',
@@ -512,7 +518,7 @@ module.exports = {
     ],
     args: [['TARGET', 'A file or directory (default: the whole library)']],
     switchHelp: {
-      only: 'Run only these checks, comma-separated (see Description)',
+      only: 'Run only these checks, comma-separated (drift, unreadable, frames, names, standard, spotify-id, multi, case, rare, rating, encoding, duplicates, artwork, singles, exclusive)',
       format: 'Output format (default, json; default: default)',
       fix: 'Repair field names, duplicated standard frames, leftover Spotify ids, multi values, case, drift, covers and singles albums, after asking',
       'dry-run': 'With --fix or --pick, show the plan without changing anything',
@@ -528,6 +534,7 @@ module.exports = {
     seeAlso: ['musicman db', 'musicman sync']
   },
   status: {
+    formats: ['default', 'json'],
     description: 'Show the song playing: tags, progress, playlists, where it is from',
     usage: ['musicman status [switches]'],
     switchHelp: {
@@ -688,10 +695,10 @@ module.exports = {
   discography: {
     description: 'List the albums by an artist the library lacks, and download them',
     details:
-      'Releases come from MusicBrainz; picked ones are downloaded from YouTube Music and imported unrated. Without an artist, every one with a directory of albums.',
+      'Releases come from MusicBrainz; picked ones are downloaded from YouTube Music and imported unrated. Without an artist, every artist with an Artists folder.',
     usage: [
       'musicman discography [ARTIST] [switches]',
-      'musicman discography --suggest [--limit=N] [--fzf]'
+      'musicman discography --suggest [--limit=N] [--ep] [--live] [--fzf [--dry-run]]'
     ],
     args: [['ARTIST', 'An artist (default: every one with an Artists folder)']],
     switchHelp: {

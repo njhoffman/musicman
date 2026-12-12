@@ -3,7 +3,7 @@
 How `musicman sync --push` brings Liked Songs and the mapped playlists in line with the local tags: what
 decides where a song belongs, what a push adds, removes, and leaves alone, and how it is undone. The
 commands to run are in `06-spotify-sync-runbook.md`; matching songs to tracks is in `03-spotify-id.md`.
-Last updated 2026-11-01 (exclusive groups, 1.42.0).
+Last updated 2026-12-12 (KEEP lines, 1.143.0).
 
 ## Targets
 
@@ -97,6 +97,8 @@ group, locally and on Spotify.
 - Rejected tracks are removed on every push; other tracks only with `--prune`.
 - `--prune` is opt-in: without it, tracks whose tags changed are only counted. It never removes a track
   added on Spotify; those are `+Spotify` and go to pull.
+- Changes made on Spotify that a pull kept the library over (its `KEEP` lines, `--keep-local`) count as
+  local changes: `--push --prune` removes the tracks added there and adds back the ones removed.
 - `--dry-run` prints the plan and changes nothing.
 
 ## Undo

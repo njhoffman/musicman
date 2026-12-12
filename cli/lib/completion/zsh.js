@@ -175,13 +175,15 @@ const valueFunctions = ({ db, frames, ratings, runsDirectory, smartFile, artistF
   '}'
 ];
 
-const argumentsCall = (switchNames, model, rest, switchHelp = {}) => {
-  const specs = _.flatMap(switchNames, name =>
-    switchSpecs({
+const argumentsCall = (switchNames, model, rest, switchHelp = {}, formats = null) => {
+  const specs = _.flatMap(switchNames, name => {
+    const { value } = model.switches[name];
+    return switchSpecs({
       ...model.switches[name],
-      description: switchHelp[name] || model.switches[name].description
-    })
-  );
+      description: switchHelp[name] || model.switches[name].description,
+      ...(formats && name === 'format' ? { value: { ...value, words: formats } } : {})
+    });
+  });
   return [
     '  _arguments \\',
     ..._.map([...specs.map(quote), ...(rest ? [rest] : [])], (spec, i, all) =>
@@ -195,7 +197,7 @@ const commandFunction = (command, model) => {
   const rest = args.length > 0 ? quote(`*: :_musicman_terms ${args.join(' ')}`) : null;
   return [
     `_musicman_cmd_${command.name}() {`,
-    argumentsCall(command.switches, model, rest, command.switchHelp),
+    argumentsCall(command.switches, model, rest, command.switchHelp, command.formats),
     '}'
   ].join('\n');
 };

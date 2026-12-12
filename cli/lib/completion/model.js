@@ -16,7 +16,7 @@ const { switchText, wordDescriptions } = require('../commands/describe.js');
  *   commands: name, description, the switches it takes (global ones included), completes: the kinds of
  *             other arguments it takes (paths, filters as field:value, assignments as field=value,
  *             commands), words: literal words it takes (latest), and switchHelp: its own descriptions of
- *             switches
+ *             switches, formats: its --format values when it prints only some of them
  *   default:  the arguments without a command word, those of view and edit since the parser picks edit
  *             for an assignment; first: kinds completed only as the first word
  *   fields:   the field names filters, assignments, and -i/-x complete
@@ -71,6 +71,7 @@ const completionModel = ({
     completes = [],
     words = [],
     pairs = null,
+    formats: commandFormats = null,
     switchHelp = {},
     commands: actions = {},
     args = []
@@ -90,7 +91,9 @@ const completionModel = ({
       )
     },
     wordHelp: wordDescriptions({ commands: actions, args }),
-    ...(pairs ? { pairs } : {})
+    ...(pairs ? { pairs } : {}),
+    // the --format values of a command that prints only some of them
+    ...(commandFormats ? { formats: commandFormats } : {})
   });
   const commandModels = [
     ..._.map(commands, commandModel),

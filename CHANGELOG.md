@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `--format` completes only the formats each command prints (smart: tsv; status, check and spotify queue:
+  default and json; back --peek: json), in zsh and bash
+- Help, manpage and docs brought up to date: sync --push/--pull --yes, check --only lists its checks, switch
+  descriptions name every command that takes them, errors print the usage of --help, docs/04 and 05 describe
+  the 1.143.0 pull rules and KEEP lines, the menu diagram has the playlist button
+
 ## [1.144.0] - 2026-12-11
 
 ### Added
