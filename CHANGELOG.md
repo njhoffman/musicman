@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.150.0] - 2026-12-12
+
 ### Added
 
 - `musicman help FIELD` prints a page for each field (context, mood, sp_genres...): what it holds, whether it is multi value, where its values come from, its filter and assignment forms, and examples. The zsh completion describes every field name in its filter (`field:`) and assignment (`field=`) rows with the same one-line summary.
@@ -2723,7 +2725,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.149.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.150.0...HEAD
+[1.150.0]: https://github.com/njhoffman/musicman/compare/v1.149.0...v1.150.0
 [1.149.0]: https://github.com/njhoffman/musicman/compare/v1.148.0...v1.149.0
 [1.148.0]: https://github.com/njhoffman/musicman/compare/v1.147.0...v1.148.0
 [1.147.0]: https://github.com/njhoffman/musicman/compare/v1.146.0...v1.147.0
