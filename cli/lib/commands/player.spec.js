@@ -1,4 +1,5 @@
 const { expect } = require('chai');
+const { keptSmartShuffle, noteSmartShuffle } = require('../status/smartShuffle.js');
 
 const { describeState, parseArgs, parseSeek, parseVolume, run } = require('./player.js');
 const { getMeta, openDatabase, setMeta } = require('../db/database.js');
@@ -208,6 +209,24 @@ describe('Player command', () => {
       expect(spotify.calls).to.deep.equal([['shuffle', 'off']]);
       expect(result).to.include({ source: 'spotify', action: 'shuffle' });
       expect(states).to.deep.equal([false]);
+    });
+
+    it('should forget Smart Shuffle when shuffle is set on Spotify', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-smart-'));
+      const file = path.join(dir, 'library.sqlite');
+      try {
+        const keep = openDatabase(file);
+        noteSmartShuffle(keep, true);
+        keep.close();
+        await runWith(['spotify', 'shuffle', 'on'], [fakePlayer('spotify', 'playing')], {
+          openDb: () => openDatabase(file)
+        });
+        const conn = openDatabase(file);
+        expect(keptSmartShuffle(conn)).to.equal(false);
+        conn.close();
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
     });
 
     it('should show the status without sending anything, and fail when nothing runs', async () => {

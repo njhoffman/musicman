@@ -1,6 +1,7 @@
 const { expect } = require('chai');
 
 const { getMeta, openDatabase, setMeta } = require('../db/database.js');
+const { keptSmartShuffle, noteSmartShuffle } = require('../status/smartShuffle.js');
 const { orderKey, playlistIdKey, startedKey } = require('../commands/shuffle.js');
 const {
   backKey,
@@ -286,6 +287,17 @@ describe('Player back', () => {
       expect(result).to.deep.equal({ source: 'spotify', track: { title: 'C' }, device: 'charon' });
       expect(getMeta(db, startedKey)).to.equal(null);
       expect(getMeta(db, backKey)).to.equal(null);
+    });
+
+    it('should forget Smart Shuffle, which the restore of shuffle ends', async () => {
+      noteSmartShuffle(db, true);
+      setMeta(db, backKey, {
+        source: 'spotify',
+        track: { title: 'C' },
+        spotify: { contextUri: 'spotify:playlist:p1', offset: 0, progressMs: 0 }
+      });
+      await goBack({ db, client: () => fakeClient({ '/me/player/devices': devices }) });
+      expect(keptSmartShuffle(db)).to.equal(false);
     });
 
     it('should have MPD go back after the song playing, until another repeat mode is set', async () => {

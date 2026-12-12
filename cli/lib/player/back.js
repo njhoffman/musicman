@@ -2,6 +2,7 @@ const _ = require('lodash');
 const os = require('os');
 
 const { getMeta, setMeta } = require('../db/database.js');
+const { forgetSmartShuffle, smartShuffleEnded } = require('../status/smartShuffle.js');
 const logger = require('../utils/logger.js');
 const { publishBack } = require('./backFile.js');
 const {
@@ -353,6 +354,10 @@ const restorePoint = async (point, { db, mpd, spotify, client, hostname }) => {
     throw new Error('Spotify is no longer paused where the side trip left it');
   }
   const device = await restoreSpotify(client(), point.spotify, { hostname });
+  // the restore sets Spotify's shuffle, which ends Smart Shuffle
+  if (forgetSmartShuffle(db)) {
+    logger.warn(smartShuffleEnded);
+  }
   if (point.spotify.shuffleList) {
     // the shuffle playlist plays the whole order now, nothing is left for the daemon to hand off
     setMeta(db, startedKey, null);

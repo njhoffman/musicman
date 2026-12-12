@@ -449,11 +449,15 @@ class Menu {
     const reshuffled = this.reshuffle && this.reshuffle.playing && this.reshuffle.playing();
     const smart = this.reshuffle && this.reshuffle.smart && this.reshuffle.smart();
     let shuffleMode = status.shuffleMode || (status.shuffle ? 'on' : 'off');
-    if (player.source === 'spotify' && shuffleMode === 'on' && smart) {
+    // Smart Shuffle comes with Spotify's shuffle off (shuffle_state false), and is kept once seen
+    if (player.source === 'spotify' && smart) {
       shuffleMode = 'smart';
     } else if (player.source === 'spotify' && shuffleMode === 'off' && reshuffled) {
       shuffleMode = 'reshuffle';
     }
+    // shuffle set from the menu ends Smart Shuffle, which musicman then no longer keeps as on
+    const forgetSmart = () =>
+      smart && this.reshuffle && this.reshuffle.forgetSmart && this.reshuffle.forgetSmart();
     const setShuffle = async mode => {
       if (mode === 'reshuffle') {
         await this.reshuffle.run();
@@ -462,6 +466,7 @@ class Menu {
         await this.setMode(player, { shuffle: mode !== 'off', shuffleMode: mode }, () =>
           player.shuffle(mode)
         );
+        forgetSmart();
       }
     };
     // where H and L step from: what is on when it is none of their modes
@@ -487,12 +492,14 @@ class Menu {
       {
         key: modeKeys.shuffle,
         disabled: !canShuffle,
-        run: () =>
-          this.setMode(
-            player,
-            { shuffle: !status.shuffle, shuffleMode: status.shuffle ? 'off' : 'on' },
-            () => player.shuffle('toggle')
-          )
+        // from Smart Shuffle the key turns shuffle off
+        run: async () => {
+          const turnOn = shuffleMode !== 'smart' && !status.shuffle;
+          await this.setMode(player, { shuffle: turnOn, shuffleMode: turnOn ? 'on' : 'off' }, () =>
+            player.shuffle(shuffleMode === 'smart' ? 'off' : 'toggle')
+          );
+          forgetSmart();
+        }
       },
       {
         key: modeKeys.repeat,

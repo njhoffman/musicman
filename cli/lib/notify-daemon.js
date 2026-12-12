@@ -15,7 +15,9 @@ const { libraryDb, watchSongs } = require('./notify/notification.js');
 const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('./player/players.js');
 const { createScrobbler } = require('./scrobble/scrobbler.js');
 const { pollHandoff, shuffleHandoff } = require('./notify/shuffleHandoff.js');
+const { smartShuffleAdded, spotifyContextOf } = require('./status/context.js');
 const { instrumentalTags } = require('./status/instrumental.js');
+const shuffleCommand = require('./commands/shuffle.js');
 const { getCredentials, missingCredentials } = require('./spotify/credentials.js');
 const { lazyUserClient } = require('./spotify/userClient.js');
 const { fetchIsrc, learnIsrc } = require('./sync/releases.js');
@@ -119,6 +121,12 @@ const run = () => {
     likes,
     learn,
     lyrics,
+    // a song Smart Shuffle added says so: GET /me/player only while it is kept as on
+    smart: smartShuffleAdded({
+      openDb,
+      contextOf: spotifyContextOf(client),
+      readShuffle: shuffleCommand.shuffleMeta
+    }),
     onTrack: handoff(openDb),
     onEvent: source => {
       if (bar) {

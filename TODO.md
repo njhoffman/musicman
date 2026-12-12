@@ -512,7 +512,7 @@ Reviewed: 2026-12-12
       the playlist) has run only in specs. Set `shuffle.listSize` to 3 or so (1.77.0), shuffle, and listen past
       the third track, once with the desktop app and once on the phone with the app closed
       (`journalctl --user -u musicman-notify` logs a failure).
-- [~] **Smart Shuffle: remember it, and say which songs it adds.** (p2) [feature] (added 2026-12-12) Spotify's
+- [x] **Smart Shuffle: remember it, and say which songs it adds.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 07:18) Spotify's
       Smart Shuffle adds recommendations to the playlist playing, and `status` showed them as from the reshuffled
       Liked Songs (2026-12-12: Evalyn "Blue Honey", not liked). Neither the Web API nor MPRIS can turn Smart Shuffle
       on (the API's shuffle is on or off, and off ends Smart Shuffle); `GET /me/player` is said to carry a
@@ -523,8 +523,9 @@ Reviewed: 2026-12-12
       with shuffle off today, and the menu's buttons), and `status`, the menu and the notifications show
       "Smart Shuffle" and mark a track outside the shuffle playlist as added by Spotify. Plain shuffle turned on
       in the app (not Smart Shuffle) still gets a warning: the order musicman wrote is lost. The shuffle order is
-      not kept in `meta` now (only the playlist id and source), so telling the added tracks apart needs the
-      playlist's track ids.
+      kept in `meta` (`shuffle.order`), so a track outside it is one Spotify added. Decided 2026-12-12:
+      `musicman shuffle` and `player back` (which turn shuffle off before they play) still run, forget Smart
+      Shuffle, and say it ended and how to turn it on again in the app.
 - [x] **`spotify shuffle off` prints the state from before.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 06:47) it reads the state again
       after the change through MPRIS, which the app has not updated yet: "shuffle on" printed right after
       turning it off. Wait for the change to show (a short poll), or print the mode set.
@@ -695,6 +696,10 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       position (doc "S3 layout"), applying entries through the edit path as a `sync --hosts` run, conflicts as
       in the doc (newest wins per field, multi value adds and removes merge, pending entries for unknown
       songs), `--status`, `--dry-run`, `--init`; the `hostSync` config block.
+      Decided 2026-12-12: S3 through `@aws-sdk/client-s3` (the `musicman-sync` profile); two releases, first
+      `--init`, push and `--status`, then pull, apply, conflicts and `--dry-run` (tried live once minerva is
+      set up). Its migration waits for no long run to be going. `--init` on charon records its 162,055
+      changes as pushed without uploading them.
 - [ ] **Imports travel through S3.** (p2) [feature] (added 2026-11-14) import uploads each new song's audio as
       `audio/<hash>.mp3` and writes an `add` entry; applying one downloads and imports it like `sync --import`.
       `hostSync.audio: lan` instead leaves it to `--fetch <host>` over the LAN.

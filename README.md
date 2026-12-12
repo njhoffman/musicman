@@ -368,4 +368,10 @@ the old order may play first.
 shuffle ...`, which also works for MPD). In `musicman menu`, `u` toggles shuffle and
 `r` steps repeat through off, playlist, and track (more modes for MPD, see `docs/07-menu.md`). Both control the desktop app through MPRIS
 (`playerctl`), so they need no Spotify permissions beyond the app itself. Smart Shuffle cannot be turned
-on or off this way: neither MPRIS nor Spotify's Web API exposes it, so switch it off in the app.
+on this way: neither MPRIS nor the Web API can set it (the Web API only reports it), so turn it on in the
+app. Once `musicman status` or the menu has seen it, musicman keeps it as on until you set shuffle through
+musicman (`musicman spotify shuffle off`, the menu's shuffle), which ends it; `musicman shuffle` and
+`musicman player back` end it too, as they play with shuffle off, and say so. While it is on, status shows
+`shuffle smart`, and a song it added to the shuffle playlist shows as "added by Smart Shuffle" in status and
+in its notification. Plain shuffle turned on in the app over a musicman shuffle gets a warning in status:
+it plays that order in another one.

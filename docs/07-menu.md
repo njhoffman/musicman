@@ -117,7 +117,9 @@ menu of the shuffle modes, reshuffle and the repeat modes. Their own keys work w
   and for a name, the side trip's terms suggested; the same as `musicman save <name>`. A playlist of that
   name is never changed. Spotify gets the songs that have a Spotify id.
 
-Smart Shuffle is shown but cannot be set from here: the Web API only says whether it is on.
+Smart Shuffle is shown but cannot be set from here: the Web API only says whether it is on (with Spotify's
+shuffle reported off). Once seen it stays shown until shuffle is set from the menu or the command line,
+which ends it; `L` from it turns plain shuffle on.
 
 ### Following the song
 

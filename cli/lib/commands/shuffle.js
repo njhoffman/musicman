@@ -6,6 +6,11 @@ const path = require('path');
 const { getFilteredFiles, reportErrors } = require('./common.js');
 const { getMeta, openLibrary, setMeta } = require('../db/index.js');
 const { matchingPaths } = require('../db/search.js');
+const {
+  forgetSmartShuffle,
+  keptSmartShuffle,
+  smartShuffleEnded
+} = require('../status/smartShuffle.js');
 const { spotifyPlayer } = require('../player/players.js');
 const parseFilters = require('../parser/options/filters.js');
 const {
@@ -168,6 +173,14 @@ const openDb = config => {
 };
 
 // the last source shuffled, as terms, or null
+// what status, the menu and the notifications know of the last shuffle (status/context.js withShuffleSource)
+const shuffleMeta = db => ({
+  source: getMeta(db, lastSourceKey),
+  playlistId: getMeta(db, playlistIdKey),
+  order: getMeta(db, orderKey),
+  smart: keptSmartShuffle(db)
+});
+
 const lastSource = db => _.get(getMeta(db, lastSourceKey), 'terms') || null;
 
 // most tracks started in one play request; Spotify does not document a limit, so a request it refuses
@@ -384,6 +397,10 @@ const shuffleCommand = async ({
           : null
       )
   });
+  // both ways start with Spotify's shuffle off, which ends Smart Shuffle
+  if (playing && forgetSmartShuffle(db)) {
+    logger.warn(smartShuffleEnded);
+  }
   return { source, order, playlistId: playlist.id, written: true, playing };
 };
 
@@ -391,6 +408,7 @@ const defaultTarget = baseDirectory => baseDirectory;
 
 module.exports = {
   name: 'shuffle',
+  shuffleMeta,
   switches: ['dry-run', 'order'],
   completes: ['playlists', 'recommended', 'filters'],
   words: ['liked', 'forgotten'],

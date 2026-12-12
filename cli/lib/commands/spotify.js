@@ -1,3 +1,4 @@
+const fs = require('fs');
 const _ = require('lodash');
 
 const helpText = require('./helpText.js');
@@ -6,6 +7,8 @@ const { nextRepeat, repeatCycle, settledState, spotifyPlayer } = require('../pla
 const { describeQueue, spotifyQueue } = require('../spotify/queue.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { reportErrors } = require('./common.js');
+const { openLibrary } = require('../db/index.js');
+const { forgetSmartShuffle } = require('../status/smartShuffle.js');
 const logger = require('../utils/logger.js');
 
 const shuffleModes = ['on', 'off', 'toggle'];
@@ -80,7 +83,11 @@ const spotifyCommand = async ({
   player = spotifyPlayer(),
   client,
   out = process.stdout,
-  settle
+  settle,
+  openDb = () =>
+    config && config.db && config.db.path && fs.existsSync(config.db.path)
+      ? openLibrary(config)
+      : null
 }) => {
   const terms = options.terms || [];
   if (_.toLower(terms[0]) === 'queue') {
@@ -99,6 +106,17 @@ const spotifyCommand = async ({
       await player.shuffle(mode);
     } else {
       await player.repeat(mode === 'next' ? nextRepeat(before.repeat) : mode);
+    }
+  }
+  // shuffle set through musicman ends Smart Shuffle: it is no longer kept as on
+  if (_.some(settings, { setting: 'shuffle' })) {
+    const db = openDb();
+    if (db) {
+      try {
+        forgetSmartShuffle(db);
+      } finally {
+        db.close();
+      }
     }
   }
   const after =

@@ -50,7 +50,11 @@ const describeFrom = from => {
   if (from.type === 'queue') {
     return `queue ${from.position} of ${from.length}`;
   }
-  return from.name ? `${from.type} "${from.name}"` : from.type;
+  const text = from.name ? `${from.type} "${from.name}"` : from.type;
+  if (from.added) {
+    return `${text}, ${chalk.yellow('added by Smart Shuffle')}`;
+  }
+  return from.reordered ? `${text}, ${chalk.yellow("Spotify's shuffle on: not this order")}` : text;
 };
 
 const modeText = (label, value) => {
@@ -79,7 +83,10 @@ const renderStatus = (status, { width = 80, icons = true, baseDirectory = null }
     accent.bold(`${icons ? `${playerIcons[status.player.source]}  ` : ''}${status.player.name}`),
     `${status.state === 'playing' ? '▶' : '⏸'} ${status.state}`,
     _.isNil(status.volume) ? null : `${icon('volume')}${status.volume}%`,
-    modeText(status.player.source === 'mpd' ? 'random' : 'shuffle', status.shuffle),
+    modeText(
+      status.player.source === 'mpd' ? 'random' : 'shuffle',
+      status.shuffleMode === 'smart' ? 'smart' : status.shuffle
+    ),
     modeText('repeat', status.repeat)
   ]).join('   ');
 

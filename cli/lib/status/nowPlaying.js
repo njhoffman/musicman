@@ -92,11 +92,18 @@ const nowPlaying = async ({ config, players, db = null, readSong, contextOf = nu
   } else if (player.source === 'spotify' && contextOf) {
     from = await contextOf(track).catch(() => null);
   }
+  const smart = Boolean(from && from.smartShuffle);
+  // plain shuffle turned on in the app plays musicman's shuffle in another order
+  if (from && from.type === 'shuffle' && !smart && status.shuffle === true) {
+    from = { ...from, reordered: true };
+  }
   return {
     player: { source: player.source, name: player.name },
     state: status.state,
     volume: _.isNil(status.volume) ? null : status.volume,
-    shuffle: _.isBoolean(status.shuffle) ? status.shuffle : null,
+    // Smart Shuffle comes with shuffle_state false: it is shuffle smart here
+    shuffle: smart ? true : _.isBoolean(status.shuffle) ? status.shuffle : null,
+    ...(smart ? { shuffleMode: 'smart' } : {}),
     repeat: status.repeat || null,
     track: {
       ..._.pick(track, ['title', 'artist', 'album', 'position', 'duration', 'trackId']),

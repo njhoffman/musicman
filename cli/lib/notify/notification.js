@@ -112,6 +112,9 @@ const buildNotification = (
       notice.album && escapeMarkup(notice.album)
     ]).join('  ·  '),
     notice.inLibrary ? null : `<span foreground="${tones.ignore}"><i>not in library</i></span>`,
+    notice.addedBySmartShuffle
+      ? `<span foreground="${tones.rating}"><i>added by Smart Shuffle</i></span>`
+      : null,
     tags.length ? tags.join(' ') : null
   ]).join('\n');
   const args = [
@@ -151,7 +154,8 @@ const answerWithin = (ask, trackId, ms) =>
  * (notify/liked.js), from Spotify's answer when it comes within likedWait ms, else the cached Liked Songs.
  * Dependencies: openDb() the library database or null without one, readSong(file) its parsed tags,
  * liked(trackId) Spotify's answer (optional; the daemon shares it with the bar), likes the local likes
- * (optional), learn(trackId) (optional) fetching and keeping the ISRC of a Spotify track the library
+ * (optional), smart(context) (optional) whether Smart Shuffle added the track (status/context.js
+ * smartShuffleAdded), learn(trackId) (optional) fetching and keeping the ISRC of a Spotify track the library
  * does not know (sync/releases.js learnIsrc), resolving to whether it kept one, and for tests
  * confirmedLiked(file). lyrics(context, { file }) (optional) resolves to how its lyrics are timed, as { kind, source }
  * or null. A track found nowhere waits up to likedWait ms for its ISRC, so another release
@@ -168,6 +172,7 @@ const songNotice = async (
     likes = null,
     learn = null,
     lyrics = null,
+    smart = null,
     confirmedLiked = undefined,
     likedWait = likedWaitMs
   }
@@ -199,7 +204,7 @@ const songNotice = async (
     facts = libraryFacts() || facts;
   }
   const { file } = facts;
-  const [meta, answer, art, timed] = await Promise.all([
+  const [meta, answer, art, timed, shuffled] = await Promise.all([
     file ? Promise.resolve(readSong(file)).then(read => read || null) : null,
     answering,
     Promise.resolve()
@@ -207,6 +212,9 @@ const songNotice = async (
       .catch(() => null),
     Promise.resolve()
       .then(() => (lyrics ? lyrics(context, { file }) : null))
+      .catch(() => null),
+    Promise.resolve()
+      .then(() => (smart ? smart(context) : null))
       .catch(() => null)
   ]);
   return {
@@ -222,7 +230,8 @@ const songNotice = async (
     cover: art,
     file,
     lyrics: _.get(timed, 'kind', null),
-    lyricsFrom: _.get(timed, 'source', null)
+    lyricsFrom: _.get(timed, 'source', null),
+    addedBySmartShuffle: Boolean(shuffled && shuffled.added)
   };
 };
 
@@ -454,6 +463,7 @@ const watchSongs = async (
     likes = null,
     learn = null,
     lyrics = null,
+    smart = null,
     onTrack = null,
     onEvent = _.noop,
     mpdWatcher = watchMpd,
@@ -462,7 +472,7 @@ const watchSongs = async (
 ) => {
   const notifier = createNotifier({
     describe: context =>
-      songNotice(context, { config, openDb, readSong, cover, liked, likes, learn, lyrics }),
+      songNotice(context, { config, openDb, readSong, cover, liked, likes, learn, lyrics, smart }),
     send,
     later: lyrics && lyricsLater(lyrics),
     onTrack

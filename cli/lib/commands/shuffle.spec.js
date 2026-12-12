@@ -1,7 +1,11 @@
 const { expect } = require('chai');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const _ = require('lodash');
 
 const { getMeta, openDatabase, setMeta } = require('../db/database.js');
+const { keptSmartShuffle, noteSmartShuffle } = require('../status/smartShuffle.js');
 const shuffle = require('./shuffle.js');
 const spotify = require('./spotify.js');
 
@@ -135,6 +139,12 @@ describe('Shuffle Command', () => {
       name: 'Liked Songs'
     });
     expect(getMeta(db, shuffle.orderKey)).to.deep.equal(['b', 'c', 'd', 'e', 'a']);
+  });
+
+  it('should forget Smart Shuffle, which the shuffle off before playing ends', async () => {
+    noteSmartShuffle(db, true);
+    await runShuffle(['liked'], { client: fakeClient(), player: fakePlayer() });
+    expect(keptSmartShuffle(db)).to.equal(false);
   });
 
   it('should clear the player back point, a shuffle being a new main list', async () => {
@@ -410,6 +420,32 @@ describe('Spotify Command', () => {
       ['repeat', 'playlist']
     ]);
     expect(result).to.deep.equal({ shuffle: false, repeat: 'playlist' });
+  });
+
+  // the database is opened for the change and closed after it: a file of its own
+  it('should forget Smart Shuffle when shuffle is set, and keep it for repeat alone', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-smart-'));
+    const file = path.join(dir, 'library.sqlite');
+    try {
+      const keep = openDatabase(file);
+      noteSmartShuffle(keep, true);
+      keep.close();
+      const kept = () => {
+        const conn = openDatabase(file);
+        try {
+          return keptSmartShuffle(conn);
+        } finally {
+          conn.close();
+        }
+      };
+      const openDb = () => openDatabase(file);
+      await spotify.run({ options: { terms: ['repeat', 'off'] }, player: fakePlayer(), openDb });
+      expect(kept()).to.equal(true);
+      await spotify.run({ options: { terms: ['shuffle', 'off'] }, player: fakePlayer(), openDb });
+      expect(kept()).to.equal(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('should refuse unknown settings and modes before changing anything', () => {

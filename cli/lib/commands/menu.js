@@ -13,6 +13,11 @@ const { keysSince, panelTheme, panelView, readRofiFork } = require('../menu/rofi
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { movedTo } = require('../db/moved.js');
 const { autoBackup, getMeta, openLibrary } = require('../db/index.js');
+const {
+  forgetSmartShuffle,
+  keptSmartShuffle,
+  noteSmartShuffle
+} = require('../status/smartShuffle.js');
 const playerCommand = require('./player.js');
 const shuffleCommand = require('./shuffle.js');
 const { onSideTrip, readBack, setRepeat } = require('../player/back.js');
@@ -188,6 +193,8 @@ const reshuffle = (config, env, { contextOf, readDb }) => {
     // whether the last shuffle's order plays, and whether Spotify's smart shuffle is on
     playing: () => _.get(context, 'type') === 'shuffle',
     smart: () => Boolean(_.get(context, 'smartShuffle')),
+    // the menu set shuffle: Smart Shuffle is no longer kept as on
+    forgetSmart: () => readDb() && forgetSmartShuffle(readDb()),
     run: () => shuffleCommand.run({ options: { terms: picked ? picked.terms : [] }, config, env })
   };
 };
@@ -468,11 +475,15 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
   };
   const meta = key => (readDb() ? getMeta(readDb(), key) : null);
   const contextOf = keepAnswer(
-    withShuffleSource(spotifyContextOf(client), () => ({
-      source: meta(shuffleCommand.lastSourceKey),
-      playlistId: meta(shuffleCommand.playlistIdKey),
-      order: meta(shuffleCommand.orderKey)
-    })),
+    withShuffleSource(
+      spotifyContextOf(client, { onSmart: seen => noteSmartShuffle(readDb(), seen) }),
+      () => ({
+        source: meta(shuffleCommand.lastSourceKey),
+        playlistId: meta(shuffleCommand.playlistIdKey),
+        order: meta(shuffleCommand.orderKey),
+        smart: keptSmartShuffle(readDb())
+      })
+    ),
     track => track.trackId || track.localUri || track.title
   );
   const lyricsTags = file =>

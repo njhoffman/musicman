@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Smart Shuffle is kept as on once `musicman status` or the menu has seen it, until shuffle is set through musicman (`musicman spotify shuffle`, `musicman player spotify shuffle`, the menu), which ends it; `musicman shuffle` and `musicman player back`, which play with shuffle off, end it too and say so. Status shows `shuffle smart`, and a song Smart Shuffle added to the shuffle playlist shows as "added by Smart Shuffle" in status and in its notification.
+- Status warns when Spotify's plain shuffle plays a musicman shuffle: "Spotify's shuffle on: not this order".
+
+### Fixed
+
+- Smart Shuffle showed as plain shuffle or not at all: Spotify reports it with shuffle off, and status and the menu looked for it with shuffle on.
+
 ## [1.152.1] - 2026-12-12
 
 ### Fixed

@@ -573,6 +573,36 @@ describe('Menu', () => {
     expect(calls).to.deep.equal(['off', 'off', 'on']);
   });
 
+  // Spotify reports Smart Shuffle with shuffle_state false; a shuffle set from the menu ends it
+  it('should show Smart Shuffle with shuffle off, and forget it once the menu sets shuffle', async () => {
+    const calls = [];
+    const opened = async picks => {
+      const { menus, view } = fakeView(picks);
+      await menuWith({
+        players: [
+          {
+            ...fakePlayer('spotify', 'playing', { shuffle: false, repeat: 'off' }),
+            shuffle: async mode => calls.push(mode),
+            repeat: async () => {}
+          }
+        ],
+        view,
+        reshuffle: {
+          source: async () => 'Mix',
+          run: async () => calls.push('reshuffled'),
+          playing: () => true,
+          smart: () => true,
+          forgetSmart: () => calls.push('forgot')
+        }
+      }).open();
+      return menus[0].entries[5];
+    };
+    expect(await opened([])).to.include({ caption: 'smart shuffle', active: true });
+    expect(calls).to.deep.equal([]);
+    await opened([{ key: 'L', index: 5 }]);
+    expect(calls).to.deep.equal(['on', 'forgot']);
+  });
+
   it('should show where the song plays from and its timed lyrics in the status', async () => {
     const lines = async answers => {
       const { menus, view } = fakeView([]);

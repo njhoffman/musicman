@@ -34,6 +34,7 @@ const { clock } = require('../menu/menu.js');
 const { emitFormatted, songColumns, songOneline, songRecords } = require('../output/emit.js');
 const { pickWithFzf, previewCommand } = require('../output/fzf.js');
 const { recordSpotify } = require('../history/journal.js');
+const { forgetSmartShuffle } = require('../status/smartShuffle.js');
 const { writeJson } = require('../output/formats.js');
 const { launchMpv, openVideo } = require('../player/video.js');
 const { configuredPlaylists, namedPlaylist } = require('../player/playlists.js');
@@ -514,6 +515,18 @@ const listQueue = async ({ player, count, client, json = false, out = process.st
 };
 
 // the library database for the back point, or null without one (tests, a first run)
+// shuffle set through musicman ends Smart Shuffle: it is no longer kept as on (status/smartShuffle.js)
+const forgetSmart = openDb => {
+  const db = openDb();
+  if (db) {
+    try {
+      forgetSmartShuffle(db);
+    } finally {
+      db.close();
+    }
+  }
+};
+
 const openBackDb = config => () =>
   config.db && config.db.path && fs.existsSync(config.db.path) ? openLibrary(config) : null;
 
@@ -910,6 +923,9 @@ const playerCommand = async ({
     await player.shuffle(mode);
     // the app shows the change through MPRIS some moments later: read until it does
     const shuffle = { on: true, off: false, toggle: !status.shuffle }[mode];
+    if (player.source === 'spotify') {
+      forgetSmart(openDb);
+    }
     if (_.isBoolean(shuffle)) {
       const after = await settledState(
         player,
