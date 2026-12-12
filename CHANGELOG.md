@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.153.0] - 2026-12-12
+
 ### Added
 
 - Smart Shuffle is kept as on once `musicman status` or the menu has seen it, until shuffle is set through musicman (`musicman spotify shuffle`, `musicman player spotify shuffle`, the menu), which ends it; `musicman shuffle` and `musicman player back`, which play with shuffle off, end it too and say so. Status shows `shuffle smart`, and a song Smart Shuffle added to the shuffle playlist shows as "added by Smart Shuffle" in status and in its notification.
@@ -2773,7 +2775,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.152.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.153.0...HEAD
+[1.153.0]: https://github.com/njhoffman/musicman/compare/v1.152.1...v1.153.0
 [1.152.1]: https://github.com/njhoffman/musicman/compare/v1.152.0...v1.152.1
 [1.152.0]: https://github.com/njhoffman/musicman/compare/v1.151.0...v1.152.0
 [1.151.0]: https://github.com/njhoffman/musicman/compare/v1.150.0...v1.151.0
