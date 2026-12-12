@@ -19,6 +19,11 @@ All notable changes to this project are documented in this file. The format is b
 - `musicman undo` reverses `smart push`, `save --spotify`, `charts --spotify` and `player add --to`: the
   tracks they added go and the ones they removed come back
 
+### Fixed
+
+- Test tools no longer pull in glob and minimatch versions with security advisories (pnpm overrides to glob
+  14.0.6 and minimatch 11.0.8); pnpm audit is clean
+
 ## [1.144.1] - 2026-12-12
 
 ### Fixed

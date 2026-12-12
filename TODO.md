@@ -905,9 +905,11 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       them through `recordSpotify` like push, so `undo` can reverse a wrong playlist write.
       Found: `recommend save` already recorded its adds, and `recommend add`/`rm` only change the local
       list; `player add --to` did not record and does now.
-- [ ] **Dependabot alerts.** (p2) [chore] (added 2026-12-12) GitHub reports 26 vulnerable dependencies on master (1
+- [x] **Dependabot alerts.** (p2) [chore] (added 2026-12-12) (done 2026-12-12 00:58) GitHub reports 26 vulnerable dependencies on master (1
       critical, 7 high, 15 moderate, 3 low). Check which are reachable (runtime vs dev, the ui server), update
       or override them, and run the full suite.
+      Found: 22 of the 26 were from the lockfile GitHub had before the 2026-12-12 push; the other 4 (glob,
+      minimatch) came through mocha and c8 only, and are overridden in pnpm-workspace.yaml.
 - [ ] **`--dry-run` on the remaining writing commands.** (p3) [feature] (added 2026-12-12) `save`, `playlist -w`,
       `history --put-back`, `smart save` and `rm`, `charts --spotify`, `db --compact` and `--readmit`.
 - [ ] **`--format json` on the remaining listings.** (p3) [feature] (added 2026-12-12) `undo --list`, `recommend list`,

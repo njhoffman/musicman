@@ -6,3 +6,9 @@ packages:
 allowBuilds:
   # postinstall only prints a funding message
   core-js: false
+
+# mocha and c8 (test-exclude) pin glob and minimatch versions with advisories (ReDoS, glob's CLI); both
+# are test tools only, forced to the fixed majors, which keep the API they use
+overrides:
+  glob: ^14.0.6
+  minimatch: ^11.0.8
