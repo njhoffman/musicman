@@ -7,6 +7,7 @@ const { expect } = require('chai');
 
 const { stripAnsi } = require('./utils/logger.js');
 const { helpOutput } = require('./help.js');
+const { examplesProblems } = require('./helpExamples.js');
 const { cachedHelp, colorLevel, helpWidth, storeHelp } = require('./helpCache.js');
 const commands = require('./commands/index.js');
 const { completionCommand } = require('./completion/index.js');
@@ -347,5 +348,27 @@ describe('Help and Version', () => {
         console.warn(`      help slower than 300 ms: ${slow.join(', ')}`);
       }
     });
+  });
+
+  it('should give every Examples entry as a whole copyable musicman command with its explanation', () => {
+    const pages = [
+      ['--help'],
+      ..._.map([...commands, completionCommand, manpageCommand], c => ['help', c.name])
+    ];
+    _.each(pages, args => {
+      const text = helpOutput(args, '1.0.0', { env: { NO_COLOR: '1' }, columns: 80 });
+      expect(examplesProblems(text), args.join(' ')).to.deep.equal([]);
+    });
+  });
+
+  it('should find what is wrong with an Examples section', () => {
+    const page = body => `musicman x - y\n\nExamples:\n${body}\n\nSee also:\n  z`;
+    expect(examplesProblems(page('  musicman a\n      A'))).to.deep.equal([]);
+    expect(examplesProblems(page('  $ musicman a\n      A'))).to.have.length(2);
+    expect(examplesProblems(page('  musicman a'))).to.deep.equal([
+      'no explanation under it: musicman a'
+    ]);
+    expect(examplesProblems(page('  musicman ~mood:x\n      A'))[0]).to.match(/unquoted ~/);
+    expect(examplesProblems(page('  musicman "~mood:x\n      A'))[0]).to.match(/unbalanced/);
   });
 });

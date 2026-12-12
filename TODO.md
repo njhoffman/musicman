@@ -981,7 +981,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 
 ## 18. Completion data (2026-12-12)
 
-- [ ] **Completion data, the help-format v1 addendum.** (p2) [feature] (added 2026-12-12) The
+- [~] **Completion data, the help-format v1 addendum.** (p2) [feature] (added 2026-12-12) The
   "Completion data" rule now in `~/.claude/CLAUDE.md`'s --help format (settled with the fzf-tab
   session on 2026-12-12; fzf-tab's list and preview show it):
   - Every item `musicman`'s zsh completion offers has a description and something to preview:
