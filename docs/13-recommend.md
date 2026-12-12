@@ -25,6 +25,8 @@ musicman recommend list                               # each playlist, with its 
 musicman recommend play chill                         # play the songs of a label (part of it will do)
 musicman recommend save chill --to "Study"            # copy them into a playlist of your own
 musicman shuffle recommended:chill                    # shuffle them
+musicman recommend label rename mood:Lift "Gym"       # give a label another name
+musicman recommend label rm "Gym"                     # take its songs off the playlist, forget it
 ```
 
 Each run that adds songs keeps what it looked for songs like: the search terms, the playing song, the playlist, the
@@ -36,6 +38,11 @@ A label is matched whole, case ignored, else by a part that only one label has; 
 labels. Only songs still in their playlist count: one liked, rated or ignored has left it. `--to` names the playlist
 of recommendations to fill (`recommend.playlist`, Recommended, without it): yours already, or made when missing.
 Every one of them is checked like Recommended. Songs recommended before labels were kept have none.
+
+`label rename` and `label rm` take the whole label (case ignored). A rename into a label that exists joins
+it. `label rm` takes the label's songs off the playlists of recommendations that are yours (`musicman undo`
+puts them back) and forgets the label; the songs still count as recommended before, so they are not found
+again. `--dry-run` says what either would do.
 
 ## Where they come from
 

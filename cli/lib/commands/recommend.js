@@ -23,8 +23,10 @@ const {
 const { combine, pickSongs, reasonOf } = require('../recommend/rank.js');
 const { createSources } = require('../recommend/sources.js');
 const {
+  forgetSources,
   kinds,
   listSources,
+  relabelSources,
   recommendationPlaylists,
   saveSource,
   sourceTracks,
@@ -32,7 +34,7 @@ const {
 } = require('../recommend/store.js');
 const { playTracks } = require('./shuffle.js');
 const { ensurePlaylist } = require('../spotify/shuffle.js');
-const { playlistRequest, uri } = require('../sync/push.js');
+const { playlistBatch, playlistRequest, uri } = require('../sync/push.js');
 const { refreshPlaylist } = require('../sync/cache.js');
 const { cachedIn } = require('../sync/song.js');
 const { recordSpotify } = require('../history/journal.js');
@@ -67,7 +69,7 @@ const openDb = config => () => {
 const otherVersion = title =>
   isLiveAlbum(title) || /\b(karaoke|tribute|made famous)\b/i.test(title);
 
-const words = ['add', 'rm', 'list', 'check', 'play', 'save'];
+const words = ['add', 'rm', 'list', 'check', 'play', 'save', 'label'];
 
 /**
  * What to look for songs like: { label, seeds, source }, a seed being { artist, title, mbid, rating, genres },
@@ -202,6 +204,84 @@ const labeledTracks = (db, labels) => {
     throw new Error(`No songs of ${name} are left in the playlists of recommendations`);
   }
   return { name, trackIds };
+};
+
+// the sources of a label written out in full (case ignored): renaming and removing take no part of one
+const exactSources = (db, label) => {
+  const sources = sourcesLabeled(db, label);
+  const { label: found } = sources[0];
+  if (_.toLower(found) !== _.toLower(_.trim(label))) {
+    throw new Error(`No label '${label}': did you mean '${found}'?`);
+  }
+  return sources;
+};
+
+/**
+ * recommend label rm LABEL: takes the label's songs off the playlists of recommendations it filled (those
+ * that are the user's; recorded for undo) and forgets the label; the songs stay recommended before.
+ * recommend label rename OLD NEW: gives its songs another label, merging into NEW when it exists.
+ */
+const labelAction = async ({ db, client, args, dryRun }) => {
+  const [sub, ...names] = args;
+  if (sub === 'rename') {
+    if (names.length !== 2) {
+      throw new Error('recommend label rename takes OLD NEW (quote a label with spaces)');
+    }
+    const [from, to] = names;
+    const sources = exactSources(db, from);
+    const merged = _.some(listSources(db), source => _.toLower(source.label) === _.toLower(to));
+    const line = `${sources[0].label} to ${to}${merged ? ', which it joins' : ''}`;
+    if (dryRun) {
+      logger.info(`Would rename ${line}`);
+      return { renamed: null };
+    }
+    relabelSources(db, sources, to);
+    logger.info(`Renamed ${line}`);
+    return { renamed: { from: sources[0].label, to, merged } };
+  }
+  if (sub !== 'rm') {
+    throw new Error('recommend label takes rm LABEL or rename OLD NEW');
+  }
+  if (names.length === 0) {
+    throw new Error('recommend label rm needs the label (musicman recommend list)');
+  }
+  const sources = exactSources(db, names.join(' '));
+  const { label } = sources[0];
+  const removed = [];
+  for (const [playlistId, own] of _.toPairs(_.groupBy(sources, 'playlistId'))) {
+    const playlist = db.prepare('SELECT * FROM recommend_playlists WHERE id = ?').get(playlistId);
+    const trackIds = sourceTracks(db, own);
+    const name = _.get(playlist, 'name', playlistId);
+    if (trackIds.length === 0) {
+      continue;
+    }
+    if (playlist && !playlist.owned) {
+      logger.warn(`${plural(trackIds.length, 'song')} stay in ${name}: it is not yours`);
+      continue;
+    }
+    if (dryRun) {
+      logger.info(`Would take ${plural(trackIds.length, 'song')} of ${label} off ${name}`);
+      continue;
+    }
+    const spotify = client();
+    const target = { id: playlistId, name };
+    for (const batch of _.chunk(trackIds, playlistBatch)) {
+      await playlistRequest(spotify, 'DELETE', playlistId, _.map(batch, uri));
+      recordSpotify({ target, action: 'remove', trackIds: batch });
+    }
+    await refreshPlaylist(db, spotify, playlistId);
+    removed.push({ playlist: name, count: trackIds.length });
+    logger.info(`Took ${plural(trackIds.length, 'song')} of ${label} off ${name}`);
+  }
+  if (dryRun) {
+    logger.info(`Would forget the label ${label}`);
+    return { forgotten: null, removed };
+  }
+  forgetSources(db, sources);
+  logger.info(
+    `Forgot the label ${label}; its songs are not recommended again${removed.length ? ' (musicman undo puts them back)' : ''}`
+  );
+  return { forgotten: label, removed };
 };
 
 // recommend play LABEL...: plays the songs of the labeled recommendations on Spotify, nothing is written
@@ -407,6 +487,9 @@ const recommendCommand = async ({
     }
     if (action === 'play') {
       return { decided, ...(await playLabeled({ db, client: client(), labels: rest })) };
+    }
+    if (action === 'label') {
+      return { decided, ...(await labelAction({ db, client, args: rest, dryRun })) };
     }
     if (action === 'save') {
       return {

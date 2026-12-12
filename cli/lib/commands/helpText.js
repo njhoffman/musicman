@@ -691,6 +691,7 @@ module.exports = {
       'musicman recommend --genre=GENRE | --files | --queue [switches]',
       'musicman recommend play LABEL ...',
       'musicman recommend save LABEL ... --to=PLAYLIST',
+      'musicman recommend label rm LABEL | rename OLD NEW [--dry-run]',
       'musicman recommend add | rm PLAYLIST',
       'musicman recommend list | check'
     ],
@@ -700,11 +701,13 @@ module.exports = {
       list: 'The playlists of recommendations, with their labels',
       check: 'Carry out what was liked or ignored on Spotify',
       play: 'Play the songs found for labels',
-      save: 'Copy the songs found for labels into a playlist of your own (--to)'
+      save: 'Copy the songs found for labels into a playlist of your own (--to)',
+      label: 'rm LABEL takes its songs off the playlist and forgets it; rename OLD NEW'
     },
     args: [
       termsArg,
       ['LABEL ...', 'Labels of runs, whole or a part only one has (recommend list)'],
+      ['OLD NEW', 'With label rename, the whole label and its new name'],
       ['PLAYLIST', 'A Spotify playlist, by name or URL']
     ],
     switchHelp: {

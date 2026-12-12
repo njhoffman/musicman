@@ -170,8 +170,45 @@ const cached = async (db, key, days, fetch) => {
   return value;
 };
 
+const placeholders = ids => _.map(ids, () => '?').join(', ');
+
+/**
+ * Forgets sources (recommend label rm): their songs stay recommended before, without a source, so they
+ * are not recommended again.
+ */
+const forgetSources = (db, sources) => {
+  const ids = _.uniq(_.map(sources, 'id'));
+  if (ids.length === 0) {
+    return;
+  }
+  db.exec('BEGIN');
+  try {
+    db.prepare(
+      `UPDATE recommendations SET source_id = NULL WHERE source_id IN (${placeholders(ids)})`
+    ).run(...ids);
+    db.prepare(`DELETE FROM recommend_sources WHERE id IN (${placeholders(ids)})`).run(...ids);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+};
+
+// gives sources another label (recommend label rename); one that exists already takes them in
+const relabelSources = (db, sources, label) => {
+  const ids = _.uniq(_.map(sources, 'id'));
+  if (ids.length > 0) {
+    db.prepare(`UPDATE recommend_sources SET label = ? WHERE id IN (${placeholders(ids)})`).run(
+      label,
+      ...ids
+    );
+  }
+};
+
 module.exports = {
   cached,
+  forgetSources,
+  relabelSources,
   kinds,
   listSources,
   noteSong,

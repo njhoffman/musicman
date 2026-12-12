@@ -17,6 +17,8 @@ All notable changes to this project are documented in this file. The format is b
   `charts` (named in zsh); `charts` now refuses a code that is no country
 - `undo --fzf`: pick the run to undo in fzf, with its dry run in the preview; it is undone after the usual
   confirmation
+- `recommend label rm LABEL` takes a label's songs off the playlist of recommendations (recorded for undo)
+  and forgets the label; `recommend label rename OLD NEW` renames one, joining a label that exists
 
 ## [1.145.0] - 2026-12-12
 

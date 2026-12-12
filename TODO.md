@@ -920,9 +920,9 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       COUNTRY` (country codes).
 - [x] **Pick a run to undo in fzf.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:16) `undo --fzf`: the runs `logs --fzf` shows, the
       picked one planned and undone after the usual confirmation, instead of copying an id.
-- [ ] **Remove and rename recommend labels.** (p3) [feature] (added 2026-12-12) `recommend rm LABEL` and `recommend
+- [x] **Remove and rename recommend labels.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:25) `recommend rm LABEL` and `recommend
       rename OLD NEW`: labels can be listed, played and saved, so Recommended only grows.
-- [ ] **Changes across the library.** (p3) [feature] (added 2026-12-12) `history` covers one file; `history --since 7d
+- [~] **Changes across the library.** (p3) [feature] (added 2026-12-12) `history` covers one file; `history --since 7d
       [FILTER ...] [--field rating]` would list the values changed in a period (from the change log), e.g.
       what was rated this week.
 - [ ] **Rediscover forgotten favourites.** (p3) [feature] (added 2026-12-12) a `shuffle` source `forgotten` (and a

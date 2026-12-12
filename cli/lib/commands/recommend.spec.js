@@ -99,9 +99,13 @@ describe('recommend command', () => {
         ? [{ id: spotifyId('mine'), name: 'Mine', owner: { id: 'me' } }]
         : _.map(lists[/^\/playlists\/(\w+)/.exec(url)[1]], item => ({ track: item })),
     request: async (method, url, body = {}) => {
-      writes.push([method, url, body.name || body.uris]);
-      // songs added to a playlist are in it when it is read again
+      writes.push([method, url, body.name || body.uris || _.map(body.items, 'uri')]);
+      // songs added to a playlist are in it when it is read again, and those removed gone
       const [, added] = /^\/playlists\/(\w+)\/(?:items|tracks)/.exec(url) || [];
+      if (method === 'DELETE' && added) {
+        const gone = _.map(body.items, item => item.uri.split(':')[2]);
+        lists[added] = _.reject(lists[added], item => gone.includes(item.id));
+      }
       if (method === 'POST' && added) {
         lists[added] = [
           ...(lists[added] || []),
@@ -380,6 +384,51 @@ describe('recommend command', () => {
       const error = await recommend(['play', 'nothing']).catch(err => err.message);
       expect(error).to.match(/No recommendations are labeled 'nothing'/);
       expect(await recommend(['play']).catch(err => err.message)).to.match(/by their label/);
+    });
+
+    it('should take the songs of a label off its playlist and forget the label, the songs still known', async () => {
+      await twoRuns();
+      writes = [];
+      // a part of a label is not enough to remove it
+      expect(await recommend(['label', 'rm', 'chill']).catch(err => err.message)).to.equal(
+        "No label 'chill': did you mean 'Chill songs for studying'?"
+      );
+      const dry = await recommend(['label', 'rm', 'Chill', 'songs', 'for', 'studying'], {
+        dryRun: true
+      });
+      expect(dry.forgotten).to.be.null;
+      expect(_.filter(writes, ([method]) => method === 'DELETE')).to.be.empty;
+      const { forgotten, removed } = await recommend(['label', 'rm', 'chill songs for studying']);
+      expect(forgotten).to.equal('Chill songs for studying');
+      expect(removed).to.deep.equal([{ playlist: 'Recommended', count: 1 }]);
+      expect(_.find(writes, ([method]) => method === 'DELETE')).to.deep.equal([
+        'DELETE',
+        '/playlists/recs/items',
+        [destiny]
+      ]);
+      expect(_.map(lists.recs, 'id')).to.deep.equal([spotifyId('Extreme')]);
+      expect(_.map((await recommend(['list'])).sources, 'label')).to.deep.equal(['mood:Lift']);
+      // still recommended before, without a source
+      const row = db.prepare("SELECT source_id FROM recommendations WHERE title = 'Destiny'").get();
+      expect(row.source_id).to.be.null;
+    });
+
+    it('should rename a label, joining one that exists', async () => {
+      await twoRuns();
+      const { renamed } = await recommend([
+        'label',
+        'rename',
+        'mood:Lift',
+        'Chill songs for studying'
+      ]);
+      expect(renamed).to.include({ from: 'mood:Lift', merged: true });
+      expect((await recommend(['play', 'chill songs for studying'])).played).to.have.length(2);
+      expect(await recommend(['label', 'rename', 'x']).catch(err => err.message)).to.match(
+        /takes OLD NEW/
+      );
+      expect(await recommend(['label', 'drop', 'x']).catch(err => err.message)).to.match(
+        /takes rm LABEL or rename OLD NEW/
+      );
     });
 
     it('should leave out a song decided on, no longer in its playlist', async () => {
