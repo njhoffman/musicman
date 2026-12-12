@@ -9,6 +9,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - Every word a command takes that completion offers has a help page of its own: its sub-actions (`musicman player seek --help`, `smart save`, `recommend label`) and literal operands (`shuffle liked`, `logs latest`), also as `musicman help player seek`.
+- The zsh completion describes the values a switch takes: `--format=json`, `--order=arc`, `--repeat=track`, `--only=drift` and the field lists of `-i`/`-x`.
 
 ## [1.151.0] - 2026-12-12
 

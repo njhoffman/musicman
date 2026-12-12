@@ -6,28 +6,40 @@ const quote = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
 // text inside the [description] of an _arguments or _values spec
 const bracketed = text => String(text).replace(/[\\[\]]/g, '\\$&');
 
-// the _arguments action that completes a switch value
-const valueAction = ({ name, words, separator, complete }) => {
+// a description inside double quotes, in an action zsh evaluates
+const doubleQuoted = text => `"${String(text).replace(/[\\"$`]/g, '\\$&')}"`;
+
+/**
+ * The _arguments action that completes a switch value: the words with their descriptions
+ * ((word\:"description" ...)), a list of them with _values (word[description]), or a function.
+ */
+const valueAction = ({ name, words, separator, complete }, help = {}) => {
   if (complete) {
     return complete;
   }
   if (words.length === 0) {
     return ' ';
   }
-  const escaped = _.map(words, word => String(word).replace(/[\\:[\],]/g, '\\$&'));
-  return separator
-    ? `_values -s ${separator} ${name} ${escaped.join(' ')}`
-    : `(${escaped.join(' ')})`;
+  const escaped = word => String(word).replace(/[\\:[\],]/g, '\\$&');
+  if (separator) {
+    const items = _.map(words, word =>
+      help[word] ? doubleQuoted(`${escaped(word)}[${bracketed(help[word])}]`) : escaped(word)
+    );
+    return `_values -s ${separator} ${name} ${items.join(' ')}`;
+  }
+  return _.some(words, word => help[word])
+    ? `((${_.map(words, word => `${escaped(word)}\\:${doubleQuoted(help[word] || word)}`).join(' ')}))`
+    : `(${_.map(words, escaped).join(' ')})`;
 };
 
 // _arguments specs of a switch, long form and alias; a value can follow = or come as the next word
-const switchSpecs = ({ name, alias, description, value }) => {
+const switchSpecs = ({ name, alias, description, value }, valueHelp = {}) => {
   const exclusive = `(--${name} ${alias})`;
   const desc = `[${bracketed(description)}]`;
   if (!value) {
     return [`${exclusive}--${name}${desc}`, `${exclusive}${alias}${desc}`];
   }
-  const arg = `:${value.name}:${valueAction(value)}`;
+  const arg = `:${value.name}:${valueAction(value, valueHelp[value.name])}`;
   return [`${exclusive}--${name}=${desc}${arg}`, `${exclusive}${alias}${desc}${arg}`];
 };
 
@@ -224,11 +236,14 @@ const valueFunctions = ({
 const argumentsCall = (switchNames, model, rest, switchHelp = {}, switchValues = {}) => {
   const specs = _.flatMap(switchNames, name => {
     const { value } = model.switches[name];
-    return switchSpecs({
-      ...model.switches[name],
-      description: switchHelp[name] || model.switches[name].description,
-      ...(switchValues[name] ? { value: { ...value, words: switchValues[name] } } : {})
-    });
+    return switchSpecs(
+      {
+        ...model.switches[name],
+        description: switchHelp[name] || model.switches[name].description,
+        ...(switchValues[name] ? { value: { ...value, words: switchValues[name] } } : {})
+      },
+      model.valueHelp
+    );
   });
   return [
     '  _arguments \\',

@@ -11,6 +11,7 @@ const { checkNames } = require('../check/index.js');
 const { oneWay, orderNames } = require('../smart/songs.js');
 const { formats } = require('../output/formats.js');
 const { switchText, wordDescriptions } = require('../commands/describe.js');
+const { valueHelp } = require('../commands/valueHelp.js');
 
 /**
  * Shell-neutral description of the command line that completion scripts are rendered from.
@@ -115,6 +116,13 @@ const completionModel = ({
   return {
     program: 'musicman',
     switches,
+    // a one-line description of each value a switch completes, by its placeholder
+    valueHelp: {
+      ...valueHelp,
+      fields: _.fromPairs(
+        _.compact(_.map(fieldNames, name => fieldEntry(name) && [name, fieldEntry(name).summary]))
+      )
+    },
     commands: commandModels,
     default: {
       switches: _.union(named('view').switches, named('edit').switches),

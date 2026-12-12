@@ -142,9 +142,16 @@ describe('Completion', () => {
 
     it('should complete only the formats a command prints, which its --format help names', () => {
       const body = name => script.split(`_musicman_cmd_${name}() {`)[1].split('\n}')[0];
-      expect(body('smart')).to.include(':format:(default tsv json)');
-      expect(body('back')).to.include(':format:(json)');
-      expect(body('view')).to.include(`:format:(${formats.join(' ')})`);
+      expect(body('smart')).to.match(
+        /:format:\(\(default\\:"[^"]+" tsv\\:"[^"]+" json\\:"[^"]+"\)\)/
+      );
+      expect(body('back')).to.match(/:format:\(\(json\\:"[^"]+"\)\)/);
+      expect(body('view')).to.include(':format:((default\\:');
+      expect(
+        body('view')
+          .match(/:format:\(\(([^)]*)\)\)/)[1]
+          .match(/[a-z]+(?=\\:)/g)
+      ).to.deep.equal(formats);
       expect(_.find(model().commands, { name: 'check' }).switchHelp.only).to.include(
         `(${checkNames.join(', ')})`
       );
@@ -157,10 +164,16 @@ describe('Completion', () => {
     });
 
     it('should complete switch values after = and as the next word', () => {
-      expect(script)
-        .to.include(`--format=[`)
-        .and.include(`:format:(${formats.join(' ')})`);
-      expect(script).to.include(':fields:_values -s , fields rating artist mood');
+      expect(script).to.include(`--format=[`).and.include(':format:((default\\:');
+      // each value with its description
+      expect(script).to.match(
+        new RegExp(
+          `:format:\\(\\(${formats.map(format => `${format}\\\\:"[^"]+"`).join(' ')}\\)\\)`
+        )
+      );
+      expect(script).to.match(
+        /:fields:_values -s , fields "rating\[[^\]]+\]" "artist\[[^\]]+\]" "mood\[[^\]]+\]"/
+      );
       expect(script).to.include(
         "(--write -w)-w[Name or path of the playlist file to write]:name: '"
       );
