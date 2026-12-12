@@ -682,9 +682,9 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [ ] **Imports travel through S3.** (p2) [feature] (added 2026-11-14) import uploads each new song's audio as
       `audio/<hash>.mp3` and writes an `add` entry; applying one downloads and imports it like `sync --import`.
       `hostSync.audio: lan` instead leaves it to `--fetch <host>` over the LAN.
-- [~] **`sync --push` pulls first.** (p2) [feature] (added 2026-11-14) with `hostSync` set, a Spotify push runs a host pull
+- [ ] **`sync --push` pulls first.** (p2) [feature] (added 2026-11-14) with `hostSync` set, a Spotify push runs a host pull
       first and refuses when it fails (`--force`), so a host never pushes playlists without the other's ratings.
-- [~] **Daemon runs host sync.** (p3) [feature] (added 2026-11-14) the notify daemon runs `sync --hosts` at start and every
+- [ ] **Daemon runs host sync.** (p3) [feature] (added 2026-11-14) the notify daemon runs `sync --hosts` at start and every
       `hostSync.interval`, and `musicman db` shows unpushed entries and the last pull.
 - [x] **Compact the change log once every host has an entry.** (p3) [perf] (added 2026-11-15) (done 2026-12-11 15:55) `changes` is never pruned; the
       background analyze alone adds about 10 entries per song (some 70,000 for the library). Once push and
