@@ -10,6 +10,7 @@ const { saveTracks } = require('../player/saveQueue.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { confirm: confirmPrompt } = require('../utils/confirm.js');
 const logger = require('../utils/logger.js');
+const { countryCodes } = require('../musixmatch/countries.js');
 const { wantsJson, writeJson } = require('../output/formats.js');
 
 const defaultCountry = 'us';
@@ -51,7 +52,7 @@ const chartsCommand = async ({
   }
   const [artists, others] = _.partition(options.terms, term => _.toLower(term) === 'artists');
   const [given = defaultCountry, ...more] = others;
-  if (more.length > 0 || !/^([a-z]{2}|xw)$/i.test(given)) {
+  if (more.length > 0 || !countryCodes.includes(_.toLower(given))) {
     throw new Error(
       `charts takes a country's two letters (us, gb; xw: the world), not '${others.join(' ')}'`
     );
@@ -140,6 +141,7 @@ module.exports = {
   ownTerms: true,
   switches: ['limit', 'spotify', 'yes', 'dry-run', 'format'],
   words: ['artists'],
+  completes: ['countries'],
   func: reportErrors(chartsCommand),
   run: chartsCommand,
   defaultTarget,

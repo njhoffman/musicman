@@ -257,7 +257,9 @@ with examples; every build has the manpage, linked into `~/.local/share/man`. He
 `CLICOLOR_FORCE=1` (never with `NO_COLOR`), and is cached under `~/.cache/musicman/help/` on first use, so an
 fzf-tab preview shows it at once. `musicman completion zsh` and `musicman completion bash` print the completions; every build writes them to
 `~/.cache/zsh/completions/_musicman` and `~/.local/share/bash-completion/completions/musicman` when those
-folders exist (over a file musicman wrote before only). A command refuses a switch it
+folders exist (over a file musicman wrote before only). Besides switches and their values they complete
+field values, run ids, playlists, labels, artists, smart playlists, backups (`db --restore`), change ids
+(`history --put-back`), library paths (`sync --keep-local`) and countries (`charts`). A command refuses a switch it
 does not have; a word that starts with `--` goes after a `--`.
 
 The library commands without a page of their own:

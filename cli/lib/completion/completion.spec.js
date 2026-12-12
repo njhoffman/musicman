@@ -90,14 +90,19 @@ describe('Completion', () => {
         completionCommand
       });
       expect(fields).to.deep.equal(['rating', 'mood']);
-      expect(values).to.deep.equal({
+      expect(_.omit(values, 'countries')).to.deep.equal({
         db: '/music/musicman.sqlite',
         frames: { mood: 'TXXX.Mood' },
         ratings: ['0.5', '1', '1.5', '2'],
         runsDirectory: '/state/logs',
+        backupDirectory: null,
+        baseDirectory: null,
         smartFile: '/config/musicman/smart.yml',
         artistFolders: []
       });
+      // the countries charts takes, with their names for zsh
+      expect(values.countries[0]).to.deep.equal(['xw', 'The world']);
+      expect(values.countries).to.deep.include(['gb', 'United Kingdom']);
     });
 
     it('should give spotify its setting pairs, shuffle its playlists, and undo and logs run ids', () => {
@@ -297,7 +302,17 @@ describe('Completion', () => {
               )
               .run(label)
           );
+          const change = db.prepare(
+            "INSERT INTO changes (id, at, host, song_path, kind, field, value, previous) VALUES (?, '2026-12-01', 'h', ?, 'set', 'rating', '4', '3')"
+          );
+          change.run(41, 'Rock/a.mp3');
+          change.run(42, 'Rap/b.mp3');
           db.close();
+          const backups = path.join(dir, 'backups');
+          fs.mkdirSync(backups);
+          ['musicman-20261201-010101.sqlite', 'musicman-20261202-010101.sqlite'].forEach(name =>
+            fs.writeFileSync(path.join(backups, name), '')
+          );
           const runs = path.join(dir, 'runs');
           fs.mkdirSync(runs);
           ['20261101-010101-sync', '20261102-020202-db'].forEach(id =>
@@ -317,6 +332,8 @@ describe('Completion', () => {
                 ],
                 db: dbPath,
                 runsDirectory: runs,
+                backupDirectory: backups,
+                baseDirectory: dir,
                 smartFile,
                 artistFolders,
                 shells,
@@ -344,7 +361,12 @@ describe('Completion', () => {
             "musicman shuffle '[Ro",
             'musicman shuffle recommended:',
             'musicman recommend play C',
-            'musicman recommend --label L'
+            'musicman recommend --label L',
+            'musicman db --restore ',
+            'musicman db ',
+            'musicman charts x',
+            'musicman history --put-back ',
+            'musicman sync --pull --keep-local=Ro'
           ];
           const output = execFileSync(
             'zsh',
@@ -412,6 +434,15 @@ describe('Completion', () => {
           expect(hits['musicman spotify repeat ']).to.deep.equal([
             ['off', 'playlist', 'track', 'next']
           ]);
+          // backups after --restore only, newest first
+          expect(hits['musicman db --restore ']).to.deep.include([
+            'musicman-20261202-010101',
+            'musicman-20261201-010101'
+          ]);
+          expect(_.flatten(hits['musicman db '])).not.to.include('musicman-20261202-010101');
+          expect(hits['musicman charts x']).to.deep.equal([['xw']]);
+          expect(hits['musicman history --put-back ']).to.deep.equal([['42', '41']]);
+          expect(_.flatten(hits['musicman sync --pull --keep-local=Ro'])).to.include('Rock');
         } finally {
           fs.rmSync(dir, { recursive: true, force: true });
         }
@@ -464,7 +495,12 @@ describe('Completion', () => {
       db.prepare(
         "INSERT INTO recommend_sources (playlist_id, label, kind) VALUES ('recs', 'Lift', 'terms')"
       ).run();
+      db.prepare(
+        "INSERT INTO changes (id, at, host, song_path, kind, field, value) VALUES (7, '2026-12-01', 'h', 'a.mp3', 'set', 'rating', '4')"
+      ).run();
       db.close();
+      fs.mkdirSync(path.join(dir, 'backups'));
+      fs.writeFileSync(path.join(dir, 'backups/musicman-20261201-010101.sqlite'), '');
       const runs = path.join(dir, 'runs');
       fs.mkdirSync(runs);
       fs.writeFileSync(path.join(runs, '20261101-010101-sync.json'), '{}');
@@ -479,6 +515,8 @@ describe('Completion', () => {
             tags: [{ name: 'mood', id: 'TXXX.Mood' }],
             db: dbPath,
             runsDirectory: runs,
+            backupDirectory: path.join(dir, 'backups'),
+            baseDirectory: dir,
             artistFolders: ['Rock/Artists', 'Rap/Artists'].map(folder => path.join(dir, folder)),
             shells,
             completionCommand
@@ -535,6 +573,16 @@ describe('Completion', () => {
       expect(complete('musicman recommend --label L')).to.deep.equal(['Lift']);
       expect(complete('musicman discography ')).to.have.members(['Beck', 'Nas']);
       expect(complete('musicman discography ')).to.have.length(2);
+    });
+
+    it('should complete backups after --restore, countries, change ids and library paths', () => {
+      expect(complete('musicman db --restore musicman-')).to.deep.equal([
+        'musicman-20261201-010101'
+      ]);
+      expect(complete('musicman db musicman-')).to.deep.equal([]);
+      expect(complete('musicman charts x')).to.deep.equal(['xw']);
+      expect(complete('musicman history --put-back ')).to.deep.equal(['7']);
+      expect(complete('musicman sync --pull --keep-local Ro')).to.deep.equal(['Rock/']);
     });
   });
 

@@ -382,7 +382,7 @@ module.exports = {
     'dry-run',
     'format'
   ],
-  completes: ['paths'],
+  completes: ['paths', 'backups'],
   func: dbCommand,
   archive: ({ update, backup, readmit: readmitting, dryRun }) =>
     !dryRun && Boolean(update || backup || readmitting),

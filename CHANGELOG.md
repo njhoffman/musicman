@@ -12,6 +12,9 @@ All notable changes to this project are documented in this file. The format is b
   --compact` and `db --readmit`: each says what it would change and changes nothing
 - `--format json` on `undo --list`, `recommend list`, `discography` (and `--suggest`), `charts`, `db` and
   `db --excluded`, `scrobble status`, and `player status` and `queue`
+- Completion of the remaining operands: backup names after `db --restore`, change ids for `history
+  --put-back` (of the file on the line), library paths for `sync --keep-local`, and country codes for
+  `charts` (named in zsh); `charts` now refuses a code that is no country
 
 ## [1.145.0] - 2026-12-12
 

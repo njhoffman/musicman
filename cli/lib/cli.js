@@ -83,6 +83,8 @@ const run = async givenArgs => {
           tags: config.library.tags,
           db: config.db.path,
           runsDirectory: runsDirectory(config),
+          backupDirectory: config.db.backupDirectory,
+          baseDirectory: config.mpd.baseDirectory,
           smartFile: smartFile(),
           artistFolders: artistFolders(readBeetsConfig(_.get(config, 'sync.beetsConfig'))),
           ratingMax: config.rating.max

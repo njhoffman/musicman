@@ -915,7 +915,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **`--format json` on the remaining listings.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:10) `undo --list`, `recommend list`,
       `discography` (and `--suggest`), `charts`, `db` stats and `--excluded`, `scrobble status`, `player
       queue` and `player status` (status bars and scripts read these). Give each its `formats` in helpText.
-- [ ] **Complete the remaining operands.** (p3) [feature] (added 2026-12-12) `db --restore NAME` (backup names),
+- [x] **Complete the remaining operands.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:15) `db --restore NAME` (backup names),
       `history --put-back ID` (change ids of the song), `sync --keep-local PATH` (library paths), `charts
       COUNTRY` (country codes).
 - [ ] **Pick a run to undo in fzf.** (p3) [feature] (added 2026-12-12) `undo --fzf`: the runs `logs --fzf` shows, the

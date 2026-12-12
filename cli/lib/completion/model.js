@@ -1,5 +1,7 @@
 const _ = require('lodash');
 
+const { countryCodes, countryName } = require('../musixmatch/countries.js');
+
 const commands = require('../commands/index.js');
 const switchMap = require('../parser/options/switchMap.js');
 const globalSwitches = require('../parser/options/globalSwitches.js');
@@ -33,6 +35,8 @@ const completionModel = ({
   tags = [],
   db = null,
   runsDirectory = null,
+  backupDirectory = null,
+  baseDirectory = null,
   smartFile = null,
   artistFolders = [],
   ratingMax = 5,
@@ -52,7 +56,9 @@ const completionModel = ({
     playlist: { complete: '_musicman_playlists' },
     label: { complete: '_musicman_labels' },
     preset: { complete: '_musicman_smart' },
-    genre: { complete: '_musicman_genres' }
+    genre: { complete: '_musicman_genres' },
+    id: { complete: '_musicman_changes' },
+    path: { complete: '_musicman_library_paths' }
   };
   const switches = _.mapValues(
     { ...switchMap, ...globalSwitches },
@@ -121,8 +127,11 @@ const completionModel = ({
       ),
       ratings: _.range(1, Math.round(ratingMax * 2) + 1).map(step => String(step / 2)),
       runsDirectory,
+      backupDirectory,
+      baseDirectory,
       smartFile,
-      artistFolders
+      artistFolders,
+      countries: _.map(countryCodes, code => [code, countryName(code)])
     }
   };
 };
