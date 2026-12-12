@@ -1,5 +1,6 @@
+const _ = require('lodash');
 const { expect } = require('chai');
-const { renderColumns, renderKeyValues } = require('./render.js');
+const { fitWidths, renderColumns, renderKeyValues } = require('./render.js');
 
 describe('Column Rendering', () => {
   describe('renderColumns', () => {
@@ -38,6 +39,24 @@ describe('Column Rendering', () => {
 
     it('should return an empty string when no columns fit', () => {
       expect(renderColumns({ rows, columns, maxLineWidth: 0 })).to.equal('');
+    });
+  });
+
+  describe('fitWidths', () => {
+    it('should shrink the widest columns first and leave narrow ones whole', () => {
+      expect(fitWidths([6, 30, 8, 30], 60, 1)).to.deep.equal([6, 21, 8, 22]);
+    });
+
+    it('should drop the rightmost columns rather than shrink any below 10', () => {
+      const widths = fitWidths([6, 20, 30, 30, 8, 50, 26, 14, 300, 17, 19], 90, 1);
+      expect(_.sum(widths) + widths.length - 1).to.be.at.most(90);
+      expect(widths.length).to.be.below(11);
+      expect(_.min(widths.slice(0, -1))).to.be.at.least(6);
+      _.each(widths.slice(1, -1), width => width !== 8 && expect(width).to.be.at.least(10));
+    });
+
+    it('should keep a column narrower than the floor at its own width', () => {
+      expect(fitWidths([3, 40], 20, 1)).to.deep.equal([3, 16]);
     });
   });
 

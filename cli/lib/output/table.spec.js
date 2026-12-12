@@ -93,14 +93,14 @@ describe('Table Output', () => {
     expect(header).to.include('TITLE');
   });
 
-  it('should shrink the widest columns to fit before dropping any', () => {
+  it('should keep the leftmost columns whole and truncate the one crossing the line', () => {
     // title 12, rating 6, artist 8 and two splitters are 28 wide
     process.stdout.columns = 25;
     const lines = renderLines(metadata, config);
     // one column of left padding is added by consoleLog
     lines.forEach(line => expect(line.length).to.be.at.most(24));
-    expect(lines[0]).to.include('Rating').and.to.include('Artist');
-    expect(lines[2]).to.match(/A Much .*…/);
+    expect(lines[0]).to.include('Rating').and.to.match(/Art…/);
+    expect(lines[2]).to.include('A Much Long…');
   });
 
   it('should drop columns past the terminal width once every column is at its floor', () => {

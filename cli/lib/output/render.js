@@ -24,47 +24,39 @@ const borderless = {
   'right-mid': ''
 };
 
-// the narrowest a column is shrunk to before columns are dropped: its minWidth, else this, or its
-// content when narrower
-const shrinkFloor = 6;
+// the narrowest a column is shrunk to before the rightmost column is dropped: its minWidth, else this,
+// or its content when narrower
+const shrinkFloor = 10;
 
 /**
  * Widths that fit maxLineWidth: the widest columns are shrunk first, one character at a time, each down
- * to its floor (floors[i]); when even the floors do not fit, the columns that cross the line are dropped,
- * the one crossing it truncated as before.
+ * to its floor (floors[i]); when even the floors do not fit, the rightmost column is dropped and the rest
+ * shrunk again from their own widths, so the leftmost columns stay readable. Room left at the end of the
+ * line (2 characters or more) goes to the next column, truncated. One column left is cut to the line.
  */
 const fitWidths = (widths, maxLineWidth, splitterWidth, floors = []) => {
   const lineWidth = list => _.sum(list) + splitterWidth * Math.max(list.length - 1, 0);
-  const fitted = [...widths];
   const floorOf = i => Math.min(widths[i], floors[i] === undefined ? shrinkFloor : floors[i]);
-  while (lineWidth(fitted) > maxLineWidth) {
-    const widest = _.maxBy(
-      _.filter(_.range(fitted.length), i => fitted[i] > floorOf(i)),
-      i => fitted[i]
-    );
-    if (widest === undefined) {
-      break;
+  for (let count = widths.length; count >= 1; count -= 1) {
+    const fitted = widths.slice(0, count);
+    while (lineWidth(fitted) > maxLineWidth) {
+      const widest = _.maxBy(
+        _.filter(_.range(count), i => fitted[i] > floorOf(i)),
+        i => fitted[i]
+      );
+      if (widest === undefined) {
+        break;
+      }
+      fitted[widest] -= 1;
     }
-    fitted[widest] -= 1;
-  }
-  if (lineWidth(fitted) <= maxLineWidth) {
-    return fitted;
-  }
-  // too many columns for the line even at their floors: keep those that fit, left to right
-  const kept = [];
-  let used = 0;
-  _.each(fitted, width => {
-    const splitter = kept.length > 0 ? splitterWidth : 0;
-    const available = maxLineWidth - used - splitter;
-    if (available <= 0) {
-      return false;
+    if (lineWidth(fitted) <= maxLineWidth) {
+      const room = maxLineWidth - lineWidth(fitted) - splitterWidth;
+      return count < widths.length && room >= 2
+        ? [...fitted, Math.min(widths[count], room)]
+        : fitted;
     }
-    const keptWidth = Math.min(width, available);
-    kept.push(keptWidth);
-    used += splitter + keptWidth;
-    return true;
-  });
-  return kept;
+  }
+  return widths.length > 0 && maxLineWidth > 0 ? [Math.min(widths[0], maxLineWidth)] : [];
 };
 
 const truncate = (str, width) => {
