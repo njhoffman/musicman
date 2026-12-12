@@ -171,7 +171,8 @@ all). Saving a playlist again keeps the settings not given.
 `--spotify` makes a private playlist of that name at the next `smart push` or `sync --push`, and each later one
 makes it exactly the songs found then, so changes made to it on Spotify are lost. It is never emptied, songs
 without a Spotify id are left out, and a name Spotify already has a playlist for is refused. `smart unlink` stops
-it, leaving the playlist there. A push of it is not in `musicman undo`.
+it, leaving the playlist there. `musicman undo` reverses a push of it: the tracks it added go, the ones it
+removed come back at the end.
 
 In `smart.yml` such a playlist is a map:
 

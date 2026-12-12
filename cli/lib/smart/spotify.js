@@ -55,6 +55,7 @@ const planSmart = async ({ presets, config, find, client, random }) => {
             ? _.isEqual(_.sortBy(current), _.sortBy(plan.trackIds))
             : _.isEqual(current, plan.trackIds);
         plan.action = same ? 'none' : 'update';
+        plan.current = current;
       } else {
         names = names || _.map(await userPlaylists(client), ({ name }) => _.toLower(name));
         if (names.includes(_.toLower(preset.name))) {
@@ -92,7 +93,9 @@ const pushSmart = async ({ plans, client, onCreated = () => {} }) => {
           }));
           onCreated(plan.preset, playlistUrl(id));
         }
-        await replaceTracks(client, id, plan.trackIds);
+        await replaceTracks(client, id, plan.trackIds, {
+          record: { name: plan.preset.name, before: plan.current || [] }
+        });
         result = { ...plan, id };
       } catch (err) {
         result = { ...plan, action: 'error', error: err.message };

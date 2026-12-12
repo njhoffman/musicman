@@ -46,7 +46,7 @@ const saveTracks = async ({ client, name, trackIds, description }) => {
     throw new Error(`Spotify already has a playlist named '${name}'`);
   }
   const { id } = await ensurePlaylist(client, { name, description });
-  await replaceTracks(client, id, trackIds);
+  await replaceTracks(client, id, trackIds, { record: { name, before: [] } });
   return { id, count: trackIds.length };
 };
 

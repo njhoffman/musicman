@@ -61,7 +61,7 @@ const compressOld = directory => {
 const saveSnapshot = async (
   client,
   config,
-  { db = null, now = new Date(), onTarget = _.noop } = {}
+  { db = null, now = new Date(), onTarget = _.noop, playlists = [] } = {}
 ) => {
   const targets = [];
   const liked = await fetchLiked(client, config, { known: db && cachedSnapshot(db, likedId) });
@@ -74,7 +74,8 @@ const saveSnapshot = async (
   });
   onTarget(likedId, likedRows.length);
 
-  for (const id of _.uniq(_.map(playlistTargets(config), 'id'))) {
+  // playlists is more to save (undo: the smart and saved playlists a run changed)
+  for (const id of _.uniq([..._.map(playlistTargets(config), 'id'), ...playlists])) {
     const playlist = await client.get(`/playlists/${id}?fields=name,snapshot_id`);
     const cached = db && playlist.snapshot_id && playlist.snapshot_id === cachedSnapshot(db, id);
     const tracks = cached

@@ -11,6 +11,7 @@ const { updateDatabase } = require('../db/update.js');
 const { rewriteTags, updateTags } = require('../metadata/write.js');
 const { pushPlan } = require('../sync/push.js');
 const { saveSnapshot } = require('../sync/snapshot.js');
+const { replaceTracks } = require('../spotify/shuffle.js');
 const {
   beginJournal,
   endJournal,
@@ -562,6 +563,33 @@ describe('Undo History', () => {
           'track_id'
         )
       ).to.deep.equal(['x', 'z']);
+    });
+
+    it('should reverse a rewrite of a playlist sync does not keep, such as a smart one', async () => {
+      const smart = '3smart000000000000000000';
+      const client = fakeClient();
+      begin('smart', 'smart');
+      await replaceTracks(client, smart, ['z', 'w'], {
+        record: { name: 'study', before: ['x', 'y', 'z'] }
+      });
+      // the shuffle playlist is rewritten without a record
+      await replaceTracks(client, '4shuffle0000000000000000', ['q']);
+      endJournal();
+      spotify.playlist = ['z', 'w'];
+      expect(run('smart')).to.include({ spotify: 3 });
+      const { spotify: result } = await applyUndo({
+        db,
+        config,
+        client,
+        plan: planUndo(db, run('smart'))
+      });
+      expect(_.map(result.removed, 'trackId')).to.deep.equal(['w']);
+      expect(_.map(result.added, 'trackId')).to.have.members(['x', 'y']);
+      expect(spotify.playlist).to.have.members(['x', 'y', 'z']);
+      // cached, not counted as synced
+      expect(
+        db.prepare('SELECT count(*) AS n FROM spotify_synced WHERE playlist_id = ?').get(smart).n
+      ).to.equal(0);
     });
 
     it('should leave tracks alone that are already as they were before the run', async () => {

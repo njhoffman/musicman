@@ -11,7 +11,7 @@ const { noteSnapshot } = require('../sync/cache.js');
 const { recordChange } = require('../sync/song.js');
 const { likedBatch, playlistBatch, playlistRequest, uri } = require('../sync/push.js');
 const { readSnapshot, saveSnapshot } = require('../sync/snapshot.js');
-const { likedId } = require('../sync/targets.js');
+const { likedId, playlistTargets } = require('../sync/targets.js');
 const {
   frameMap,
   hashValue,
@@ -370,7 +370,10 @@ const undoSpotify = async ({ db, config, client, plan }) => {
   if (plan.spotify.length === 0) {
     return result;
   }
-  const saved = await saveSnapshot(client, config, { db });
+  const playlists = _.without(_.uniq(_.map(plan.spotify, 'targetId')), likedId);
+  const saved = await saveSnapshot(client, config, { db, playlists });
+  // only sync's own targets count as synced; a smart or saved playlist is cached, not synced
+  const synced = new Set([likedId, ..._.map(playlistTargets(config), 'id')]);
   result.snapshot = saved.file;
   const current = snapshotTracks(saved.file);
   const before = snapshotTracks(plan.run.snapshot) || {};
@@ -402,7 +405,9 @@ const undoSpotify = async ({ db, config, client, plan }) => {
     // cache as Spotify has it (as push does)
     const recorded = (trackIds, action, snapshotId) => {
       transaction(db, () => {
-        trackIds.forEach(trackId => recordChange(db, { targetId, trackId, action }));
+        trackIds.forEach(trackId =>
+          recordChange(db, { targetId, trackId, action, synced: synced.has(targetId) })
+        );
         if (snapshotId) {
           noteSnapshot(db, targetId, snapshotId);
         }

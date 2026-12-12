@@ -123,9 +123,11 @@ const itemsRequest = async (client, method, id, body) => {
 
 /**
  * Replaces a playlist's tracks with trackIds in this order: the first batch replaces everything, the
- * rest are appended in order. An empty list empties the playlist.
+ * rest are appended in order. An empty list empties the playlist. record ({ name, before: the track ids
+ * it held }) journals the tracks added and removed for musicman undo; the shuffle playlist, rewritten
+ * on every shuffle, is not.
  */
-const replaceTracks = async (client, id, trackIds, { onProgress = _.noop } = {}) => {
+const replaceTracks = async (client, id, trackIds, { onProgress = _.noop, record = null } = {}) => {
   const uris = _.map(trackIds, trackId => `spotify:track:${trackId}`);
   const [first = [], ...rest] = _.chunk(uris, writeBatch);
   await itemsRequest(client, 'PUT', id, { uris: first });
@@ -135,6 +137,17 @@ const replaceTracks = async (client, id, trackIds, { onProgress = _.noop } = {})
     await itemsRequest(client, 'POST', id, { uris: batch });
     done += batch.length;
     onProgress({ done, total: uris.length });
+  }
+  if (record) {
+    // required here: the journal opens the library database
+    const { recordSpotify } = require('../history/journal.js');
+    const target = { id, name: record.name };
+    recordSpotify({ target, action: 'remove', trackIds: _.difference(record.before, trackIds) });
+    recordSpotify({
+      target,
+      action: 'add',
+      trackIds: _.difference(_.uniq(trackIds), record.before)
+    });
   }
 };
 

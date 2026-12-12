@@ -900,9 +900,11 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **Play a named playlist from the command line.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:41) the menu's playlist button
       (1.144.0) has no CLI twin: `musicman player playlist NAME` (MPD or Spotify, completed from both lists,
       `--fzf` to pick) through the same `playlistService`.
-- [ ] **Undo for the other Spotify writes.** (p2) [feature] (added 2026-12-12) `smart push`, `save --spotify`, `charts
+- [x] **Undo for the other Spotify writes.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:54) `smart push`, `save --spotify`, `charts
       --spotify`, `recommend save`/`add`/`rm` leave no undoable run (README says so for smart push). Journal
       them through `recordSpotify` like push, so `undo` can reverse a wrong playlist write.
+      Found: `recommend save` already recorded its adds, and `recommend add`/`rm` only change the local
+      list; `player add --to` did not record and does now.
 - [ ] **Dependabot alerts.** (p2) [chore] (added 2026-12-12) GitHub reports 26 vulnerable dependencies on master (1
       critical, 7 high, 15 moderate, 3 low). Check which are reachable (runtime vs dev, the ui server), update
       or override them, and run the full suite.

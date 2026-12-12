@@ -16,6 +16,8 @@ All notable changes to this project are documented in this file. The format is b
 - `musicman triage [FILTER ...]` plays the unrated songs in random order in MPD as a side trip and opens the
   menu: each starts 30% in, a rating (or a genre for a song rated already) moves on to the next, and the
   status counts the songs left
+- `musicman undo` reverses `smart push`, `save --spotify`, `charts --spotify` and `player add --to`: the
+  tracks they added go and the ones they removed come back
 
 ## [1.144.1] - 2026-12-12
 

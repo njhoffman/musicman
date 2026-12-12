@@ -49,7 +49,9 @@ const triageCommand = async ({
   const terms = ['rating:', ...(options.terms || [])];
   if (switches.dryRun) {
     const songs = await find({ terms, config });
-    logger.info(`${songs.length} unrated songs match: musicman triage ${terms.slice(1).join(' ')}`);
+    logger.info(
+      `${songs.length} unrated songs match: ${['musicman triage', ...terms.slice(1)].join(' ')}`
+    );
     return { songs: songs.length };
   }
   const result = await play({

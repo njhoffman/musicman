@@ -33,6 +33,7 @@ const { detourKey, readDetour } = require('../player/detour.js');
 const { clock } = require('../menu/menu.js');
 const { emitFormatted, songColumns, songOneline, songRecords } = require('../output/emit.js');
 const { pickWithFzf, previewCommand } = require('../output/fzf.js');
+const { recordSpotify } = require('../history/journal.js');
 const { configuredPlaylists, namedPlaylist } = require('../player/playlists.js');
 const {
   choosePlayer,
@@ -438,6 +439,7 @@ const addToPlaylist = async ({ name, songs, client, openDb = null }) => {
       id,
       _.map(batch, trackId => ({ uri: `spotify:track:${trackId}` }))
     );
+    recordSpotify({ target: { id, name }, action: 'add', trackIds: batch });
     const db = openDb ? openDb() : null;
     if (db) {
       try {

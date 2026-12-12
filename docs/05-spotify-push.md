@@ -108,6 +108,10 @@ their old position (from the snapshot taken before the push). Verified 2026-11-0
 to position 58 of 280. The tags are not touched, so the next push adds the removed adds again unless the
 tags change.
 
+The other Spotify writes are runs `musicman undo` reverses the same way, with the tracks put back at the end:
+`smart push`, `save --spotify`, `charts --spotify` (the tracks of the playlist they made; the empty playlist
+stays), and `player add --to`. The shuffle playlist, rewritten on every `musicman shuffle`, is not recorded.
+
 ## Immediate push from the menu
 
 The rofi menu (`07-menu.md`) pushes one song's tag change right away (`pushSong`, `lib/sync/song.js`) instead
