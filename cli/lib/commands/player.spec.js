@@ -196,6 +196,20 @@ describe('Player command', () => {
       ]);
     });
 
+    it('should show shuffle as set once the app shows it, not the state before', async () => {
+      const spotify = fakePlayer('spotify', 'playing');
+      const states = [true, true, true, false];
+      const read = spotify.state;
+      spotify.state = async () => ({
+        ...(await read()),
+        shuffle: states.length > 1 ? states.shift() : states[0]
+      });
+      const { result } = await runWith(['spotify', 'shuffle', 'off'], [spotify]);
+      expect(spotify.calls).to.deep.equal([['shuffle', 'off']]);
+      expect(result).to.include({ source: 'spotify', action: 'shuffle' });
+      expect(states).to.deep.equal([false]);
+    });
+
     it('should show the status without sending anything, and fail when nothing runs', async () => {
       const mpd = fakePlayer('mpd', 'stopped');
       const { result } = await runWith([], [fakePlayer('spotify', null), mpd]);

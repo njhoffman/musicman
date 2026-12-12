@@ -2,7 +2,7 @@ const _ = require('lodash');
 
 const helpText = require('./helpText.js');
 const { outputFormat } = require('../output/formats.js');
-const { nextRepeat, repeatCycle, spotifyPlayer } = require('../player/players.js');
+const { nextRepeat, repeatCycle, settledState, spotifyPlayer } = require('../player/players.js');
 const { describeQueue, spotifyQueue } = require('../spotify/queue.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { reportErrors } = require('./common.js');
@@ -36,6 +36,17 @@ const parseSettings = terms => {
   return settings;
 };
 
+// what the state should show once the settings are done, from the state before them
+const expectedState = (before, settings) =>
+  _.reduce(
+    settings,
+    (state, { setting, mode }) =>
+      setting === 'shuffle'
+        ? { ...state, shuffle: mode === 'toggle' ? !state.shuffle : mode === 'on' }
+        : { ...state, repeat: mode === 'next' ? nextRepeat(state.repeat) : mode },
+    { shuffle: before.shuffle, repeat: before.repeat }
+  );
+
 const describeState = ({ shuffle, repeat }) =>
   `shuffle ${shuffle === null ? 'unknown' : shuffle ? 'on' : 'off'}, repeat ${repeat || 'unknown'}`;
 
@@ -68,7 +79,8 @@ const spotifyCommand = async ({
   env = process.env,
   player = spotifyPlayer(),
   client,
-  out = process.stdout
+  out = process.stdout,
+  settle
 }) => {
   const terms = options.terms || [];
   if (_.toLower(terms[0]) === 'queue') {
@@ -89,7 +101,10 @@ const spotifyCommand = async ({
       await player.repeat(mode === 'next' ? nextRepeat(before.repeat) : mode);
     }
   }
-  const after = settings.length > 0 ? await player.state() : before;
+  const after =
+    settings.length > 0
+      ? await settledState(player, expectedState(before, settings), settle)
+      : before;
   logger.info(`Spotify: ${describeState(after)}`);
   return { shuffle: after.shuffle, repeat: after.repeat };
 };

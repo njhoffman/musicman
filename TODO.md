@@ -508,11 +508,11 @@ Reviewed: 2026-12-12
       (needs a watcher), or queue the next tracks from the notify daemon. Done: the daemon queues the next
       track as the last listed one starts, then moves playback to the playlist there (`notify/shuffleHandoff.js`).
       It follows Spotify through MPRIS, so only while the desktop app runs (also when it mirrors the phone).
-- [ ] **See a shuffle continue past its list.** (p3) [test] (added 2026-11-03) the daemon's handoff (queue the next track, then move to
+- [~] **See a shuffle continue past its list.** (p3) [test] (added 2026-11-03) the daemon's handoff (queue the next track, then move to
       the playlist) has run only in specs. Set `shuffle.listSize` to 3 or so (1.77.0), shuffle, and listen past
       the third track, once with the desktop app and once on the phone with the app closed
       (`journalctl --user -u musicman-notify` logs a failure).
-- [ ] **Smart Shuffle: remember it, and say which songs it adds.** (p2) [feature] (added 2026-12-12) Spotify's
+- [~] **Smart Shuffle: remember it, and say which songs it adds.** (p2) [feature] (added 2026-12-12) Spotify's
       Smart Shuffle adds recommendations to the playlist playing, and `status` showed them as from the reshuffled
       Liked Songs (2026-12-12: Evalyn "Blue Honey", not liked). Neither the Web API nor MPRIS can turn Smart Shuffle
       on (the API's shuffle is on or off, and off ends Smart Shuffle); `GET /me/player` is said to carry a
@@ -525,7 +525,7 @@ Reviewed: 2026-12-12
       in the app (not Smart Shuffle) still gets a warning: the order musicman wrote is lost. The shuffle order is
       not kept in `meta` now (only the playlist id and source), so telling the added tracks apart needs the
       playlist's track ids.
-- [ ] **`spotify shuffle off` prints the state from before.** (p3) [bug] (added 2026-12-12) it reads the state again
+- [x] **`spotify shuffle off` prints the state from before.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 06:47) it reads the state again
       after the change through MPRIS, which the app has not updated yet: "shuffle on" printed right after
       turning it off. Wait for the change to show (a short poll), or print the mode set.
 - [x] **Continue shuffles played on the phone alone.** (p3) [feature] (done 2026-11-03 15:07) the handoff follows Spotify through MPRIS, so
@@ -691,7 +691,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       scoped to it, a `musicman-sync` profile on both hosts.
       Done 2026-11-21 on charon (paid plan): bucket `musicman-sync` in us-east-2, IAM user `musicman-sync`;
       minerva's profile is copied with "Set up minerva".
-- [ ] **`sync --hosts`: pull, apply, push.** (p2) [feature] (added 2026-11-14) the `log/<host>/` batches and `hosts/<host>.json`
+- [~] **`sync --hosts`: pull, apply, push.** (p2) [feature] (added 2026-11-14) the `log/<host>/` batches and `hosts/<host>.json`
       position (doc "S3 layout"), applying entries through the edit path as a `sync --hosts` run, conflicts as
       in the doc (newest wins per field, multi value adds and removes merge, pending entries for unknown
       songs), `--status`, `--dry-run`, `--init`; the `hostSync` config block.

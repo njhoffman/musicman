@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `musicman spotify shuffle off` and `musicman player spotify shuffle off` print the state they set: they read the app's state again until it shows the change (it lags a moment behind), where they printed "shuffle on" right after turning it off.
+
 ## [1.152.0] - 2026-12-12
 
 ### Added

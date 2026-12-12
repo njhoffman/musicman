@@ -44,6 +44,7 @@ const {
   mpdShuffleModes,
   nextRepeat,
   repeatCycle,
+  settledState,
   spotifyConnectPlayer,
   spotifyPlayer
 } = require('../player/players.js');
@@ -905,7 +906,19 @@ const playerCommand = async ({
     const { relative, absolute } = parseVolume(args[0]);
     await (_.isNil(relative) ? player.setVolume(absolute) : player.volume(relative));
   } else if (action === 'shuffle') {
-    await player.shuffle(_.toLower(args[0]));
+    const mode = _.toLower(args[0]);
+    await player.shuffle(mode);
+    // the app shows the change through MPRIS some moments later: read until it does
+    const shuffle = { on: true, off: false, toggle: !status.shuffle }[mode];
+    if (_.isBoolean(shuffle)) {
+      const after = await settledState(
+        player,
+        { shuffle },
+        { wait: ms => wait(Math.min(ms, settle)) }
+      );
+      logger.info(describeState(player, after));
+      return { source: player.source, action, state: after.state, track: after.track, result };
+    }
   } else if (action === 'repeat') {
     const mode = _.toLower(args[0]);
     const db = openDb();

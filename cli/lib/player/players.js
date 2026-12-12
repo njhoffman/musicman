@@ -683,7 +683,27 @@ const choosePlayer = async (
   return { active: pick, all: [...locals, ...remotes] };
 };
 
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * The state after a change: the app shows it through MPRIS some moments later, so it is read again until it
+ * does (tries times, every interval ms); then the settings asked for stand for what it still lags on.
+ */
+const settledState = async (
+  player,
+  expected,
+  { tries = 10, interval = 200, wait = pause } = {}
+) => {
+  let state = await player.state();
+  for (let i = 1; i < tries && !_.isMatch(state, expected); i += 1) {
+    await wait(interval);
+    state = await player.state();
+  }
+  return { ...state, ...expected };
+};
+
 module.exports = {
+  settledState,
   choosePlayer,
   mpdCommand,
   mpdPlayer,
