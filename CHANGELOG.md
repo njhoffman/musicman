@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.149.0] - 2026-12-12
+
 ### Added
 
 - `sync --reject PATH | FILTER ...` rejects the accepted Spotify matches of songs found wrong later, as
@@ -2717,7 +2719,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.148.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.149.0...HEAD
+[1.149.0]: https://github.com/njhoffman/musicman/compare/v1.148.0...v1.149.0
 [1.148.0]: https://github.com/njhoffman/musicman/compare/v1.147.0...v1.148.0
 [1.147.0]: https://github.com/njhoffman/musicman/compare/v1.146.0...v1.147.0
 [1.146.0]: https://github.com/njhoffman/musicman/compare/v1.145.0...v1.146.0
