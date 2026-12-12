@@ -34,6 +34,7 @@ const { clock } = require('../menu/menu.js');
 const { emitFormatted, songColumns, songOneline, songRecords } = require('../output/emit.js');
 const { pickWithFzf, previewCommand } = require('../output/fzf.js');
 const { recordSpotify } = require('../history/journal.js');
+const { writeJson } = require('../output/formats.js');
 const { configuredPlaylists, namedPlaylist } = require('../player/playlists.js');
 const {
   choosePlayer,
@@ -467,9 +468,13 @@ const addToPlaylist = async ({ name, songs, client, openDb = null }) => {
 };
 
 // the upcoming tracks: MPD's queue after the song playing, Spotify's (the Web API shows about 20)
-const listQueue = async ({ player, count, client }) => {
+const listQueue = async ({ player, count, client, json = false, out = process.stdout }) => {
   if (player.source === 'mpd') {
     const { length, current, tracks } = await player.queue(count);
+    if (json) {
+      writeJson({ source: 'mpd', length, current, tracks }, out);
+      return { source: 'mpd', length, tracks };
+    }
     logger.info(
       `MPD queue: ${plural(length, 'song')}${current ? `, at ${current}` : ''}${
         tracks.length ? '' : ', nothing after it'
@@ -490,6 +495,10 @@ const listQueue = async ({ player, count, client }) => {
     artist: _.map(item.artists, 'name').join(', '),
     duration: (item.duration_ms || 0) / 1000
   }));
+  if (json) {
+    writeJson({ source: 'spotify', tracks }, out);
+    return { source: 'spotify', tracks };
+  }
   logger.info(`Spotify queue: next ${plural(tracks.length, 'track')}`);
   _.each(tracks, (track, i) =>
     logger.info(
@@ -674,8 +683,13 @@ const checkSwitches = (action, args, switches) => {
     switches.return && switches.main && '--main forgets what --return would go back to',
     switches.peek && action !== 'back' && '--peek goes with back',
     switches.format &&
-      !(switches.peek || (action === 'playlist' && args.length === 0 && !switches.fzf)) &&
-      '--format goes with back --peek, or playlist without a name',
+      !(
+        switches.peek ||
+        ['status', 'queue'].includes(action) ||
+        (action === 'playlist' && args.length === 0 && !switches.fzf)
+      ) &&
+      '--format goes with status, queue, back --peek, or playlist without a name',
+    switches.format && switches.format !== 'json' && `--format takes json, not ${switches.format}`,
     switches.path && !switches.peek && '--path goes with back --peek',
     switches.files &&
       _.without(args, '-').length > 0 &&
@@ -863,7 +877,13 @@ const playerCommand = async ({
       });
     }
   } else if (action === 'queue') {
-    return listQueue({ player, count: Number(args[0]) || defaultQueueCount, client });
+    return listQueue({
+      player,
+      count: Number(args[0]) || defaultQueueCount,
+      client,
+      json: switches.format === 'json',
+      out
+    });
   } else if (action === 'seek') {
     const { relative, absolute } = parseSeek(args[0]);
     await (_.isNil(relative) ? player.seekTo(absolute) : player.seek(relative));
@@ -895,7 +915,11 @@ const playerCommand = async ({
     }
   }
   const after = action === 'status' ? status : await player.state();
-  logger.info(describeState(player, after));
+  if (action === 'status' && switches.format === 'json') {
+    writeJson({ source: player.source, name: player.name, ...after }, out);
+  } else {
+    logger.info(describeState(player, after));
+  }
   return { source: player.source, action, state: after.state, track: after.track, result };
 };
 

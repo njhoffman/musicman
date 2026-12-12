@@ -912,7 +912,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       minimatch) came through mocha and c8 only, and are overridden in pnpm-workspace.yaml.
 - [x] **`--dry-run` on the remaining writing commands.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:06) `save`, `playlist -w`,
       `history --put-back`, `smart save` and `rm`, `charts --spotify`, `db --compact` and `--readmit`.
-- [ ] **`--format json` on the remaining listings.** (p3) [feature] (added 2026-12-12) `undo --list`, `recommend list`,
+- [x] **`--format json` on the remaining listings.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:10) `undo --list`, `recommend list`,
       `discography` (and `--suggest`), `charts`, `db` stats and `--excluded`, `scrobble status`, `player
       queue` and `player status` (status bars and scripts read these). Give each its `formats` in helpText.
 - [ ] **Complete the remaining operands.** (p3) [feature] (added 2026-12-12) `db --restore NAME` (backup names),

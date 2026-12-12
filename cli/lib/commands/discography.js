@@ -25,6 +25,7 @@ const { createMusicBrainz, missingReleases } = require('../discography/releases.
 const { pickWithFzf } = require('../output/fzf.js');
 const { readBeetsConfig } = require('../spotify/beets.js');
 const logger = require('../utils/logger.js');
+const { wantsJson, writeJson } = require('../output/formats.js');
 
 const dim = text => chalk.hex('#777788')(text);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -127,10 +128,15 @@ const discographyCommand = async ({
   readBeets = readBeetsConfig,
   layouts = beetsLayouts,
   update = updateDatabase,
-  refreshMpd = updateFolder
+  refreshMpd = updateFolder,
+  out = process.stdout
 }) => {
   const switches = options.switches || {};
   const query = (options.terms || []).join(' ');
+  const json = wantsJson(switches, 'discography');
+  if (json && switches.fzf) {
+    throw new Error('--format json lists; --fzf picks to download');
+  }
   if (open === openLibrary && !fs.existsSync(config.db.path)) {
     throw new Error(`No library database at ${config.db.path}, run: musicman db --update`);
   }
@@ -146,6 +152,10 @@ const discographyCommand = async ({
       const limit = Number(switches.limit) > 0 ? Number(switches.limit) : Infinity;
       const every = singleArtists(db, layouts(config), songs);
       const suggestions = _.take(every, limit);
+      if (json) {
+        writeJson(suggestions, out);
+        return { suggestions };
+      }
       if (suggestions.length === 0) {
         logger.info('No artist has 2 singles or more');
         return { suggestions };
@@ -187,6 +197,10 @@ const discographyCommand = async ({
     }
     logger.progressDone();
     const total = `${plural(missing.length, 'release')} not in the library, by ${plural(_.uniqBy(missing, 'artistId').length, 'artist')}`;
+    if (json) {
+      writeJson(missing, out);
+      return { missing };
+    }
     if (missing.length === 0) {
       logger.info(query ? `Nothing by ${query} is missing` : 'Nothing is missing');
       return { missing };
@@ -251,7 +265,7 @@ module.exports = {
   name: 'discography',
   // the terms are an artist's name
   ownTerms: true,
-  switches: ['suggest', 'limit', 'ep', 'live', 'fzf', 'dry-run', 'refresh'],
+  switches: ['suggest', 'limit', 'ep', 'live', 'fzf', 'dry-run', 'refresh', 'format'],
   completes: ['artists'],
   func: reportErrors(discographyCommand),
   run: discographyCommand,

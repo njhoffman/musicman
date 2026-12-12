@@ -368,6 +368,20 @@ describe('Player command', () => {
       });
     });
 
+    it('should print the queue and the status as JSON with --format json, and refuse other formats', async () => {
+      const printed = [];
+      const out = { write: text => printed.push(JSON.parse(text)) };
+      const json = terms => ({ options: { terms, switches: { format: 'json' } }, out });
+      await runWith(['queue', '1'], [fakePlayer('mpd', 'playing')], json(['queue', '1']));
+      expect(printed[0]).to.deep.include({ source: 'mpd', length: 5 });
+      await runWith(['status'], [fakePlayer('mpd', 'playing')], json(['status']));
+      expect(printed[1]).to.include({ source: 'mpd', state: 'playing' });
+      const failed = await runWith(['status'], [fakePlayer('mpd', 'playing')], {
+        options: { terms: ['status'], switches: { format: 'csv' } }
+      }).catch(err => err.message);
+      expect(failed).to.match(/--format takes json/);
+    });
+
     it('should list the Spotify queue from the Web API', async () => {
       const { result } = await runWith(['queue'], [fakePlayer('spotify', 'playing')]);
       expect(result).to.deep.equal({

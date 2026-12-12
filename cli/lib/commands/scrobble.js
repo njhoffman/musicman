@@ -6,6 +6,7 @@ const lastfm = require('../scrobble/lastfm.js');
 const { playQueue } = require('../scrobble/scrobbler.js');
 const { openBrowser } = require('../spotify/login.js');
 const logger = require('../utils/logger.js');
+const { wantsJson, writeJson } = require('../output/formats.js');
 
 const dim = text => chalk.hex('#777788')(text);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -37,7 +38,8 @@ const scrobbleCommand = async ({
   api = lastfm,
   queue = playQueue(),
   open = openBrowser,
-  now = Date.now
+  now = Date.now,
+  out = process.stdout
 }) => {
   const [action, ...rest] = options.terms || [];
   if ((action && !['login', 'status'].includes(action)) || rest.length > 0) {
@@ -72,6 +74,11 @@ const scrobbleCommand = async ({
   const { enabled = true, mpd = true, spotify = 'local' } = _.get(config, 'scrobble') || {};
   const sources = _.compact([mpd ? 'MPD' : null, spotifyPlays[spotify]]);
   const waiting = queue.read().length;
+  if (wantsJson(options.switches, 'scrobble status')) {
+    const plays = await api.recentPlays(creds, recentCount);
+    writeJson({ user: creds.user, enabled: Boolean(enabled), sources, waiting, plays }, out);
+    return { user: creds.user, waiting, plays };
+  }
   logger.info(
     enabled && sources.length
       ? `Submitting to ${creds.user}: ${sources.join(' and ')}`
@@ -93,6 +100,7 @@ module.exports = {
   name: 'scrobble',
   ownTerms: true,
   words: ['status', 'login'],
+  switches: ['format'],
   func: reportErrors(scrobbleCommand),
   run: scrobbleCommand,
   defaultTarget,

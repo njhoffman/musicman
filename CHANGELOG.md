@@ -10,6 +10,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - `--dry-run` on `save`, `playlist -w`, `history --put-back`, `smart save` and `rm`, `charts --spotify`, `db
   --compact` and `db --readmit`: each says what it would change and changes nothing
+- `--format json` on `undo --list`, `recommend list`, `discography` (and `--suggest`), `charts`, `db` and
+  `db --excluded`, `scrobble status`, and `player status` and `queue`
 
 ## [1.145.0] - 2026-12-12
 

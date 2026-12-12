@@ -141,7 +141,24 @@ const formatSections = ({ format, title, sections, oneline, delimiter }) => {
   return format === 'csv' ? toCsv(flat, columns, delimiter) : _.map(flat, oneline).join('\n');
 };
 
+/**
+ * Whether a command that prints its own text or JSON (--format json) was asked for JSON; throws for the
+ * other formats, which it does not print. name is the command, for the message.
+ */
+const wantsJson = (switches = {}, name = 'this command') => {
+  const format = switches.format || 'default';
+  if (!['default', 'json'].includes(format)) {
+    throw new Error(`${name} prints default or json, not ${format}`);
+  }
+  return format === 'json';
+};
+
+// data as one line of JSON on out (stdout)
+const writeJson = (data, out = process.stdout) => out.write(`${JSON.stringify(data)}\n`);
+
 module.exports = {
+  wantsJson,
+  writeJson,
   formatRecords,
   formatSections,
   formats,

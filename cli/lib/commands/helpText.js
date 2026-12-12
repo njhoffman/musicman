@@ -111,6 +111,7 @@ module.exports = {
     seeAlso: ['musicman stats', 'musicman view']
   },
   db: {
+    formats: ['default', 'json'],
     description: 'Show, update, back up, compact or restore the library database',
     details:
       'Without switches it shows the stats of the database. --excluded and --readmit list and let back in the duplicate copies check took out of the library.',
@@ -137,7 +138,8 @@ module.exports = {
         'List the backups, or replace the database with the one named (the current one is saved first)',
       yes: 'With --restore, replace the database without asking',
       force: 'With --update, also remove the songs that are gone when they are most of the library',
-      'dry-run': 'With --compact or --readmit, show what would change'
+      'dry-run': 'With --compact or --readmit, show what would change',
+      format: 'Of the counts or --excluded, the output format (default, json; default: default)'
     },
     examples: [
       ['musicman db', 'Songs, ratings, size and the last update'],
@@ -254,6 +256,7 @@ module.exports = {
     seeAlso: ['musicman undo', 'musicman history']
   },
   undo: {
+    formats: ['default', 'json'],
     description: 'Undo the tag and Spotify changes of a recent run',
     usage: ['musicman undo [RUN_ID | latest] [switches]', 'musicman undo --list'],
     args: [
@@ -263,7 +266,8 @@ module.exports = {
     switchHelp: {
       list: 'List the recent runs whose changes can be undone',
       'dry-run': 'Show what would be undone without changing anything',
-      force: 'Also restore files changed since the run'
+      force: 'Also restore files changed since the run',
+      format: 'With --list, the output format (default, json; default: default)'
     },
     examples: [
       ['musicman undo --list', 'The runs that can be undone'],
@@ -464,7 +468,7 @@ module.exports = {
       fzf: 'Pick the songs to play or add, or the playlist to play, in fzf',
       peek: 'With back, print the back point without going back',
       path: 'With back --peek, print the file other programs read the back point from',
-      format: 'With back --peek or the playlist list, the output format (json)'
+      format: 'With status, queue, back --peek or the playlist list, the output format (json)'
     },
     examples: [
       ['musicman player toggle', 'Play or pause what plays'],
@@ -651,6 +655,7 @@ module.exports = {
     seeAlso: ['musicman charts', 'musicman analyze']
   },
   charts: {
+    formats: ['default', 'json'],
     description: "A country's top tracks on Musixmatch, the library's marked",
     usage: ['musicman charts [artists] [COUNTRY] [switches]'],
     commands: { artists: 'The chart of artists rather than songs' },
@@ -659,7 +664,8 @@ module.exports = {
       limit: 'How many to list, up to 100 (default: 50)',
       spotify: 'Save the tracks the library lacks as a new private Spotify playlist',
       yes: 'Save without asking first',
-      'dry-run': 'With --spotify, name the playlist without saving it'
+      'dry-run': 'With --spotify, name the playlist without saving it',
+      format: 'The output format (default, json; default: default)'
     },
     examples: [
       ['musicman charts', 'The US top tracks'],
@@ -669,6 +675,7 @@ module.exports = {
     seeAlso: ['musicman musixmatch', 'musicman recommend']
   },
   recommend: {
+    formats: ['default', 'json'],
     description: 'Add songs you may like to a Spotify playlist, and track them',
     details:
       'Finds songs like the one playing, those of a search, or of --playlist, --smart, --files, --genre or --queue. Each run is kept under a label, so the songs can be played, saved or shuffled by it later.',
@@ -704,7 +711,8 @@ module.exports = {
       limit: 'How many songs, up to 100 (default: 20)',
       to: 'The playlist to fill (default: Recommended, or recommend.playlist); with save, the one to copy to',
       label: 'A short description of the source (default: one made from it)',
-      'dry-run': 'List them without changing anything on Spotify'
+      'dry-run': 'List them without changing anything on Spotify',
+      format: 'With list, the output format (default, json; default: default)'
     },
     examples: [
       [
@@ -718,6 +726,7 @@ module.exports = {
     seeAlso: ['musicman shuffle', 'musicman smart', 'musicman discography']
   },
   discography: {
+    formats: ['default', 'json'],
     description: 'List the albums by an artist the library lacks, and download them',
     details:
       'Releases come from MusicBrainz; picked ones are downloaded from YouTube Music and imported unrated. Without an artist, every artist with an Artists folder.',
@@ -733,7 +742,8 @@ module.exports = {
       live: 'Live albums too',
       fzf: 'Pick some in fzf to download from YouTube Music and import unrated',
       'dry-run': 'With --fzf, look the picked ones up on YouTube Music without downloading',
-      refresh: 'Ask MusicBrainz again instead of using answers up to a week old'
+      refresh: 'Ask MusicBrainz again instead of using answers up to a week old',
+      format: 'Without --fzf, the output format (default, json; default: default)'
     },
     examples: [
       ['musicman discography Radiohead', 'The Radiohead albums the library lacks'],
@@ -745,10 +755,14 @@ module.exports = {
   scrobble: {
     description: 'Submit the songs played to Last.fm: log in, or show the account',
     details: 'The musicman-notify daemon submits the plays; this logs in and shows how it goes.',
-    usage: ['musicman scrobble [status | login]'],
+    formats: ['default', 'json'],
+    usage: ['musicman scrobble [status [--format=json] | login]'],
     commands: {
       status: 'Whether plays are submitted, and the last ones',
       login: 'Log in to Last.fm'
+    },
+    switchHelp: {
+      format: 'With status, the output format (default, json; default: default)'
     },
     examples: [
       ['musicman scrobble', 'The account and its last plays'],

@@ -36,6 +36,7 @@ const { playlistRequest, uri } = require('../sync/push.js');
 const { refreshPlaylist } = require('../sync/cache.js');
 const { cachedIn } = require('../sync/song.js');
 const { recordSpotify } = require('../history/journal.js');
+const { wantsJson, writeJson } = require('../output/formats.js');
 const { findPreset, readPresets, smartFile } = require('../smart/presets.js');
 const { smartSongs } = require('../smart/songs.js');
 const { bestCandidate, isLiveAlbum, searchQuery } = require('../spotify/match.js');
@@ -279,7 +280,7 @@ const onSpotify = async (client, song) => {
   return status === 'match' ? { ...song, ..._.omit(songsOf([track])[0], 'artist', 'title') } : null;
 };
 
-const listPlaylists = db => {
+const listPlaylists = (db, { json = false, out = process.stdout } = {}) => {
   const playlists = db.prepare('SELECT * FROM recommend_playlists ORDER BY kind DESC, name').all();
   const counts = _.mapValues(
     _.groupBy(
@@ -290,12 +291,31 @@ const listPlaylists = db => {
     ),
     '[0].count'
   );
+  const sources = listSources(db);
+  if (json) {
+    writeJson(
+      _.map(playlists, ({ id, name, kind, owned }) => ({
+        id,
+        name,
+        kind,
+        owned: Boolean(owned),
+        songs: counts[id] || 0,
+        labels: _.map(_.groupBy(_.filter(sources, { playlistId: id }), 'label'), (runs, label) => ({
+          label,
+          songs: _.sumBy(runs, 'songs'),
+          runs: runs.length,
+          last: _.first(runs).createdAt
+        }))
+      })),
+      out
+    );
+    return { playlists, sources };
+  }
   if (playlists.length === 0) {
     logger.info(
       'No playlists of recommendations yet: musicman recommend, or recommend add PLAYLIST'
     );
   }
-  const sources = listSources(db);
   _.each(playlists, ({ id, name, kind, owned }) => {
     logger.info(
       `${name}  ${dim(_.compact([plural(counts[id] || 0, 'song'), kind === kinds.added ? null : `musicman's ${kind}`, owned ? null : 'not yours, read only']).join(', '))}`
@@ -357,7 +377,7 @@ const recommendCommand = async ({
   const db = open();
   try {
     if (action === 'list') {
-      return listPlaylists(db);
+      return listPlaylists(db, { json: wantsJson(switches, 'recommend list') });
     }
     if (action === 'add' || action === 'rm') {
       const source = rest.join(' ');
@@ -513,7 +533,8 @@ module.exports = {
     'limit',
     'to',
     'label',
-    'dry-run'
+    'dry-run',
+    'format'
   ],
   completes: ['playlists', 'labels', 'filters'],
   words,

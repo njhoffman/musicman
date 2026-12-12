@@ -105,4 +105,13 @@ describe('Output Formats', () => {
       ).to.equal('Genres:Rock\nTags:artist');
     });
   });
+
+  it('should tell JSON from the default, and refuse what a command does not print', () => {
+    const { wantsJson } = require('./formats.js');
+    expect(wantsJson({})).to.be.false;
+    expect(wantsJson({ format: 'json' })).to.be.true;
+    expect(() => wantsJson({ format: 'csv' }, 'undo --list')).to.throw(
+      'undo --list prints default or json, not csv'
+    );
+  });
 });

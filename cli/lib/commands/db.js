@@ -12,6 +12,7 @@ const { pickWithFzf } = require('../output/fzf.js');
 const { renderColumns } = require('../output/render.js');
 const { confirm: confirmPrompt } = require('../utils/confirm.js');
 const logger = require('../utils/logger.js');
+const { wantsJson, writeJson } = require('../output/formats.js');
 const { noteMissing } = require('../discography/summary.js');
 const { runningRuns, runsDirectory } = require('../utils/runs.js');
 
@@ -253,7 +254,8 @@ const dbCommand = async ({
   config,
   pick = process.stdin.isTTY ? pickWithFzf : null,
   confirm = confirmPrompt,
-  running = () => runningRuns(runsDirectory(config))
+  running = () => runningRuns(runsDirectory(config)),
+  out = process.stdout
 }) => {
   // before the database is opened: opening it migrates the database being replaced
   if (options.switches.restore) {
@@ -270,6 +272,15 @@ const dbCommand = async ({
       process.exitCode = 1;
       return false;
     }
+  }
+  const json = wantsJson(options.switches, 'db');
+  if (
+    json &&
+    _.some(['update', 'backup', 'compact', 'readmit', 'restore'], name => options.switches[name])
+  ) {
+    logger.error('--format json goes with db alone or db --excluded');
+    process.exitCode = 1;
+    return false;
   }
   if (options.switches.dryRun && !options.switches.compact && !options.switches.readmit) {
     logger.error('--dry-run goes with --compact or --readmit');
@@ -292,6 +303,11 @@ const dbCommand = async ({
       return { backup, stats: getStats(db, config.db.path) };
     }
     if (options.switches.excluded) {
+      if (json) {
+        const rows = _.map(excludedSongs(db), withFile(path.resolve(config.mpd.baseDirectory)));
+        writeJson(rows, out);
+        return { excluded: rows };
+      }
       return { excluded: listExcluded(db, { config }) };
     }
     if (options.switches.compact) {
@@ -337,6 +353,10 @@ const dbCommand = async ({
       return { summary, stats: getStats(db, config.db.path) };
     }
     const stats = getStats(db, config.db.path);
+    if (json) {
+      writeJson(stats, out);
+      return { stats };
+    }
     outputDbStats(stats);
     const missing = await noteMissing(db, config);
     return { stats, ...(missing ? { missing } : {}) };
@@ -359,7 +379,8 @@ module.exports = {
     'restore',
     'yes',
     'force',
-    'dry-run'
+    'dry-run',
+    'format'
   ],
   completes: ['paths'],
   func: dbCommand,

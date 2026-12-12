@@ -28,6 +28,26 @@ describe('scrobble command', () => {
     expect(await call([])).to.include({ user: 'me', waiting: 2 });
   });
 
+  it('should print the status as JSON with --format json', async () => {
+    const printed = [];
+    await run({
+      options: { terms: ['status'], switches: { format: 'json' } },
+      config: {},
+      api,
+      queue: { read: () => [1] },
+      out: { write: text => printed.push(JSON.parse(text)) }
+    });
+    expect(printed).to.deep.equal([
+      {
+        user: 'me',
+        enabled: true,
+        sources: ['MPD', printed[0].sources[1]],
+        waiting: 1,
+        plays: [{ artist: 'A', title: 'B', at: null }]
+      }
+    ]);
+  });
+
   it('should log in and save the session', async () => {
     const open = sinon.spy();
     await call(['login'], { open });

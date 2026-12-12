@@ -10,6 +10,7 @@ const { applyUndo, findHistoryRun, listHistory, planUndo } = require('../history
 const { openLibrary } = require('../db/index.js');
 const { dim } = require('../output/emit.js');
 const logger = require('../utils/logger.js');
+const { wantsJson, writeJson } = require('../output/formats.js');
 
 const runLine = run =>
   [
@@ -122,14 +123,20 @@ const undoCommand = async ({
   env = process.env,
   fetchImpl,
   client: givenClient,
-  file = tokenPath(env)
+  file = tokenPath(env),
+  out = process.stdout
 }) => {
   const { switches = {} } = options;
   const term = _.first(options.terms || []);
+  const json = wantsJson(switches, 'undo --list');
   const db = openLibrary(config);
   try {
     const runs = listHistory(db);
     if (!term || switches.list) {
+      if (json) {
+        writeJson(runs, out);
+        return { runs };
+      }
       if (runs.length === 0) {
         logger.info('No recorded changes to undo yet');
       } else {
@@ -225,7 +232,7 @@ const defaultTarget = baseDirectory => baseDirectory;
 
 module.exports = {
   name: 'undo',
-  switches: ['list', 'dry-run', 'force'],
+  switches: ['list', 'dry-run', 'force', 'format'],
   completes: ['runs'],
   words: ['latest'],
   func: undoCommand,

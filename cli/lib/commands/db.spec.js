@@ -1,3 +1,4 @@
+const _ = require('lodash');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -71,6 +72,18 @@ describe('db command: excluded songs', () => {
       [comp, true],
       [other, false]
     ]);
+  });
+
+  it('should print the exclusions and the counts as JSON, and readmit nothing with --dry-run', async () => {
+    const printed = [];
+    const out = { write: text => printed.push(JSON.parse(text)) };
+    await run({ excluded: true, format: 'json' }, undefined, { out });
+    expect(_.map(printed[0], 'path')).to.have.members([comp, other]);
+    await run({ format: 'json' }, undefined, { out });
+    expect(printed[1]).to.include.keys('songs', 'rated', 'size');
+    const { readmitted } = await run({ readmit: true, dryRun: true }, abs(comp));
+    expect(readmitted).to.be.empty;
+    expect(songPaths()).not.to.include(comp);
   });
 
   it('should readmit a file: no longer excluded, back in the database, recorded for undo', async () => {

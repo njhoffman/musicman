@@ -10,6 +10,7 @@ const { saveTracks } = require('../player/saveQueue.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { confirm: confirmPrompt } = require('../utils/confirm.js');
 const logger = require('../utils/logger.js');
+const { wantsJson, writeJson } = require('../output/formats.js');
 
 const defaultCountry = 'us';
 const defaultLimit = 50;
@@ -40,9 +41,14 @@ const chartsCommand = async ({
   open = openDb(config),
   spotify = lazyUserClient(config, env),
   confirm = confirmPrompt,
-  now = () => new Date()
+  now = () => new Date(),
+  out = process.stdout
 }) => {
   const switches = options.switches || {};
+  const json = wantsJson(switches, 'charts');
+  if (json && switches.spotify) {
+    throw new Error('--format json lists the chart; --spotify saves it');
+  }
   const [artists, others] = _.partition(options.terms, term => _.toLower(term) === 'artists');
   const [given = defaultCountry, ...more] = others;
   if (more.length > 0 || !/^([a-z]{2}|xw)$/i.test(given)) {
@@ -62,6 +68,10 @@ const chartsCommand = async ({
   try {
     if (artists.length > 0) {
       const top = await chartArtists({ client, db, country, limit });
+      if (json) {
+        writeJson(top, out);
+        return { artists: top };
+      }
       _.each(top, ({ rank, artist, songs }) =>
         logger.info(
           `${`${rank}`.padStart(3)}  ${songs ? own(artist) : artist}${songs ? `  ${dim(plural(songs, 'song'))}` : ''}`
@@ -70,6 +80,17 @@ const chartsCommand = async ({
       return { artists: top };
     }
     const tracks = await chartTracks({ client, db, country, limit });
+    if (json) {
+      // the library song as its path and rating
+      writeJson(
+        _.map(tracks, ({ song, ...track }) => ({
+          ...track,
+          song: song ? _.pick(song, ['path', 'rating']) : null
+        })),
+        out
+      );
+      return { tracks };
+    }
     _.each(tracks, ({ rank, artist, title, song }) =>
       logger.info(
         `${`${rank}`.padStart(3)}  ${song ? own(`${artist} - ${title}`) : `${artist} - ${title}`}${song ? `  ${dim(song.rating ? `rated ${song.rating}` : 'in the library')}` : ''}`
@@ -117,7 +138,7 @@ module.exports = {
   name: 'charts',
   // the terms are a country and the word artists
   ownTerms: true,
-  switches: ['limit', 'spotify', 'yes', 'dry-run'],
+  switches: ['limit', 'spotify', 'yes', 'dry-run', 'format'],
   words: ['artists'],
   func: reportErrors(chartsCommand),
   run: chartsCommand,
