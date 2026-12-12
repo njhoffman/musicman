@@ -810,6 +810,45 @@ module.exports = {
     ],
     seeAlso: ['musicman youtube', 'musicman recommend']
   },
+  artists: {
+    formats: ['default', 'json'],
+    description: 'Pictures of artists for sleeve and backdrop: fetch, list, ban',
+    details:
+      "Portraits and wide backgrounds from the artist's own folder (artist.jpg, fanart.jpg, extrafanart/), TheAudioDB and Spotify, kept under ~/.local/share/musicman/artists. Without a word, how many artists were looked up.",
+    usage: [
+      'musicman artists',
+      'musicman artists pictures ARTIST [--refresh] [--format=json]',
+      'musicman artists fetch [--limit=N] [--refresh] [--dry-run]',
+      'musicman artists ban | unban PICTURE ...',
+      'musicman artists add ARTIST FILE ... [--kind=KIND] [--dry-run]'
+    ],
+    commands: {
+      pictures: "An artist's pictures, looked up first when they never were",
+      fetch: 'Look up the pictures of the library artists not looked up yet',
+      ban: 'Never use these pictures, even after another fetch',
+      unban: 'Use banned pictures again',
+      add: 'Keep picture files of your own for an artist'
+    },
+    args: [
+      ['ARTIST', 'A name, a Spotify artist id or address, or a MusicBrainz id'],
+      ['PICTURE ...', 'The numbers artist pictures lists'],
+      ['FILE ...', 'JPEG, PNG or WebP pictures']
+    ],
+    switchHelp: {
+      limit: 'With fetch, look up the first N artists only',
+      refresh: 'Look up again artists looked up before',
+      'dry-run': 'With fetch, how many artists and how long; with add, check the files only',
+      kind: 'With add, portrait or background (default: by their shape)',
+      format: 'With pictures, the output format (default, json; default: default)'
+    },
+    examples: [
+      ['musicman artists pictures Radiohead', 'The Radiohead pictures, fetched when needed'],
+      ['musicman artists fetch -n', 'How many library artists and how long'],
+      ['musicman artists ban 112 113', 'Never show those two pictures'],
+      ['musicman artists add Portishead ~/Pictures/portishead.jpg', 'Add a picture of your own']
+    ],
+    seeAlso: ['musicman discography', 'musicman sync']
+  },
   scrobble: {
     description: 'Submit the songs played to Last.fm: log in, or show the account',
     details: 'The musicman-notify daemon submits the plays; this logs in and shows how it goes.',

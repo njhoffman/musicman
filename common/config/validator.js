@@ -188,6 +188,14 @@ const configSchema = {
       perDay: { type: 'number', min: 1, required: false }
     }
   },
+  artistPictures: {
+    type: 'object',
+    required: false,
+    properties: {
+      directory: { type: 'string', required: false },
+      theaudiodbKey: { type: 'string', required: false }
+    }
+  },
   analyze: {
     type: 'object',
     properties: {

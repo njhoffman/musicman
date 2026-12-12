@@ -52,6 +52,7 @@ const completionModel = ({
     format: { words: formats },
     fields: { words: fieldNames, separator: ',' },
     repeat: { words: ['off', 'playlist', 'track'] },
+    kind: { words: ['portrait', 'background'] },
     checks: { words: checkNames, separator: ',' },
     order: {
       words: _.flatMap(orderNames, name => (oneWay.includes(name) ? [name] : [name, `-${name}`]))

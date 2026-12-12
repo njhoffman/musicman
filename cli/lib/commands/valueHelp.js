@@ -41,6 +41,10 @@ const valueHelp = {
     playlist: 'Repeat the songs',
     track: 'Repeat the song playing'
   },
+  kind: {
+    portrait: 'Placed like an album cover',
+    background: 'Wide, about 16:9, for full-screen looks'
+  },
   order: {
     ...orderHelp,
     ..._.mapKeys(reversed, (text, name) => `-${name}`),

@@ -208,13 +208,13 @@ Reviewed: 2026-12-12
       the default image. `spotifyCovers` and `rejectReview` (`cli/lib/sync/match.js:201`, `:833`) do the
       same per match. Fix: `NodeId3.read(readTagBuffer(file), { include: ['APIC'] })`, with null for a file
       without a tag.
-- [ ] **Artist pictures, several per artist, for sleeve and backdrop.** (p2) [feature] (added 2026-12-12) presets that show
+- [x] **Artist pictures, several per artist, for sleeve and backdrop.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 15:19) presets that show
       the artist instead of the album cover, or beside it, with a picture picked at random from several. musicman
       owns the pictures, as it does covers: a picture belongs to the artist, not the song, so fetching it on every
       song load would need a cache keyed by artist (names, aliases, featured artists), which is library work.
       Decided 2026-12-12 (with backdrop's session):
       - Both library artists and Spotify-only ones: a batch fetch for the library (a `check`, or a step of
-        `sync`), and an on-demand command (e.g. `musicman artist pictures NAME --json`) that answers from the
+        `sync`), and an on-demand command (e.g. `musicman artists pictures NAME --json`) that answers from the
         cache or fetches now, for an artist playing from Spotify that the library does not have. The next song
         by that artist finds them cached.
       - Both kinds: wide backgrounds (16:9, for full-screen looks and maybe backdrop wallpapers) and portraits
@@ -232,6 +232,17 @@ Reviewed: 2026-12-12
       like the cover's, and its page gets looks for it (e.g. `background: artist`, the artist behind the cover);
       backdrop's presets choose those looks, and its automatic preset can prefer the artist picture when the cover
       is missing or poor.
+      Decided 2026-12-12 before building: fanart.tv left out until there is a key (below); the index in the database
+      (`artists`, `artist_pictures`, the `artist_picture_files` view) rather than an index.json; the library
+      fetch its own command (`musicman artists fetch`), not a step of sync; the MusicBrainz id of a Spotify-only
+      artist from MusicBrainz's link to its Spotify page, not a name search. Done: `musicman artists` (pictures,
+      fetch, ban, unban, add), docs/16-artist-pictures.md, the contract section. sleeve's and backdrop's parts
+      go in their TODOs.
+- [ ] **fanart.tv as a source of artist pictures.** (p3) [feature] (added 2026-12-12) more pictures per artist and
+      1920x1080 backgrounds, by MusicBrainz id. Needs a project API key (registered by the user at fanart.tv, kept in
+      `~/.config/musicman/fanart.env` like the Last.fm one); a personal key shows newer pictures sooner. A source
+      in `cli/lib/artists/sources.js` beside TheAudioDB, left out without a key; `artist fetch --refresh` then
+      adds its pictures to artists looked up already.
 - [ ] **Generate artwork when none can be found.** (p3) [feature] (added 2026-11-01) for singles still without a cover, generate one
       (e.g. artist and title over a color derived from the grouping), clearly marked as generated so a real cover
       can replace it later.

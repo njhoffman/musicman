@@ -6,6 +6,17 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman artists`: pictures of artists for sleeve and backdrop, several per artist, portraits and wide backgrounds
+  (`docs/16-artist-pictures.md`). They come from the artist's own folder (`artist.jpg`, `fanart.jpg`, `extrafanart/`),
+  TheAudioDB (by MusicBrainz id, found from the Spotify id when the tags lack it) and Spotify, and are kept under
+  `~/.local/share/musicman/artists`. `artist fetch` looks up the library's artists (about an hour the first time),
+  `artist pictures ARTIST` answers for one, looking it up first when it never was (an artist playing from Spotify
+  that the library lacks), `artist ban` and `unban` take pictures out and back, `artist add` keeps files of your
+  own. Other programs read them through the `artist_picture_files` view (`docs/09-contract.md`); the database moves
+  to schema 22.
+
 ## [1.154.0] - 2026-12-12
 
 ### Added

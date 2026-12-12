@@ -40,6 +40,7 @@ const sources = [
   ['charts', () => require('./charts.js')],
   ['recommend', () => require('./recommend.js')],
   ['discography', () => require('./discography.js')],
+  ['artists', () => require('./artists.js')],
   ['scrobble', () => require('./scrobble.js')],
   ['report', () => require('./report.js')]
 ];

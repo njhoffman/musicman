@@ -26,6 +26,8 @@ describe('Database', () => {
         .map(({ name }) => name);
       expect(tables).to.deep.equal([
         'analysis_failures',
+        'artist_pictures',
+        'artists',
         'changes',
         'excluded_songs',
         'file_changes',

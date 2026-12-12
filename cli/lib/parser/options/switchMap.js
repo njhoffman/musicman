@@ -284,6 +284,17 @@ module.exports = {
       return { limit: optionList[i + 1] };
     }
   },
+  kind: {
+    description:
+      'artists add: what the pictures are, portrait or background (default: by their shape)',
+    alias: '-kd',
+    value: 'kind',
+    examples: ['--kind=background'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { kind: optionList[i + 1] };
+    }
+  },
   ep: {
     description: 'discography: EPs too',
     alias: '-ep',

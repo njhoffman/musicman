@@ -428,6 +428,63 @@ const pages = {
       ['musicman recommend label rm Gym', 'Take its songs off the playlist, forget it']
     ]
   },
+  'artists pictures': {
+    usage: ['musicman artists pictures ARTIST [--refresh] [--format=json]'],
+    details:
+      "Lists the artist's pictures with their numbers, kind, size and source, the banned ones marked. An artist never looked up (one playing from Spotify that the library lacks, say) is looked up first, which takes a few seconds; the next time the pictures are kept. A name the library lacks is looked for on Spotify.",
+    args: [['ARTIST', 'A name, a Spotify artist id or address, or a MusicBrainz id']],
+    switches: ['refresh', 'format'],
+    examples: [
+      ['musicman artists pictures Radiohead', 'The Radiohead pictures'],
+      [
+        'musicman artists pictures spotify:artist:4Z8W4fKeB5YxbusRsdQVPb --format=json',
+        'The same, as JSON, by Spotify id'
+      ]
+    ]
+  },
+  'artists fetch': {
+    usage: ['musicman artists fetch [--limit=N] [--refresh] [--dry-run]'],
+    details:
+      "Looks up every library artist not looked up yet, or whose lookup failed: its own folder's pictures, TheAudioDB by MusicBrainz id (from the tags, or from MusicBrainz by its Spotify id), and Spotify's photo. TheAudioDB answers 30 requests a minute, so the first run takes about an hour; stopped part way, the next goes on.",
+    switches: ['limit', 'refresh', 'dry-run'],
+    examples: [
+      ['musicman artists fetch -n', 'How many artists and how long'],
+      ['musicman artists fetch --limit=20', 'A trial on 20 artists'],
+      ['musicman artists fetch', 'Every artist not looked up yet']
+    ]
+  },
+  'artists ban': {
+    usage: ['musicman artists ban PICTURE ...'],
+    details:
+      'Takes pictures out of what sleeve and backdrop show. A banned picture is kept, so a later fetch does not bring it back; artist unban undoes it.',
+    args: [['PICTURE ...', 'The numbers artist pictures lists']],
+    examples: [['musicman artists ban 112 113', 'Never show those two pictures']],
+    seeAlso: ['musicman artists pictures', 'musicman artists unban']
+  },
+  'artists unban': {
+    usage: ['musicman artists unban PICTURE ...'],
+    details: 'Shows banned pictures again.',
+    args: [['PICTURE ...', 'The numbers artist pictures lists']],
+    examples: [['musicman artists unban 112', 'Show that picture again']],
+    seeAlso: ['musicman artists ban']
+  },
+  'artists add': {
+    usage: ['musicman artists add ARTIST FILE ... [--kind=KIND] [--dry-run]'],
+    details:
+      "Copies the files into the pictures folder and keeps them as the artist's, source manual. A picture at least half again as wide as high is a background, any other a portrait, unless --kind says. Quote an artist name of several words.",
+    args: [
+      ['ARTIST', 'A name, a Spotify artist id or address, or a MusicBrainz id'],
+      ['FILE ...', 'JPEG, PNG or WebP pictures']
+    ],
+    switches: ['kind', 'dry-run'],
+    examples: [
+      ['musicman artists add Portishead ~/Pictures/portishead.jpg', 'Add a picture of your own'],
+      [
+        'musicman artists add "Massive Attack" wide.jpg --kind=background',
+        'A background, whatever its shape'
+      ]
+    ]
+  },
   'scrobble status': {
     usage: ['musicman scrobble [status] [--format=json]'],
     details:

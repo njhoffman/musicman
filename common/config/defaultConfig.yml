@@ -237,6 +237,14 @@ hostSync:
 musixmatch:
   perDay: 1500
 
+# musicman artists: pictures of artists (portraits and wide backgrounds) for sleeve and backdrop, from the
+# artist's own folder (artist.jpg, fanart.jpg, extrafanart/), TheAudioDB and Spotify. directory defaults to
+# $XDG_DATA_HOME/musicman/artists; theaudiodbKey is TheAudioDB's free shared key (30 requests a minute)
+# unless you have one of your own
+artistPictures:
+  directory:
+  theaudiodbKey: '123'
+
 # Audio analysis of the library files with Essentia (musicman analyze, through uv): tempo and key fill TBPM
 # (bpm) and TKEY (key) only where empty; danceability (0 to about 3) and the mood probabilities (0 to 1, from
 # 90 seconds in the middle of each track) go to TXXX.es_<field>. Each worker is a process of its own,

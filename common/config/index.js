@@ -230,6 +230,11 @@ const buildConfig = ({
     config.spotify.artistImageDirectory = imageDirectory;
   }
 
+  const pictureDirectory = expandHome(_.get(config, 'artistPictures.directory'));
+  if (pictureDirectory) {
+    config.artistPictures.directory = pictureDirectory;
+  }
+
   const menuTheme = expandHome(_.get(config, 'menu.theme'));
   if (menuTheme) {
     config.menu.theme = menuTheme;

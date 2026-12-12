@@ -295,5 +295,42 @@ module.exports = [
     PRIMARY KEY (played_at, artist, title)
   );
   CREATE INDEX plays_mbid ON plays (mbid) WHERE mbid IS NOT NULL;
+  `,
+  // artist pictures (musicman artists): the artists looked up, by their MusicBrainz and Spotify ids or their
+  // name (name_key, compared without case or punctuation), when (checked_at) and how it went (status: found,
+  // none or failed); their pictures, each a portrait or a background, from the artist's own folder (file), by
+  // hand (manual), TheAudioDB or Spotify. A banned one is kept, so a later fetch does not bring it back.
+  // artist_picture_files is the contract's view (docs/09-contract.md): the pictures not banned.
+  `
+  CREATE TABLE artists (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    mbid TEXT UNIQUE,
+    spotify_id TEXT UNIQUE,
+    in_library INTEGER NOT NULL DEFAULT 0,
+    checked_at TEXT,
+    status TEXT,
+    error TEXT
+  );
+  CREATE INDEX artists_name_key ON artists (name_key);
+  CREATE TABLE artist_pictures (
+    id INTEGER PRIMARY KEY,
+    artist_id INTEGER NOT NULL REFERENCES artists (id),
+    kind TEXT NOT NULL,
+    source TEXT NOT NULL,
+    origin TEXT NOT NULL,
+    file TEXT NOT NULL,
+    width INTEGER,
+    height INTEGER,
+    banned INTEGER NOT NULL DEFAULT 0,
+    added_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (artist_id, origin)
+  );
+  CREATE VIEW artist_picture_files AS
+    SELECT p.id AS id, a.id AS artist_id, a.name AS artist, a.mbid AS mbid, a.spotify_id AS spotify_id,
+      p.kind AS kind, p.source AS source, p.file AS file, p.width AS width, p.height AS height
+    FROM artist_pictures p JOIN artists a ON a.id = p.artist_id
+    WHERE p.banned = 0;
   `
 ];

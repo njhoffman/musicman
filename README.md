@@ -27,6 +27,7 @@ musicman musixmatch                         # moods and themes of the songs' lyr
 musicman charts gb                          # a country's top tracks, those in the library marked
 musicman recommend mood:Mellow rating:4.5   # songs like these, added to the Spotify playlist Recommended
 musicman discography Radiohead --fzf        # albums the library lacks, picked ones downloaded
+musicman artists pictures Radiohead          # portraits and backgrounds of an artist, for sleeve and backdrop
 musicman ui                                 # the management page at http://127.0.0.1:6660/ (below)
 musicman scrobble                           # whether plays go to Last.fm, and the last ones
 musicman report                             # the week: rated, imported, tags, plays, Spotify, what waits
@@ -260,6 +261,7 @@ Configuration: defaults in `common/config/defaultConfig.yml`, your overrides in 
 | Recommended songs          | [docs/13-recommend.md](docs/13-recommend.md)                       |
 | Missing albums             | [docs/14-discography.md](docs/14-discography.md)                   |
 | Scrobbling to Last.fm      | [docs/15-scrobble.md](docs/15-scrobble.md)                         |
+| Artist pictures            | [docs/16-artist-pictures.md](docs/16-artist-pictures.md)           |
 | Changes by version         | [CHANGELOG.md](CHANGELOG.md)                                       |
 | Known issues and plans     | [TODO.md](TODO.md)                                                 |
 

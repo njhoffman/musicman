@@ -111,6 +111,45 @@ SELECT path, duration FROM spotify_track_files WHERE track_id = ? ORDER BY exclu
 A database older than schema 10 has no view; readers should treat that as "no library" and suggest updating
 musicman, not fall back to the tables, which may change.
 
+### artist_picture_files
+
+A view in the library database (schema 22): pictures of artists, from `musicman artists`
+([docs/16-artist-pictures.md](16-artist-pictures.md)). Banned pictures are left out. Open the database
+read-only, as for `spotify_track_files`.
+
+| Column       | Type    | Meaning                                                                           |
+| ------------ | ------- | --------------------------------------------------------------------------------- |
+| `id`         | INTEGER | the picture's number (the one `musicman artists ban` takes)                        |
+| `artist_id`  | INTEGER | the artist's number                                                               |
+| `artist`     | TEXT    | the artist's name                                                                 |
+| `mbid`       | TEXT    | the artist's MusicBrainz id, or null                                              |
+| `spotify_id` | TEXT    | the artist's Spotify id, or null                                                  |
+| `kind`       | TEXT    | `portrait` (placed like a cover) or `background` (wide, about 16:9)               |
+| `source`     | TEXT    | `file` (the artist's own folder), `manual`, `theaudiodb` or `spotify`             |
+| `file`       | TEXT    | the picture, absolute: JPEG, PNG or WebP                                          |
+| `width`      | INTEGER | in pixels, or null when its header could not be read                              |
+| `height`     | INTEGER | in pixels, or null                                                                |
+
+Find an artist by its Spotify id first (what Spotify says plays), else its MusicBrainz id, else its name:
+
+```sql
+SELECT file, kind, width, height FROM artist_picture_files WHERE spotify_id = ? ORDER BY kind, id
+```
+
+An artist with no rows was either never looked up or has no pictures. `musicman artists pictures ARTIST
+--format=json` tells them apart and looks a never-looked-up artist up first (a few seconds): ARTIST is a Spotify
+artist id, `spotify:artist:ID`, a MusicBrainz id or a name. It prints:
+
+```json
+{
+  "artist": { "id": 12, "name": "Radiohead", "mbid": "a74b...", "spotifyId": "4Z8W...", "checkedAt": "2026-12-12T21:15:51.399Z", "status": "found" },
+  "pictures": [{ "id": 1, "kind": "portrait", "source": "theaudiodb", "file": "/home/.../artists/12/theaudiodb-2c17324dad.jpg", "width": 700, "height": 700 }]
+}
+```
+
+`status` is `found`, `none` (looked up, no pictures anywhere) or `failed` (a source did not answer; asked again
+next time); `checkedAt` is null for an artist never looked up. The command exits non-zero when no artist matches.
+
 ### musicman values
 
 `musicman values [field ...] --format json` prints the values of library fields with the number of songs that
