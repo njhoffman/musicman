@@ -512,13 +512,19 @@ Reviewed: 2026-12-12
       the playlist) has run only in specs. Set `shuffle.listSize` to 3 or so (1.77.0), shuffle, and listen past
       the third track, once with the desktop app and once on the phone with the app closed
       (`journalctl --user -u musicman-notify` logs a failure).
-- [ ] **`status` blames the shuffle for Smart Shuffle's songs.** (p2) [bug] (added 2026-12-12) with Spotify's shuffle
-      (or Smart Shuffle) turned on in the app over a `musicman shuffle`, the app plays songs outside the written
-      order, and Smart Shuffle adds recommendations the playlist never had (2026-12-12: Evalyn "Blue Honey", not
-      liked, shown as from the reshuffled Liked Songs). `status` (and the menu, the notifications) should say
-      "added by Spotify" for a track outside the shuffle playlist, and warn that shuffle is on, since the order
-      musicman wrote is lost then. The shuffle order key is not kept in `meta` now (only the playlist id and
-      source), so the check needs the playlist's track ids.
+- [ ] **Smart Shuffle: remember it, and say which songs it adds.** (p2) [feature] (added 2026-12-12) Spotify's
+      Smart Shuffle adds recommendations to the playlist playing, and `status` showed them as from the reshuffled
+      Liked Songs (2026-12-12: Evalyn "Blue Honey", not liked). Neither the Web API nor MPRIS can turn Smart Shuffle
+      on (the API's shuffle is on or off, and off ends Smart Shuffle); `GET /me/player` is said to carry a
+      read-only `smart_shuffle` (undocumented: check it first). The user's wish: once it is seen on, musicman keeps
+      it as on (in `meta`) until the user turns shuffle off with the CLI (`musicman spotify shuffle off`,
+      `player spotify shuffle off`), which clears it; the user changes it only through the CLI from then on.
+      While it is kept on, nothing in musicman turns Spotify's shuffle off by itself (`musicman shuffle` starts
+      with shuffle off today, and the menu's buttons), and `status`, the menu and the notifications show
+      "Smart Shuffle" and mark a track outside the shuffle playlist as added by Spotify. Plain shuffle turned on
+      in the app (not Smart Shuffle) still gets a warning: the order musicman wrote is lost. The shuffle order is
+      not kept in `meta` now (only the playlist id and source), so telling the added tracks apart needs the
+      playlist's track ids.
 - [ ] **`spotify shuffle off` prints the state from before.** (p3) [bug] (added 2026-12-12) it reads the state again
       after the change through MPRIS, which the app has not updated yet: "shuffle on" printed right after
       turning it off. Wait for the change to show (a short poll), or print the mode set.
