@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.146.0] - 2026-12-12
+
 ### Added
 
 - `--dry-run` on `save`, `playlist -w`, `history --put-back`, `smart save` and `rm`, `charts --spotify`, `db
@@ -2671,7 +2673,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.145.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.146.0...HEAD
+[1.146.0]: https://github.com/njhoffman/musicman/compare/v1.145.0...v1.146.0
 [1.145.0]: https://github.com/njhoffman/musicman/compare/v1.144.1...v1.145.0
 [1.144.1]: https://github.com/njhoffman/musicman/compare/v1.144.0...v1.144.1
 [1.144.0]: https://github.com/njhoffman/musicman/compare/v1.143.0...v1.144.0
