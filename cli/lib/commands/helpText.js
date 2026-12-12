@@ -181,7 +181,8 @@ module.exports = {
       'musicman sync --export [--confirm]',
       'musicman sync --import [--yes]',
       'musicman sync --features [--refresh] [--yes]',
-      'musicman sync --backup [--force]'
+      'musicman sync --backup [--force]',
+      'musicman sync --hosts [--init | --status] [--dry-run]'
     ],
     switchHelp: {
       login: 'Log in to Spotify',
@@ -211,6 +212,10 @@ module.exports = {
       backup: 'Mirror the library files to backup.directory after confirming',
       force:
         'With --backup, also update files held back because the backup copy has frames the library lacks',
+      hosts:
+        'Push the changes made here to the bucket the other computers read (pulling theirs comes next)',
+      status: 'With --hosts, show where this computer and each host in the bucket are',
+      init: 'With --hosts, start this computer: its changes so far stay here, not pushed',
       'dry-run':
         'Show what would change without writing files or Spotify (--match still caches its lookups)',
       format: `Output format ${formatValues}`,
@@ -224,7 +229,7 @@ module.exports = {
         'musicman sync --reject artist:"Boards of Canada" --fzf',
         'Reject wrong matches of accepted songs, picked in fzf'
       ],
-      ['musicman sync --push --dry-run', 'Show what a push would add']
+      ['musicman sync --hosts --status', 'Where this computer and the others are in host sync']
     ],
     seeAlso: ['musicman ui', 'musicman recommend', 'musicman shuffle']
   },

@@ -402,6 +402,23 @@ module.exports = {
     alias: '-L',
     func: () => ({ login: true })
   },
+  hosts: {
+    description:
+      'With sync, push the changes made here to the bucket the other computers read (hostSync, docs/10-host-sync.md)',
+    alias: '-ho',
+    func: () => ({ hosts: true })
+  },
+  status: {
+    description: 'With sync --hosts, show where this computer and each host in the bucket are',
+    alias: '-st',
+    func: () => ({ status: true })
+  },
+  init: {
+    description:
+      'With sync --hosts, start this computer: its changes so far stay here, the next push sends what comes after',
+    alias: '-in',
+    func: () => ({ init: true })
+  },
   backup: {
     description:
       'db: back up the library database now; sync: mirror the library files to backup.directory after confirming',

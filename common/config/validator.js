@@ -149,7 +149,10 @@ const configSchema = {
   hostSync: {
     type: 'object',
     properties: {
-      name: { type: 'string', required: false }
+      name: { type: 'string', required: false },
+      bucket: { type: 'string', required: false },
+      profile: { type: 'string', required: false },
+      region: { type: 'string', required: false }
     }
   },
   recommend: {

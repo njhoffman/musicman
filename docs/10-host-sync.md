@@ -1,8 +1,9 @@
 # Host sync
 
-Status: written 2026-11-14; being built (TODO.md section 15). Built so far (2026-11-15): the audio hash
-(`songs.audio_hash`, step 1) and the change log (the `changes` table, step 2); the bucket and its
-credentials exist (2026-11-21). Not yet: push, pull, apply, imports through S3.
+Status: written 2026-11-14; being built (TODO.md section 15). Built so far: the audio hash
+(`songs.audio_hash`, step 1) and the change log (the `changes` table, step 2), 2026-11-15; the bucket and
+its credentials, 2026-11-21; `sync --hosts` with `--init`, push and `--status`, 2026-12-12. Not yet: pull,
+apply, conflicts, `--dry-run` of a pull, imports through S3.
 
 Two computers keep a full copy of the library and both play, rate, tag, review matches, and import:
 **charon** (laptop, leaves the house) and **minerva** (desktop, stays home). Host sync keeps them the same.
@@ -156,20 +157,26 @@ missing until `sync --hosts --fetch charon` copies it over the LAN. Switching la
 
 ## Commands and config
 
-Planned, none of these is built yet:
+```
+musicman sync --hosts             push (built); pull and apply first (next)
+musicman sync --hosts --status    this host's start, last push and changes waiting; each host in the bucket
+musicman sync --hosts --init      first run on a host: its changes so far stay local
+musicman sync --hosts --dry-run   what a push would send (a pull's changes, next)
+```
 
-```
-musicman sync --hosts             pull, apply, push
-musicman sync --hosts --status    pending entries both ways, unknown songs, conflicts of the last run
-musicman sync --hosts --init      first run on a host
-musicman sync --hosts --dry-run   what a pull would change
-```
+`--init` marks every change made so far as pushed without sending it: both hosts start from the same
+database. On minerva's copy of charon's database it replaces charon's start with minerva's own. It refuses a
+name the bucket already has a log of (`hostSync.name` gives another). A push sends batches of 1000 entries
+as `log/<host>/<first id>.jsonl`, marking each pushed once written, so a failure leaves the rest for the next
+push and a batch sent again lands on the same key. Only the profile's credentials are used, never
+`AWS_ACCESS_KEY_ID` from the environment.
 
 ```yaml
 hostSync:
   name: # this host's name in the log, default the hostname
   bucket: musicman-sync
   profile: musicman-sync
-  interval: 15 minutes
-  audio: s3 # or lan
+  region: # when the profile has none
+  interval: 15 minutes # planned
+  audio: s3 # or lan; planned
 ```

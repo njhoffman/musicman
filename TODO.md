@@ -700,6 +700,9 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `--init`, push and `--status`, then pull, apply, conflicts and `--dry-run` (tried live once minerva is
       set up). Its migration waits for no long run to be going. `--init` on charon records its 162,055
       changes as pushed without uploading them.
+      Part 1 done 2026-12-12: `--init`, push, `--status` and a push's `--dry-run` (`cli/lib/hostSync/`),
+      tried against the real bucket with `--status` only. Left: pull, apply through the edit path as a
+      `sync --hosts` run, conflicts, pending entries for unknown songs, a pull's `--dry-run`.
 - [ ] **Imports travel through S3.** (p2) [feature] (added 2026-11-14) import uploads each new song's audio as
       `audio/<hash>.mp3` and writes an `add` entry; applying one downloads and imports it like `sync --import`.
       `hostSync.audio: lan` instead leaves it to `--fetch <host>` over the LAN.

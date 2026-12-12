@@ -1567,6 +1567,21 @@ const syncCommand = async ({
   env = process.env,
   file = tokenPath(env)
 }) => {
+  // host sync needs the bucket's credentials, not Spotify's
+  if (_.get(options, 'switches.hosts')) {
+    try {
+      return await require('../hostSync/command.js').runHosts({
+        config,
+        switches: options.switches,
+        openDb: openLibrary,
+        version: require('../../package.json').version
+      });
+    } catch (err) {
+      logger.error(err.message);
+      process.exitCode = 1;
+      return false;
+    }
+  }
   const credentials = getCredentials(config, env);
   const missing = missingCredentials(credentials);
   if (missing.length > 0) {
@@ -1698,6 +1713,9 @@ module.exports = {
     'yes',
     'backup',
     'force',
+    'hosts',
+    'status',
+    'init',
     'dry-run',
     'format',
     'fzf'
@@ -1705,7 +1723,8 @@ module.exports = {
   func: syncCommand,
   withoutIdsMessage,
   // reviewing only lists, accepting or rejecting changes tags
-  archive: ({ review, accept, reject }) => !review || Boolean(accept || reject),
+  archive: ({ review, accept, reject, hosts, status }) =>
+    hosts ? !status : !review || Boolean(accept || reject),
   defaultTarget,
   targetArgs: false,
   // only --reject takes words: the songs whose matches to reject

@@ -226,6 +226,11 @@ features:
 hostSync:
   # this computer's name in the change log, default the hostname
   name:
+  # the S3 bucket the hosts share, and the profile in ~/.aws whose credentials (and region) reach it
+  bucket: musicman-sync
+  profile: musicman-sync
+  # the bucket's region, when the profile has none
+  region:
 
 # musicman musixmatch: lyrics analyses asked for in a day. The plan has 2000 lyrics calls, which sleeve's word
 # timed lyrics share

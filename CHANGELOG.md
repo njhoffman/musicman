@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman sync --hosts` pushes the changes made on this computer to the bucket the other computers read (`hostSync.bucket` and `hostSync.profile`, `docs/10-host-sync.md`); `--init` starts a computer, keeping its changes so far local, `--status` shows this computer's last push and what waits to go and each host in the bucket, `--dry-run` counts without sending. Pulling and applying the other computers' changes comes next.
+
 ## [1.153.0] - 2026-12-12
 
 ### Added
