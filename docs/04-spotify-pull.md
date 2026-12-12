@@ -91,6 +91,9 @@ against YouTube's terms of service.
   TIT1. beets' path rules file a song by its grouping alone, so a grouping in TIT1 would put the unrated
   download straight under `Rated/`; held back, every download lands in `Unrated/_Singles`. (On 2026-11-01,
   347 of 1281 manifest tracks had a grouping, all `.Singles`, and none had a rating.)
+- A track no grouping playlist holds gets the grouping most of its artist's library songs have, as their
+  `.Singles` grouping where beets has a rule for it (the guess `musicman youtube` makes, docs/11), trying
+  each of its artists in turn; the import lists it as `(grouping by artist)`. Kept in the same hint.
 - beets (`sync.beetsConfig`) imports them as singletons, as is (`import -s -q -A`): the tags already
   describe the manifest's exact track, while autotagging (tried on 2026-11-01) picked other Spotify releases
   of a song and wrote their ids into the MusicBrainz fields. The database is updated and each imported

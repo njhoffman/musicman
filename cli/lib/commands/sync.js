@@ -42,6 +42,7 @@ const {
   recoverImports,
   staleDownloads
 } = require('../sync/import.js');
+const { artistGrouping } = require('../youtube/import.js');
 const {
   applyBackup,
   backupPlan,
@@ -979,7 +980,8 @@ const runImport = async ({ credentials, fetchImpl, config, dryRun, confirm, runB
     logger.info('Import cancelled');
     return { import: null };
   }
-  const db = dryRun ? null : openSyncLibrary(config);
+  // read for the grouping guesses, written only when not a dry run
+  const db = openSyncLibrary(config);
   try {
     const beetsLog = path.join(config.sync.downloadDirectory, 'beets-import.log');
     if (!dryRun) {
@@ -998,6 +1000,7 @@ const runImport = async ({ credentials, fetchImpl, config, dryRun, confirm, runB
       files,
       beetsLog,
       dryRun,
+      guessGrouping: artist => artistGrouping(db, artist, beets),
       ...(runBeet ? { runBeet } : {}),
       onFile: (status, item, detail) => {
         if (status === 'unknown') {
@@ -1009,7 +1012,8 @@ const runImport = async ({ credentials, fetchImpl, config, dryRun, confirm, runB
           `${item.entry.artists} - ${item.entry.name}`,
           chalk.hex('#55AA77')(`+${detail.custom.length} fields`),
           detail.filled.length > 0 && chalk.hex('#5599BB')(`~${detail.filled.length} filled`),
-          dim(_.map(detail.playlist, ({ name, value }) => `${name}:${value}`).join(' '))
+          dim(_.map(detail.playlist, ({ name, value }) => `${name}:${value}`).join(' ')),
+          item.entry.groupingGuessed && dim('(grouping by artist)')
         ]
           .filter(Boolean)
           .join(' ');

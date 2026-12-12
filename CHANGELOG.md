@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `sync --import` guesses the grouping of a download its playlists give none: the grouping most of its
+  artist's library songs have, kept in the `playlist_grouping` hint and listed as `(grouping by artist)`
+
 ## [1.147.0] - 2026-12-12
 
 ### Added

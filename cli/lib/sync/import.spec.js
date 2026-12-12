@@ -14,7 +14,8 @@ const {
   importTags,
   parseBeetsLog,
   recoverImports,
-  staleDownloads
+  staleDownloads,
+  withGroupingGuess
 } = require('./import.js');
 
 describe('Download Import', () => {
@@ -237,6 +238,43 @@ describe('Download Import', () => {
     const moved = path.join(library, path.basename(download(idA, 'A - One')));
     expect(custom(moved)).to.include({ sp_track_id: idA, Context: 'Study,Run' });
     expect(custom(moved)).to.not.have.property('sp_popularity');
+  });
+
+  it("should guess the grouping of a download its playlists give none, from its artists' songs", async () => {
+    const asked = [];
+    const summary = await importDownloads({
+      config,
+      client: { get: async () => ({ tracks: [] }) },
+      manifest,
+      files: files(),
+      beetsLog: path.join(directory, 'beets-import.log'),
+      guessGrouping: artist => {
+        asked.push(artist);
+        return artist === 'B' ? 'Rock.Singles' : null;
+      },
+      runBeet: fakeBeet([])
+    });
+    // A's playlist gives its grouping; only B is guessed
+    expect(asked).to.deep.equal(['B']);
+    const moved = path.join(library, path.basename(download(idB, 'B - Two')));
+    expect(custom(moved)).to.include({ playlist_grouping: 'Rock.Singles' });
+    expect(NodeId3.read(moved).raw.TIT1).to.not.equal('Rock.Singles');
+    const lines = _.flatMap(summary.files, 'playlist');
+    expect(lines).to.include('playlist_grouping:Rock.Singles (by artist)');
+    expect(lines).to.include('playlist_grouping:IndieRock.Artists');
+  });
+
+  it('should try each artist of a track in turn, and leave the grouping out when none has one', () => {
+    const entry = { artists: 'Röyksopp, Robyn', tags: {} };
+    const guess = artist => (artist === 'Robyn' ? 'Pop.Singles' : null);
+    expect(withGroupingGuess(entry, guess)).to.deep.equal({
+      ...entry,
+      tags: { grouping: 'Pop.Singles' },
+      groupingGuessed: true
+    });
+    expect(withGroupingGuess(entry, () => null)).to.equal(entry);
+    const placed = { artists: 'A', tags: { grouping: 'Rock.Artists' } };
+    expect(withGroupingGuess(placed, () => 'Other.Singles')).to.equal(placed);
   });
 
   it('should write the rating of a rating playlist like edit does', async () => {

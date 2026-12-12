@@ -197,6 +197,20 @@ const recoverImports = ({ db, config, manifest, stale, now = new Date() }) => {
  * done, total) reports the phases: details (the Spotify lookup starts), tagging (per file), and beets
  * (downloads gone from the folder, checked every pollMs while beets runs).
  */
+/**
+ * The manifest entry with a guessed grouping when its playlists give none: guess(artist) for each of
+ * its artists in turn (the grouping most of the artist's library songs have, youtube/import.js), the
+ * first one found. Kept as the grouping hint like a playlist's, marked groupingGuessed.
+ */
+const withGroupingGuess = (entry, guess) => {
+  if (_.get(entry, 'tags.grouping')) {
+    return entry;
+  }
+  const artists = _.compact(_.map(`${entry.artists || ''}`.split(/\s*,\s*/), _.trim));
+  const grouping = _.reduce(artists, (found, artist) => found || guess(artist), null);
+  return grouping ? { ...entry, tags: { ...entry.tags, grouping }, groupingGuessed: true } : entry;
+};
+
 const importDownloads = async ({
   config,
   client,
@@ -207,6 +221,7 @@ const importDownloads = async ({
   now = new Date(),
   runBeet = execBeet,
   readTags = file => NodeId3.read(file).raw || {},
+  guessGrouping = () => null,
   onFile = _.noop,
   onProgress = _.noop,
   exists = fs.existsSync,
@@ -238,16 +253,17 @@ const importDownloads = async ({
 
   const unassigned = {};
   const tagged = _.map(toImport, (item, i) => {
-    const tags = importTags({ ...item, objects: details.get(item.trackId), config, now });
+    const entry = withGroupingGuess(item.entry, guessGrouping);
+    const tags = importTags({ ...item, entry, objects: details.get(item.trackId), config, now });
     _.each(tags.unassigned, fieldPath => {
       unassigned[fieldPath] = (unassigned[fieldPath] || 0) + 1;
     });
     if (!dryRun) {
       writeImportTags(item.file, tags);
     }
-    onFile('tagged', item, tags);
+    onFile('tagged', { ...item, entry }, tags);
     onProgress('tagging', i + 1, toImport.length);
-    return { ...item, tags };
+    return { ...item, entry, tags };
   });
 
   let beets = {};
@@ -290,7 +306,7 @@ const importDownloads = async ({
     unassigned,
     detailsError,
     dryRun,
-    files: _.map(tagged, ({ file, trackId, tags }) => ({
+    files: _.map(tagged, ({ file, trackId, entry, tags }) => ({
       file,
       trackId,
       fields: tags.custom.length,
@@ -299,7 +315,9 @@ const importDownloads = async ({
       playlist: [
         // the grouping hint under its own name: it is not the song's grouping until sort applies it
         ..._.map(tags.playlist, ({ name, frame, value }) =>
-          frame === groupingHintFrame ? `${frame.slice(5)}:${value}` : `${name}:${value}`
+          frame === groupingHintFrame
+            ? `${frame.slice(5)}:${value}${entry.groupingGuessed ? ' (by artist)' : ''}`
+            : `${name}:${value}`
         ),
         ...(tags.rating ? [`rating:${tags.rating.value}`] : [])
       ]
@@ -335,6 +353,7 @@ module.exports = {
   importDownloads,
   importedMoves,
   importTags,
+  withGroupingGuess,
   parseBeetsLog,
   recoverImports,
   staleDownloads
