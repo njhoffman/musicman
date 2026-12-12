@@ -512,6 +512,16 @@ Reviewed: 2026-12-12
       the playlist) has run only in specs. Set `shuffle.listSize` to 3 or so (1.77.0), shuffle, and listen past
       the third track, once with the desktop app and once on the phone with the app closed
       (`journalctl --user -u musicman-notify` logs a failure).
+- [ ] **`status` blames the shuffle for Smart Shuffle's songs.** (p2) [bug] (added 2026-12-12) with Spotify's shuffle
+      (or Smart Shuffle) turned on in the app over a `musicman shuffle`, the app plays songs outside the written
+      order, and Smart Shuffle adds recommendations the playlist never had (2026-12-12: Evalyn "Blue Honey", not
+      liked, shown as from the reshuffled Liked Songs). `status` (and the menu, the notifications) should say
+      "added by Spotify" for a track outside the shuffle playlist, and warn that shuffle is on, since the order
+      musicman wrote is lost then. The shuffle order key is not kept in `meta` now (only the playlist id and
+      source), so the check needs the playlist's track ids.
+- [ ] **`spotify shuffle off` prints the state from before.** (p3) [bug] (added 2026-12-12) it reads the state again
+      after the change through MPRIS, which the app has not updated yet: "shuffle on" printed right after
+      turning it off. Wait for the change to show (a short poll), or print the mode set.
 - [x] **Continue shuffles played on the phone alone.** (p3) [feature] (done 2026-11-03 15:07) the handoff follows Spotify through MPRIS, so
       it needs the desktop app running (it mirrors the phone); with the app closed the shuffle stops after its
       list. Done: the daemon asks `GET /me/player` every 30 seconds while a shuffle waits for its handoff and
