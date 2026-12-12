@@ -72,7 +72,7 @@ Reviewed: 2026-12-12
       Clocks.mp3` and its album copy shared only an ISRC. An ISRC rule (TSRC and `sp_isrc` pooled, other
       recordings left out) finds 65 new groups on the 2026-11-27 library; `_Singles` losers to any Rated
       copy now go to the trash.
-- [~] **Other recordings named only by their release.** (p3) [bug] (added 2026-11-27) `otherRecording` reads version words
+- [x] **Other recordings named only by their release.** (p3) [bug] (added 2026-11-27) (done 2026-12-12 04:27) `otherRecording` reads version words
       from the file name only (`versionWords`, `cli/lib/check/duplicates.js:49`), so Coldplay `Lost@` (live)
       and Boards of Canada's Peel Session `Happy Cycling` were taken for copies of their album tracks, and
       `And She Was (early version)` slips through (`early` is not a version word). The manual `recording`
@@ -82,6 +82,15 @@ Reviewed: 2026-12-12
       (check Aquarius is not "Version 3" from Balance 026); Coldplay Sparks, Careful Where You Stand and
       Radiohead Just still wait in `sync --review`; the Cypress Hill pair is matched by ISRC but keeps its
       `recording` field: clear it if they are the album recordings.
+      Done 2026-12-12: `early` is a version word; `recording` set to live (Coldplay `Lost@`), Peel Session
+      (Boards of Canada `Happy Cycling`) and early (`And She Was`). The Cypress Hill pair keeps its field: its
+      ISRCs and lengths (+5 s) differ from the album's. Sparks, Careful Where You Stand and Just still wait in
+      `sync --review`.
+- [ ] **Reject a match that was accepted.** (p3) [feature] (added 2026-12-12) the Boards of Canada single
+      `1998 - Aquarius/01 - Aquarius.mp3` is matched (by search) to `Aquarius (Version 3)` from Hernan
+      Cattaneo's Balance 026, a wrong match; `sync --review --reject` only takes matches waiting for review.
+      Add a way to reject a confirmed match by path (`sync --reject PATH`, or `--review` over matched songs),
+      clearing its sp_ fields as review rejection does.
 - [x] **Review the 105 Artists copies let back in.** (p2) [chore] (done 2026-12-04 10:06) 1.94.0 readmitted the 91 Artists copies
       earlier `check --fix` runs excluded (70 compilation, 15 single release, 6 EP); 1.95.0's
       `check --fix` unrates them (rating moved to the kept copy). The 14 numbered copies with the same

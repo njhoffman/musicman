@@ -47,7 +47,7 @@ const inSinglesFolder = songPath => /(^|\/)_?Singles\//.test(`${songPath}`);
 
 // version words in a file name that mark another recording of a song: Song (Arsenal mix).mp3
 const versionWords =
-  /\b(re-?mix|mix|edit|live|acoustic|demo|instrumental|unplugged|session|vocal)\b/i;
+  /\b(re-?mix|mix|edit|live|acoustic|demo|early|instrumental|unplugged|session|vocal)\b/i;
 const versionOf = songPath => {
   const name = path.basename(`${songPath}`).replace(/\.mp3$/i, '');
   const qualifiers = name.match(/[([][^)\]]*[)\]]/g) || [];

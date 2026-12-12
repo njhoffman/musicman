@@ -11,6 +11,10 @@ All notable changes to this project are documented in this file. The format is b
 - `sync --import` guesses the grouping of a download its playlists give none: the grouping most of its
   artist's library songs have, kept in the `playlist_grouping` hint and listed as `(grouping by artist)`
 
+### Fixed
+
+- `check` takes a copy named `(early version)` for another recording, not a copy of the album track
+
 ## [1.147.0] - 2026-12-12
 
 ### Added

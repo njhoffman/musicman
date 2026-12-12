@@ -195,9 +195,17 @@ describe('Duplicates repair', () => {
       const remix = 'Rated/R/I/Artists/A/remix/2002 - Remixes/01 - Song (Arsenal mix).mp3';
       const edit = 'Rated/R/I/Artists/A/album/2000 - Album/13 - Song (radio edit).mp3';
       const albumVersion = 'Rated/R/I/Artists/A/single/1999 - Song/01 - Song (album version).mp3';
-      const plan = planGroup([song(remix), song(edit), song(albumVersion), song(album)]);
+      const early = 'Rated/R/I/Artists/A/album/2000 - Album/14 - Song (early version).mp3';
+      const plan = planGroup([
+        song(remix),
+        song(edit),
+        song(albumVersion),
+        song(early),
+        song(album)
+      ]);
       expect(plan).to.include({ keep: album });
-      expect(plan.clear).to.deep.equal([remix, edit]);
+      expect(plan.clear).to.deep.equal([remix, edit, early]);
+      expect(plan.reasons[early]).to.equal('(early version) version matched to the original track');
       expect(plan.reasons[remix]).to.equal('remix matched to the original track');
       expect(plan.reasons[edit]).to.equal('(radio edit) version matched to the original track');
       expect(plan).to.deep.include({ exclude: [], trash: [] });
