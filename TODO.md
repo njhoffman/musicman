@@ -6,7 +6,7 @@ open/done counts and pick items. Every item has a priority, `(p1)` high, `(p2)` 
 category: bug, feature, refactor, docs, test, chore, or perf. `(due YYYY-MM-DD)` adds a date and an OVERDUE
 flag. Feature specs live in `docs/`.
 
-Reviewed: 2026-12-11
+Reviewed: 2026-12-12
 
 ## 3. Library data
 
@@ -66,20 +66,22 @@ Reviewed: 2026-12-11
       now keep the cache from their own writes; `musicman undo` of a push and any other Web API write still rely on
       the next refresh, so a sync right after one can act on the old playlist (e.g. a `--pull` taking a tag off
       for a stale `-Spotify`). Have undo keep the cache too (`recordChange`, `noteSnapshot`).
-- [ ] **Rare values found by `check`.** (p3) [chore] (added 2026-11-01) mood:Bluesy (2), Dark, Folksy, Groovy (3 each), and
-      picks:Jeremy (1) on 2026-11-01; keep, merge, or rename each.
+- [ ] **Rare values found by `check`.** (p3) [chore] (added 2026-11-01) on 2026-12-12: mood:Hope, Love, Solitude (1 each,
+      new), Bluesy (2), Dark, Folksy, Groovy (3 each), and picks:Jeremy (1); keep, merge, or rename each.
 - [x] **`check` duplicates miss copies that share only an ISRC.** (p2) [bug] (done 2026-11-27 12:47) `Unrated/_Singles/Coldplay -
       Clocks.mp3` and its album copy shared only an ISRC. An ISRC rule (TSRC and `sp_isrc` pooled, other
       recordings left out) finds 65 new groups on the 2026-11-27 library; `_Singles` losers to any Rated
       copy now go to the trash.
 - [ ] **Other recordings named only by their release.** (p3) [bug] (added 2026-11-27) `otherRecording` reads version words
-      from the file name only, so Coldplay `single/2008 - Lost!/03 - Lost@.mp3` (live) and Boards of Canada
-      `single/1999 - Peel Session/02 - Happy Cycling.mp3` were taken for copies of their album tracks.
-      Since 1.94.0 copies under Artists are never removed, so what is left: a Singles copy of such a
-      recording is trashed beside the studio album copy, and the match clearing (rule 1) misses them.
-      Folder names are no safe signal (`Live Through This`); maybe the beets `albumtype`/MusicBrainz
-      secondary types, or Spotify's own ISRC differing from TSRC. Length does not tell them apart (Lost@
-      is 0 s from Lost!). Also `And She Was (early version).mp3`: `early` is not in `versionWords`.
+      from the file name only (`versionWords`, `cli/lib/check/duplicates.js:49`), so Coldplay `Lost@` (live)
+      and Boards of Canada's Peel Session `Happy Cycling` were taken for copies of their album tracks, and
+      `And She Was (early version)` slips through (`early` is not a version word). The manual `recording`
+      field (1.101.0) covers them once set: set it on those three now, and add `early`. Folder names are no
+      safe signal (`Live Through This`); maybe the beets `albumtype`/MusicBrainz secondary types, or
+      Spotify's ISRC differing from TSRC. Also from the 13 copies cleared on 2026-12-04: 7 are matched again
+      (check Aquarius is not "Version 3" from Balance 026); Coldplay Sparks, Careful Where You Stand and
+      Radiohead Just still wait in `sync --review`; the Cypress Hill pair is matched by ISRC but keeps its
+      `recording` field: clear it if they are the album recordings.
 - [x] **Review the 105 Artists copies let back in.** (p2) [chore] (done 2026-12-04 10:06) 1.94.0 readmitted the 91 Artists copies
       earlier `check --fix` runs excluded (70 compilation, 15 single release, 6 EP); 1.95.0's
       `check --fix` unrates them (rating moved to the kept copy). The 14 numbered copies with the same
@@ -90,12 +92,6 @@ Reviewed: 2026-12-11
       as other recordings with `TXXX.recording` (1.101.0: Coldplay Acoustic EP, Radiohead Drill EP and 4
       singles, 2 Cypress Hill compilation tracks) and re-matched; the other 81 unrated, every one with the
       same rating as its kept copy; pushed (211 track changes). Review: `~/.cache/musicman-review/unrates-2026-12-04.md`.
-- [ ] **Match the 13 copies cleared on 2026-12-04.** (p3) [chore] (added 2026-12-04) the 10 marked other recordings and 3 live
-      copies lost their studio match and are on no Spotify playlist until `sync --match` finds their own
-      track. Check them in `sync --review`: a dry run on 2026-12-04 matched Boards of Canada Aquarius
-      (single version) to "Aquarius (Version 3)" on the Balance 026 compilation at 96%, a wrong recording.
-      The Cypress Hill pair (5 s longer on Something for the Blunted) may be the album recordings after
-      all; clear their `recording` field if so.
 - [x] **Grouping-only playlists include unrated duplicate copies.** (p3) [bug] (added 2026-11-27) (done 2026-12-11 14:50) Copies unrated by
       `check --fix` stay in the library, so local playlists filtered on grouping alone
       (`grouping:IndieRock.Artists`) list a compilation copy beside its album copy. Spotify sync is safe
@@ -331,45 +327,38 @@ Reviewed: 2026-12-11
       MusicBrainz lookup were checked into a scratch folder, the rest with fakes: on the first real videos,
       check beets' path, the database row, the MPD queue position, and sorting from the menu with the hint.
 
-- [ ] **Verify `sync --pull`, `pnpm download`, and `sync --import` end to end.** (p2) [test] (added 2026-10-21) 2026-11-02: 1281 pulled,
-      904 downloaded (367 missing, rerun `pnpm download`), a 20 file slice imported and checked (tags, database,
-      manifest, undo history), then the rest: 894 imported into `Unrated/_Singles`, every one with the manifest's
-      track id. beets takes ~14 s per file, mostly the lyrics plugin. Left: the 367 downloads that failed.
-      2026-11-03: spotDL 4.5.2 (yt-dlp 2026.8.19) found no track at all, which explains them; `uv tool upgrade
-      spotdl` (4.6.0) downloads again. 175 tracks are queued now: download them (the page's Download, a first N
-      trial first) and import them.
+- [ ] **Download and import the current manifest.** (p2) [test] (added 2026-10-21) the pull, download, import chain was
+      verified on 2026-11-02 (1281 pulled, 894 imported); spotDL 4.6.0 downloads again since 2026-11-03. The
+      manifest was rewritten on 2026-12-12 with 31 tracks and 5 downloaded mp3s wait to be imported: run
+      `pnpm download` (a first N trial first), then `sync --import`, and check tags, database and undo.
 - [x] **Second Spotify versions of a library song are pulled again on every sync.** (p2) [bug] (done 2026-11-02 14:30) the plan
       counts a track with the ISRC of a library song (`sp_isrc`) as that song: not pulled, its playlists
       reach the song as +Spotify, and push does not add the library's release next to it. The playlist
       cache stores ISRCs (migration 7 fetches every playlist again). On the 2026-11-02 library: 201 of
       520 pull tracks dropped, 21 songs gain context/picks tags, 12 grouping/rating decisions listed.
       Matching by artist and title was rejected: it caught live versions, remixes, and remasters.
-- [ ] **`import` command wrapping beets.** (p2) [feature] (added 2026-11-01) one command for newly downloaded files, reading the beets
-      config (paths, import settings) so it tags and renames like beets would:
-      - tell full albums from singles (album import vs `-s` singletons) and import each the right way
-      - for spotDL downloads, add the tags of every playlist the track is in (a song in several playlists gets all
-        their tags, multi value fields collect every value) plus all the `spotify.fields`
-      - files that did not come from Spotify go through the `sync --match` lookup (beets id, ISRC, search) first
-      - supersedes `sync --import`, which only handles manifest downloads as singletons
-- [ ] **Guess the grouping of downloads.** (p2) [feature] (added 2026-11-01) for each track handed to spotDL, guess its grouping (genre)
-      from the library: groupings of the same artist's songs first, then songs whose Spotify artist genres overlap.
-      Record the guess (and why) in the manifest and download into a folder named after it, but never write it to
-      the grouping tag, whose presence marks a song as organized and rated.
-- [ ] **Assign the guessed grouping once a song is rated.** (p2) [feature] (added 2026-11-01) check whether beets can route imports into
+- [ ] **Download and import: what is left.** (p2) [feature] (added 2026-11-01) albums come in through `discography --fzf`
+      (MusicBrainz, YouTube Music, beets `import -q -A`) and songs through `musicman youtube`; spotDL downloads
+      of manifest tracks run as `pnpm download`, which `musicman ui` starts detached (`lib/ui/download.js`).
+      Left, to decide first:
+      - a Spotify search (artists, albums) that adds picks to the manifest, or drop it now that `discography`
+        and `youtube` cover albums and songs
+      - whether a command starts spotDL itself (long, resumable, against YouTube's terms); if it does, keep
+        the manifest as the record of what to fetch, and clear `~/.spotdl/temp` files older than a day first
+      - files that did not come from Spotify go through the `sync --match` lookup (beets id, ISRC, search)
+- [ ] **Guess the grouping of spotDL downloads.** (p2) [feature] (added 2026-11-01) YouTube imports get an artist-based
+      grouping hint (`sortedGroupings`, `cli/lib/youtube/import.js:39`); spotDL imports only get their
+      playlist's grouping (`cli/lib/sync/import.js:51`). Use the same guess for them (then songs whose Spotify
+      artist genres overlap), kept in `TXXX.playlist_grouping` like the others, never in the grouping tag.
+- [x] **Assign the guessed grouping once a song is rated.** (p2) [feature] (added 2026-11-01) (done 2026-12-12 00:04) check whether beets can route imports into
       `Unrated` by the absence of a rating instead of the absence of a grouping (a path query on a rating field, e.g.
       through the types or mpdstats plugin). If it can, write the guessed grouping on import and let the rating
       decide the folder; otherwise keep the guess out of the tag.
-- [ ] **`download` command.** (p2) [feature] (added 2026-11-01) search Spotify for artists and albums, pick results (fzf), add them to
-      the manifest, fetch them with spotDL (see the next item), and import them (the `import` command above), with
-      the grouping guess.
+      Done since 1.43.0/1.44.0: the hint is kept in `TXXX.playlist_grouping`, and `sort`, `edit` and the menu write it to TIT1 once the song is rated.
 - [x] **`download --missing`.** (p2) [feature] (added 2026-11-01) (done 2026-12-11 17:47) scan the library for albums of wanted artists that are not in it and
       suggest them (`musicman discography` does, since 1.126.0; left is the notice at the start). An artist with their own folder (`.../Artists/<artist>/`) means their full catalogue is wanted.
       Cache the Spotify discographies so the check is quick, and say at the start of the command how much is
       missing, e.g. "notice: 28 albums across 15 artists are not imported yet".
-- [ ] **Revisit running spotDL from musicman.** (p3) [feature] (added 2026-11-01) downloads run as a separate script (`pnpm download`)
-      because they are long, resumable, and against YouTube's terms. Decide whether the `download` command should
-      start spotDL itself; if it does, keep it resumable and keep the manifest as the record of what to fetch.
-      `musicman ui` starts the script detached since 1.66.0 (`lib/ui/download.js`), which a command could reuse.
 - [x] **Stale spotDL temp files.** (p3) [chore] (done 2026-11-03 11:25) a stopped download leaves the YouTube source it fetched in
       `~/.spotdl/temp` (`.webm`, a few MB each, some from 2024 on 2026-11-03); the download script could delete
       those older than a day before it runs.
@@ -571,9 +560,9 @@ Reviewed: 2026-12-11
       Artist and album records held nothing new.
 - [x] **Smart playlist creator.** (p2) [feature] (added 2026-12-10) (done 2026-12-10 11:28) combine filters into playlists that follow the library, e.g.
       `rating:4.5`, context includes Mellow or Relax, grouping Indietronica (`smart.yml` presets today).
-- [ ] **Lyrics analysis and sources.** (p3) [feature] (added 2026-11-01) lyric based tags (themes, explicitness, language). Fetching
-      lyrics belongs to sleeve, which has LRCLIB and NetEase; build on its lyrics (`sleeve lyrics --json`) rather
-      than evaluating sources again here.
+- [ ] **Lyrics language.** (p3) [feature] (added 2026-11-01) themes, moods, explicitness and audience come from Musixmatch
+      (`mx_themes`, `mx_moods`, `mx_explicit`, `mx_audience`, docs/12-musixmatch.md); the language of the
+      lyrics is the one lyric tag left. Build on sleeve's lyrics (`sleeve lyrics --json`).
 - [x] **Genre analysis services.** (p3) [feature] (done 2026-11-28 06:45) finer genres than Spotify's artist genres, per song: the
       websites considered (Every Noise at Once, Chosic, PitchPlus, SubmitHub) have no usable API, so
       `analyze` writes Essentia's Discogs-400 styles instead (`es_styles`, `es_style_scores`; 2026-11-28).
@@ -898,6 +887,67 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       are gone (1.131.2), but `node lib/cli.js` from the working tree still opens and migrates it. Have
       `openDatabase` refuse to migrate an existing database from a git checkout, unless it is in the
       temporary folder.
+
+## 17. Deep scan (2026-12-12)
+
+- [ ] **Triage the unrated songs from the menu.** (p2) [feature] (added 2026-12-12) 1154 songs have no rating. A menu
+      mode (or `musicman triage [FILTER ...]`) plays them one at a time from the chorus (`es_` sections, else
+      30%), with the rating, like, genre and ignore buttons; a press rates and moves to the next, and the
+      header counts what is left. Grouping hints (`TXXX.playlist_grouping`) preselect the genre.
+- [ ] **Undo the last menu press.** (p2) [feature] (added 2026-12-12) every press is its own run (docs/07-menu.md),
+      so a `u` key can run `undo latest` for presses made in this menu session, with a notice naming what it
+      put back. Pairs with the instant rating and tag buttons.
+- [ ] **Play a named playlist from the command line.** (p2) [feature] (added 2026-12-12) the menu's playlist button
+      (1.144.0) has no CLI twin: `musicman player playlist NAME` (MPD or Spotify, completed from both lists,
+      `--fzf` to pick) through the same `playlistService`.
+- [ ] **Undo for the other Spotify writes.** (p2) [feature] (added 2026-12-12) `smart push`, `save --spotify`, `charts
+      --spotify`, `recommend save`/`add`/`rm` leave no undoable run (README says so for smart push). Journal
+      them through `recordSpotify` like push, so `undo` can reverse a wrong playlist write.
+- [ ] **Dependabot alerts.** (p2) [chore] (added 2026-12-12) GitHub reports 26 vulnerable dependencies on master (1
+      critical, 7 high, 15 moderate, 3 low). Check which are reachable (runtime vs dev, the ui server), update
+      or override them, and run the full suite.
+- [ ] **`--dry-run` on the remaining writing commands.** (p3) [feature] (added 2026-12-12) `save`, `playlist -w`,
+      `history --put-back`, `smart save` and `rm`, `charts --spotify`, `db --compact` and `--readmit`.
+- [ ] **`--format json` on the remaining listings.** (p3) [feature] (added 2026-12-12) `undo --list`, `recommend list`,
+      `discography` (and `--suggest`), `charts`, `db` stats and `--excluded`, `scrobble status`, `player
+      queue` and `player status` (status bars and scripts read these). Give each its `formats` in helpText.
+- [ ] **Complete the remaining operands.** (p3) [feature] (added 2026-12-12) `db --restore NAME` (backup names),
+      `history --put-back ID` (change ids of the song), `sync --keep-local PATH` (library paths), `charts
+      COUNTRY` (country codes).
+- [ ] **Pick a run to undo in fzf.** (p3) [feature] (added 2026-12-12) `undo --fzf`: the runs `logs --fzf` shows, the
+      picked one planned and undone after the usual confirmation, instead of copying an id.
+- [ ] **Remove and rename recommend labels.** (p3) [feature] (added 2026-12-12) `recommend rm LABEL` and `recommend
+      rename OLD NEW`: labels can be listed, played and saved, so Recommended only grows.
+- [ ] **Changes across the library.** (p3) [feature] (added 2026-12-12) `history` covers one file; `history --since 7d
+      [FILTER ...] [--field rating]` would list the values changed in a period (from the change log), e.g.
+      what was rated this week.
+- [ ] **Rediscover forgotten favourites.** (p3) [feature] (added 2026-12-12) a `shuffle` source `forgotten` (and a
+      smart preset): songs rated 4.5 or more that no scrobble has played in N months (`scrobble.forgotten`,
+      default 6), so the shuffle playlist leans on what has not been heard lately.
+- [ ] **Energy arc order.** (p3) [feature] (added 2026-12-12) `--order arc` for smart playlists and shuffle: songs
+      ordered by Essentia energy and bpm to rise to a peak at two thirds and fall again (warm-up, peak,
+      cool-down), instead of random or by field.
+- [ ] **Watch the video of the playing song.** (p3) [feature] (added 2026-12-12) 3419 songs have `video_url`: a menu
+      button and `musicman player video` open it in mpv, muted and seeked to the song's position.
+- [ ] **A weekly digest.** (p3) [feature] (added 2026-12-12) `musicman report [--since 7d]`: songs rated and imported,
+      tags changed, most played (scrobbles), Spotify changes pulled and pushed, and what waits (unrated,
+      review, manifest); optional as a notification from the daemon on Mondays.
+- [x] **Ungrouped rated singles were taken for album tracks by `sync --pull`.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04)
+      beets files them under `Unrated/_Singles`, which `isSingle` did not match, so a genre playlist add was
+      kept off and pruned again. Fixed in `cli/lib/sync/membership.js`.
+- [x] **`--keep-local` let playlist tag changes through.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) a `context:Study`
+      add to a kept path still wrote the tag; now it is a KEEP like the rest.
+- [x] **A move of another release could be dropped by sync.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 00:04) of several
+      copies of a recording, the lowest id stood for it even outside `sync.scope`; an in-scope copy comes first.
+- [x] **Undo of Spotify changes cached its snapshot before its rows.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) a
+      failure part way through left the cache claiming Spotify's snapshot with the old tracks, so a retry
+      added tracks twice. Each request is now recorded as it goes.
+- [x] **The playlist button cleared MPD's queue for a playlist that was gone.** (p3) [bug] (added 2026-12-12) (done
+      2026-12-12 00:04) it now checks the playlist with `listplaylist` before pausing Spotify and clearing the queue.
+- [x] **Menu notices with `&` were dropped by dunst.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 00:04) notices are
+      escaped for markup (`[Electronica] Ambient & Instrumental`).
+- [x] **`--format` completed values commands reject.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) helpText `formats`
+      per command feeds zsh, bash and a spec; smart completes tsv.
 
 ## Completed
 
