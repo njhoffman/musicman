@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.152.1] - 2026-12-12
+
 ### Fixed
 
 - `musicman spotify shuffle off` and `musicman player spotify shuffle off` print the state they set: they read the app's state again until it shows the change (it lags a moment behind), where they printed "shuffle on" right after turning it off.
@@ -2762,7 +2764,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.152.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.152.1...HEAD
+[1.152.1]: https://github.com/njhoffman/musicman/compare/v1.152.0...v1.152.1
 [1.152.0]: https://github.com/njhoffman/musicman/compare/v1.151.0...v1.152.0
 [1.151.0]: https://github.com/njhoffman/musicman/compare/v1.150.0...v1.151.0
 [1.150.0]: https://github.com/njhoffman/musicman/compare/v1.149.0...v1.150.0
