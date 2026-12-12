@@ -161,9 +161,9 @@ Reviewed: 2026-12-12
       `pairs`; `shuffle` completes `liked`, the cached `spotify_playlists` names, and filters.
 - [x] **Unquoted `~field:` exclusions do not complete in zsh.** (p3) [feature] (done 2026-11-01 04:22) the script is `#compdef musicman
       -tilde-`: fields for musicman, `_tilde` for other commands. Another plugin binding `-tilde-` later wins.
-- [ ] **Smarter terminal fitting.** (p3) [feature] (added 2026-10-20) for the table view: shrink the widest columns instead of dropping
+- [~] **Smarter terminal fitting.** (p3) [feature] (added 2026-10-20) for the table view: shrink the widest columns instead of dropping
       the rightmost ones.
-- [ ] **List headers and table row separators.** (p3) [feature] (added 2026-11-01) honor `views.list.headers.visible` (the list view
+- [~] **List headers and table row separators.** (p3) [feature] (added 2026-11-01) honor `views.list.headers.visible` (the list view
       ignores it; the table view honors `views.table.headers.visible`) and implement
       `views.table.separators.horizontal`, or remove both options.
 - [x] **Divider above the status line.** (p3) [feature] (done 2026-11-02 14:15) draw a dim full width rule above the footer progress line so
@@ -173,7 +173,7 @@ Reviewed: 2026-12-12
       track; `--watch` redraws it, `--format json` for status bars.
 - [x] **`status` command.** (p2) [feature] (done 2026-11-01 01:05) the active player and its modes, the song with its rating and tags, and
       where it plays from: the MPD queue position, or the Spotify context from `GET /me/player`.
-- [ ] **`status --watch` misses tag changes until the track changes.** (p3) [feature] (added 2026-11-01) watch mode reads a song's tags
+- [x] **`status --watch` misses tag changes until the track changes.** (p3) [feature] (added 2026-11-01) (done 2026-12-12 05:27) watch mode reads a song's tags
       and Spotify context once per track, so a rating set from the menu while it is open shows on the next track.
       Re-read them when the file's mtime changes, or every few seconds.
 - [x] **Show the playing track list of `musicman shuffle` in status.** (p3) [feature] (done 2026-11-01 04:12) `shuffle` stores its order
@@ -682,9 +682,9 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [ ] **Imports travel through S3.** (p2) [feature] (added 2026-11-14) import uploads each new song's audio as
       `audio/<hash>.mp3` and writes an `add` entry; applying one downloads and imports it like `sync --import`.
       `hostSync.audio: lan` instead leaves it to `--fetch <host>` over the LAN.
-- [ ] **`sync --push` pulls first.** (p2) [feature] (added 2026-11-14) with `hostSync` set, a Spotify push runs a host pull
+- [~] **`sync --push` pulls first.** (p2) [feature] (added 2026-11-14) with `hostSync` set, a Spotify push runs a host pull
       first and refuses when it fails (`--force`), so a host never pushes playlists without the other's ratings.
-- [ ] **Daemon runs host sync.** (p3) [feature] (added 2026-11-14) the notify daemon runs `sync --hosts` at start and every
+- [~] **Daemon runs host sync.** (p3) [feature] (added 2026-11-14) the notify daemon runs `sync --hosts` at start and every
       `hostSync.interval`, and `musicman db` shows unpushed entries and the last pull.
 - [x] **Compact the change log once every host has an entry.** (p3) [perf] (added 2026-11-15) (done 2026-12-11 15:55) `changes` is never pruned; the
       background analyze alone adds about 10 entries per song (some 70,000 for the library). Once push and

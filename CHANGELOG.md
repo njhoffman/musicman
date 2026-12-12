@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `status --watch` reads a song's tags again when its file is written, so a rating or tag set from the menu
+  shows within a second, not on the next track
+
 ## [1.150.0] - 2026-12-12
 
 ### Added

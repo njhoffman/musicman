@@ -47,6 +47,15 @@ const lastOf = (fn, key) => {
   };
 };
 
+// what --watch keys a song's tags on: its path and the file's mtime, so a tag write reads them again
+const fileVersion = stat => file => {
+  try {
+    return `${file}\t${stat(file).mtimeMs}`;
+  } catch {
+    return file;
+  }
+};
+
 // redraws the screen every interval until q, Escape, or ctrl-c; resolves to the last status
 const watch = ({ gather, render, out, input, interval }) =>
   new Promise((resolve, reject) => {
@@ -108,7 +117,8 @@ const statusCommand = async ({
   contextOf = spotifyContextOf(lazyUserClient(config, env)),
   out = process.stdout,
   input = process.stdin,
-  interval = watchInterval
+  interval = watchInterval,
+  stat = fs.statSync
 }) => {
   const switches = options.switches || {};
   const format = outputFormat(switches);
@@ -126,8 +136,9 @@ const statusCommand = async ({
       icons,
       baseDirectory: path.resolve(config.mpd.baseDirectory)
     });
-  // --watch looks a song's tags and Spotify context up again only when the track changes
-  const songReader = switches.watch ? lastOf(readSong, _.identity) : readSong;
+  // --watch looks a song's tags up again when the track changes or its file is written (a rating from
+  // the menu), its Spotify context only when the track changes
+  const songReader = switches.watch ? lastOf(readSong, fileVersion(stat)) : readSong;
   // a musicman shuffle plays a list of tracks without a Spotify context, named from its source
   const shuffleContextOf = db
     ? withShuffleSource(contextOf, () => ({

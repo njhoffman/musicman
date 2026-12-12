@@ -40,7 +40,7 @@ library, the Spotify playlists that hold it (from the sync cache), where it play
 position, or the Spotify playlist, album, or artist), and its file. `musicman` without arguments shows it
 while a player plays or is paused, and views the whole library otherwise. `--format json` prints the
 same data for status bars; `--watch` (`-W`) redraws it every second until `q`, looking a song's tags up
-again when the track changes. `status.icons: false` leaves out the Nerd Font icons.
+again when the track changes or its file is written (a rating from the menu shows within a second). `status.icons: false` leaves out the Nerd Font icons.
 
 The notify daemon (`musicman-notify`) also keeps a line for status bars in
 `$XDG_RUNTIME_DIR/musicman/now-playing`, Polybar's color tags included: the player's icon, a pause glyph, the title

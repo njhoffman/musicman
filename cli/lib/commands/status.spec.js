@@ -50,7 +50,8 @@ describe('Status Command', () => {
       contextOf: deps.contextOf || (async () => null),
       out: deps.out || fakeOut(),
       input: deps.input || fakeInput(),
-      interval: 1
+      interval: 1,
+      ...(deps.stat ? { stat: deps.stat } : {})
     });
 
   it('should print the status as JSON with --format json', async () => {
@@ -122,6 +123,45 @@ describe('Status Command', () => {
     expect(out.written[0]).to.equal('\u001b[?1049h\u001b[?25l');
     expect(out.written[out.written.length - 1]).to.equal('\u001b[?25h\u001b[?1049l');
     expect(result.track.title).to.equal('Next');
+  });
+
+  it("should read a song's tags again with --watch when its file is written", async () => {
+    const out = fakeOut();
+    const input = fakeInput();
+    const frames = () => out.written.filter(text => text.startsWith('\u001b[H'));
+    const origWrite = out.write;
+    out.write = text => {
+      origWrite(text);
+      if (frames().length === 4) {
+        setImmediate(() => input.emit('data', 'q'));
+      }
+    };
+    const song = {
+      file: `${config.mpd.baseDirectory}/a.mp3`,
+      title: 'Song',
+      position: 1,
+      duration: 10
+    };
+    // the file is written (a rating from the menu) after the second frame
+    let stats = 0;
+    const stat = () => {
+      stats += 1;
+      return { mtimeMs: stats > 2 ? 2 : 1 };
+    };
+    const reads = [];
+    await run({
+      out,
+      input,
+      stat,
+      switches: { watch: true },
+      players: [player('mpd', [song])],
+      readSong: async file => {
+        reads.push(file);
+        return { rating: reads.length > 1 ? 5 : 4 };
+      }
+    });
+    expect(frames()).to.have.length(4);
+    expect(reads).to.have.length(2);
   });
 
   it('should make bare musicman the status screen only while a player plays or is paused', async () => {
