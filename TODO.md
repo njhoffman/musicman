@@ -208,6 +208,30 @@ Reviewed: 2026-12-12
       the default image. `spotifyCovers` and `rejectReview` (`cli/lib/sync/match.js:201`, `:833`) do the
       same per match. Fix: `NodeId3.read(readTagBuffer(file), { include: ['APIC'] })`, with null for a file
       without a tag.
+- [ ] **Artist pictures, several per artist, for sleeve and backdrop.** (p2) [feature] (added 2026-12-12) presets that show
+      the artist instead of the album cover, or beside it, with a picture picked at random from several. musicman
+      owns the pictures, as it does covers: a picture belongs to the artist, not the song, so fetching it on every
+      song load would need a cache keyed by artist (names, aliases, featured artists), which is library work.
+      Decided 2026-12-12 (with backdrop's session):
+      - Both library artists and Spotify-only ones: a batch fetch for the library (a `check`, or a step of
+        `sync`), and an on-demand command (e.g. `musicman artist pictures NAME --json`) that answers from the
+        cache or fetches now, for an artist playing from Spotify that the library does not have. The next song
+        by that artist finds them cached.
+      - Both kinds: wide backgrounds (16:9, for full-screen looks and maybe backdrop wallpapers) and portraits
+        (placed like the cover); the index says which each one is, with its size.
+      - Sources, checked for current APIs and terms before building: fanart.tv (several pictures per artist,
+        1920x1080 backgrounds; needs an API key and the artist's MusicBrainz ID), TheAudioDB (thumb, banner,
+        a few backgrounds; keyed), Spotify (one photo in sizes, already cached in `spotify.artistImageDirectory`
+        for credited artists: the fallback), and the user's own files, which win: `artist.jpg`, `fanart.jpg` and
+        `extrafanart/` in the artist's folder (Kodi's layout). Last.fm gives no real artist images.
+      - A ban for a bad picture (kept across fetches), and pictures added by hand.
+      - A promise in `docs/09-contract.md`: where the pictures and their index live, the index's form (artist
+        key, kind, size, source), and the on-demand command; sleeve reads only that.
+      Then, in the other projects (their TODOs once the contract exists): sleeve serves `/art/artist` beside
+      `/art/current`, picks one at random per song (or rotates through them on a long one), samples its colors
+      like the cover's, and its page gets looks for it (e.g. `background: artist`, the artist behind the cover);
+      backdrop's presets choose those looks, and its automatic preset can prefer the artist picture when the cover
+      is missing or poor.
 - [ ] **Generate artwork when none can be found.** (p3) [feature] (added 2026-11-01) for singles still without a cover, generate one
       (e.g. artist and title over a color derived from the grouping), clearly marked as generated so a real cover
       can replace it later.
