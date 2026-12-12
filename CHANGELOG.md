@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The menu's smart and playlist buttons come after the song's tags button.
+
 ### Added
 
 - Every word a command takes that completion offers has a help page of its own: its sub-actions (`musicman player seek --help`, `smart save`, `recommend label`) and literal operands (`shuffle liked`, `logs latest`), also as `musicman help player seek`.

@@ -112,6 +112,9 @@ const defaultChip = ['#b8e09a', '#1b2415'];
 
 // the key the main menu answers besides its buttons': q closes it (submenus filter as you type, so
 // Escape goes back there)
+// mode buttons placed after the song's tags button
+const afterTags = ['smart', 'playlist'];
+
 const quitKey = 'q';
 
 // how long a mode set from the menu is shown while the player catches up: Spotify takes a moment, and the
@@ -993,7 +996,19 @@ class Menu {
     const { item, actions } = await build();
     const controls = this.controls(active);
     const modes = await this.modes(active);
-    const all = [...controls, ...modes, ...actions];
+    // the smart and playlist buttons come after the song's tags button, when there is one
+    const [moved, otherModes] = _.partition(modes, ({ label }) => afterTags.includes(label));
+    const tagsAt = _.findIndex(actions, { label: 'tags' });
+    const all =
+      tagsAt < 0
+        ? [...controls, ...modes, ...actions]
+        : [
+            ...controls,
+            ...otherModes,
+            ...actions.slice(0, tagsAt + 1),
+            ...moved,
+            ...actions.slice(tagsAt + 1)
+          ];
     const entries = _.reject(all, 'hidden');
     const keys = [quitKey, ..._.keys(stepKeys)];
     return {

@@ -296,6 +296,33 @@ describe('Menu', () => {
     expect(ran).to.deep.equal(['a']);
   });
 
+  it("should put the smart and playlist buttons after the song's tags button", async () => {
+    const songActions = {
+      song: async () => ({ file: '/m/a.mp3' }),
+      entries: async () =>
+        ['details', 'grouping', 'tags', '4.0', 'like'].map(label => ({
+          label,
+          run: async () => {}
+        }))
+    };
+    const { menus, view } = fakeView([]);
+    view.prompt = async () => null;
+    const opener = { open: async () => {} };
+    await menuWith({
+      players: [fakePlayer('mpd', 'playing')],
+      view,
+      songActions,
+      smart: opener,
+      playlists: opener
+    }).open();
+    const labels = menus[0].entries.map(({ label }) => label);
+    const at = label => labels.indexOf(label);
+    expect(at('smart')).to.equal(at('tags') + 1);
+    expect(at('playlist')).to.equal(at('tags') + 2);
+    expect(at('4.0')).to.equal(at('tags') + 3);
+    expect(at('save')).to.be.below(at('details'));
+  });
+
   it('should draw the menu again when the song changes while it is open', async () => {
     const tracks = [
       { ...track, title: 'First', trackId: 't1' },
