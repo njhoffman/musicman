@@ -6,6 +6,8 @@ const lastfm = require('../scrobble/lastfm.js');
 const { playQueue } = require('../scrobble/scrobbler.js');
 const { openBrowser } = require('../spotify/login.js');
 const logger = require('../utils/logger.js');
+const { openLibrary } = require('../db/index.js');
+const { fetchPlays } = require('../scrobble/plays.js');
 const { wantsJson, writeJson } = require('../output/formats.js');
 
 const dim = text => chalk.hex('#777788')(text);
@@ -39,11 +41,13 @@ const scrobbleCommand = async ({
   queue = playQueue(),
   open = openBrowser,
   now = Date.now,
-  out = process.stdout
+  out = process.stdout,
+  openDb = openLibrary,
+  sleep
 }) => {
   const [action, ...rest] = options.terms || [];
-  if ((action && !['login', 'status'].includes(action)) || rest.length > 0) {
-    throw new Error('musicman scrobble takes login or status');
+  if ((action && !['login', 'status', 'fetch'].includes(action)) || rest.length > 0) {
+    throw new Error('musicman scrobble takes login, status or fetch');
   }
   const creds = api.credentials(env);
   const file = api.envFile(env);
@@ -70,6 +74,26 @@ const scrobbleCommand = async ({
   }
   if (!creds.session) {
     throw new Error('Not logged in to Last.fm, run: musicman scrobble login');
+  }
+  if (action === 'fetch') {
+    const db = openDb(config);
+    try {
+      const fetched = await fetchPlays({
+        db,
+        creds,
+        api,
+        ...(sleep ? { sleep } : {}),
+        onProgress: ({ page, pages, added }) =>
+          logger.progress(`Reading Last.fm plays: page ${page} of ${pages}, ${added} new`)
+      });
+      logger.progressDone();
+      logger.info(
+        `${plural(fetched.added, 'new play')} of ${creds.user}; ${plural(fetched.total, 'play')} kept`
+      );
+      return fetched;
+    } finally {
+      db.close();
+    }
   }
   const { enabled = true, mpd = true, spotify = 'local' } = _.get(config, 'scrobble') || {};
   const sources = _.compact([mpd ? 'MPD' : null, spotifyPlays[spotify]]);
@@ -99,7 +123,7 @@ const defaultTarget = baseDirectory => baseDirectory;
 module.exports = {
   name: 'scrobble',
   ownTerms: true,
-  words: ['status', 'login'],
+  words: ['status', 'login', 'fetch'],
   switches: ['format'],
   func: reportErrors(scrobbleCommand),
   run: scrobbleCommand,

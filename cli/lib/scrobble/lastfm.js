@@ -185,6 +185,37 @@ const recentPlays = async ({ key, user }, count, { fetchImpl } = {}) => {
   }));
 };
 
+/**
+ * One page of the account's plays, newest first, between from and to (seconds, either left out):
+ * { plays: [{ at, artist, title, album, mbid }], page, pages }; the song playing now is left out.
+ */
+const playsPage = async (
+  { key, user },
+  { page = 1, from = null, to = null, limit = 200 } = {},
+  { fetchImpl } = {}
+) => {
+  const body = await call(
+    { method: 'user.getRecentTracks', user, limit, page, from, to },
+    { key, fetchImpl }
+  );
+  const attr = _.get(body, ['recenttracks', '@attr'], {});
+  const tracks = _.castArray(_.get(body, 'recenttracks.track', []));
+  return {
+    plays: _.map(
+      _.filter(tracks, track => track && track.date),
+      track => ({
+        at: Number(track.date.uts),
+        artist: _.get(track, ['artist', '#text']) || '',
+        title: track.name || '',
+        album: _.get(track, ['album', '#text']) || null,
+        mbid: track.mbid || null
+      })
+    ),
+    page: Number(attr.page) || page,
+    pages: Number(attr.totalPages) || 0
+  };
+};
+
 const canSubmit = ({ key, secret, session }) => Boolean(key && secret && session);
 
 module.exports = {
@@ -193,6 +224,7 @@ module.exports = {
   envFile,
   login,
   nowPlaying,
+  playsPage,
   recentPlays,
   saveSession,
   scrobble,

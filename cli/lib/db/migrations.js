@@ -282,5 +282,18 @@ module.exports = [
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   ALTER TABLE recommendations ADD COLUMN source_id INTEGER REFERENCES recommend_sources (id);
+  `,
+  // plays: the Last.fm history (scrobble fetch), for the songs not heard in a while (shuffle forgotten);
+  // played_at in seconds since 1970, as Last.fm gives it
+  `
+  CREATE TABLE plays (
+    played_at INTEGER NOT NULL,
+    artist TEXT NOT NULL,
+    title TEXT NOT NULL,
+    album TEXT,
+    mbid TEXT,
+    PRIMARY KEY (played_at, artist, title)
+  );
+  CREATE INDEX plays_mbid ON plays (mbid) WHERE mbid IS NOT NULL;
   `
 ];

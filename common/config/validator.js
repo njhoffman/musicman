@@ -167,7 +167,8 @@ const configSchema = {
     properties: {
       enabled: { type: 'boolean', required: false },
       mpd: { type: 'boolean', required: false },
-      spotify: { type: 'string', enum: ['local', 'all', 'off'], required: false }
+      spotify: { type: 'string', enum: ['local', 'all', 'off'], required: false },
+      forgotten: { type: 'number', min: 1, required: false }
     }
   },
   musixmatch: {

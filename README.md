@@ -320,6 +320,7 @@ musicman shuffle rating:4.5 grouping:Dubstep   # library songs with a Spotify id
 musicman shuffle                               # the last source again, in a new order
 musicman shuffle liked --dry-run               # count the tracks, write nothing
 musicman shuffle recommended:LABEL             # one recommend run's songs (musicman recommend list)
+musicman shuffle forgotten [FILTER ...]        # favourites not played in 6 months (musicman scrobble fetch)
 ```
 
 It writes the source's tracks in a uniformly random order (every order equally likely, artists not

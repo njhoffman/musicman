@@ -48,6 +48,28 @@ describe('scrobble command', () => {
     ]);
   });
 
+  it('should fetch the plays into the library database', async () => {
+    const { openDatabase } = require('../db/database.js');
+    const db = openDatabase(':memory:');
+    const close = db.close.bind(db);
+    db.close = () => {};
+    try {
+      api.playsPage = sinon.stub().resolves({
+        plays: [{ at: 5, artist: 'A', title: 'B', album: null, mbid: null }],
+        page: 1,
+        pages: 1
+      });
+      const fetched = await call(['fetch'], { openDb: () => db, sleep: async () => {} });
+      expect(fetched).to.deep.equal({ added: 1, total: 1, complete: true });
+      expect(db.prepare('SELECT artist, title FROM plays').get()).to.deep.include({
+        artist: 'A',
+        title: 'B'
+      });
+    } finally {
+      close();
+    }
+  });
+
   it('should log in and save the session', async () => {
     const open = sinon.spy();
     await call(['login'], { open });
@@ -57,7 +79,7 @@ describe('scrobble command', () => {
 
   it('should say what is missing', async () => {
     const failed = terms => call(terms).catch(err => err.message);
-    expect(await failed(['what'])).to.include('login or status');
+    expect(await failed(['what'])).to.include('login, status or fetch');
     api.credentials = () => ({ key: 'k', secret: 's' });
     expect(await failed([])).to.include('musicman scrobble login');
     api.credentials = () => ({ key: 'k' });

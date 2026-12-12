@@ -343,7 +343,11 @@ module.exports = {
       ['liked', 'Liked Songs'],
       ['NAME | URL', 'A Spotify playlist'],
       ['field:value ...', 'Library songs matching the filters (musicman --help)'],
-      ['recommended:LABEL', 'The songs recommend found for a label']
+      ['recommended:LABEL', 'The songs recommend found for a label'],
+      [
+        'forgotten',
+        'Songs rated 4.5 or more not played in scrobble.forgotten months (scrobble fetch keeps the plays); filters after it narrow them'
+      ]
     ],
     switchHelp: {
       'dry-run': 'Show what would be written, without writing or playing'
@@ -351,7 +355,8 @@ module.exports = {
     examples: [
       ['musicman shuffle liked', 'Shuffle Liked Songs and start playing'],
       ['musicman shuffle mood:Chill rating:4', 'The Chill songs rated 4 or more'],
-      ['musicman shuffle Dreamy -n', 'The order of the Dreamy playlist, without touching Spotify']
+      ['musicman shuffle Dreamy -n', 'The order of the Dreamy playlist, without touching Spotify'],
+      ['musicman shuffle forgotten genre:Jazz', 'The jazz favourites not heard in six months']
     ],
     seeAlso: ['musicman play', 'musicman smart', 'musicman recommend']
   },
@@ -777,17 +782,19 @@ module.exports = {
     description: 'Submit the songs played to Last.fm: log in, or show the account',
     details: 'The musicman-notify daemon submits the plays; this logs in and shows how it goes.',
     formats: ['default', 'json'],
-    usage: ['musicman scrobble [status [--format=json] | login]'],
+    usage: ['musicman scrobble [status [--format=json] | login | fetch]'],
     commands: {
       status: 'Whether plays are submitted, and the last ones',
-      login: 'Log in to Last.fm'
+      login: 'Log in to Last.fm',
+      fetch: 'Keep the Last.fm plays, for shuffle forgotten (the first time all of them)'
     },
     switchHelp: {
       format: 'With status, the output format (default, json; default: default)'
     },
     examples: [
       ['musicman scrobble', 'The account and its last plays'],
-      ['musicman scrobble login', 'Log in to Last.fm']
+      ['musicman scrobble login', 'Log in to Last.fm'],
+      ['musicman scrobble fetch', 'Read the plays since the last fetch']
     ],
     seeAlso: ['musicman status']
   },

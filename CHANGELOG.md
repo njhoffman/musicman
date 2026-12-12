@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `scrobble fetch` keeps the Last.fm plays in the library database (the first time all of them, resuming
+  where it stopped; then only new ones), and `shuffle forgotten [FILTER ...]` shuffles the songs rated 4.5
+  or more not played in `scrobble.forgotten` months (6)
+
 ## [1.146.0] - 2026-12-12
 
 ### Added

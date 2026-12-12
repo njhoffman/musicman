@@ -102,6 +102,8 @@ describe('Shuffle Command', () => {
       client: () => deps.client,
       player: deps.player || fakePlayer(),
       readLibrary: deps.readLibrary,
+      refreshPlays: deps.refreshPlays,
+      readFiles: deps.readFiles,
       random: () => 0,
       hostname: 'charon'
     });
@@ -203,6 +205,56 @@ describe('Shuffle Command', () => {
     });
     const error = await runShuffle(['recommended:'], { client }).catch(err => err.message);
     expect(error).to.match(/needs a label/);
+  });
+
+  it('should shuffle the favourites not played lately, after fetching the newer plays', async () => {
+    const song = db.prepare('INSERT INTO songs (path, mtime, size, rating) VALUES (?, 1, 1, ?)');
+    const tag = db.prepare('INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, ?, ?)');
+    _.each(
+      [
+        ['heard.mp3', 5, 'Air', 'Sexy Boy', 'h'],
+        ['missed.mp3', 4.5, 'Moby', 'Porcelain', 'm'],
+        ['jazz.mp3', 4, 'Miles Davis', 'So What', 'j'],
+        ['local.mp3', 5, 'Zero 7', 'Destiny', null]
+      ],
+      ([songPath, rating, artist, title, trackId]) => {
+        const { lastInsertRowid: id } = song.run(songPath, rating);
+        tag.run(id, 'TPE1', artist);
+        tag.run(id, 'TIT2', title);
+        if (trackId) {
+          tag.run(id, 'TXXX.sp_track_id', trackId);
+        }
+      }
+    );
+    const client = fakeClient();
+    const empty = await runShuffle(['forgotten'], { client }).catch(err => err.message);
+    expect(empty).to.match(/run musicman scrobble fetch first/);
+    db.prepare("INSERT INTO plays (played_at, artist, title) VALUES (?, 'Air', 'Sexy Boy')").run(
+      Math.floor(Date.now() / 1000) - 86400
+    );
+    const refreshed = [];
+    const refreshPlays = async given => refreshed.push(given);
+    const { source } = await runShuffle(['forgotten'], {
+      client,
+      refreshPlays,
+      switches: { dryRun: true }
+    });
+    expect(refreshed).to.deep.equal([db]);
+    // the one without a Spotify id is left out
+    expect(source).to.deep.include({ trackIds: ['m'], skipped: 1, total: 2 });
+    expect(source.name).to.equal('forgotten (not played in 6 months)');
+    // filters narrow them, and a rating filter says which ratings count
+    const readFiles = async terms => {
+      expect(terms).to.deep.equal(['rating:4', 'genre:Jazz']);
+      return [[`${config.mpd.baseDirectory}/jazz.mp3`, {}]];
+    };
+    const jazz = await runShuffle(['forgotten', 'rating:4', 'genre:Jazz'], {
+      client,
+      refreshPlays,
+      readFiles,
+      switches: { dryRun: true }
+    });
+    expect(jazz.source.trackIds).to.deep.equal(['j']);
   });
 
   it('should write nothing in a dry run or for a source without Spotify tracks', async () => {

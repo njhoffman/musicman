@@ -112,7 +112,7 @@ describe('Completion', () => {
         repeat: ['off', 'playlist', 'track', 'next']
       });
       expect(named('shuffle').completes).to.deep.equal(['playlists', 'recommended', 'filters']);
-      expect(named('shuffle').words).to.deep.equal(['liked']);
+      expect(named('shuffle').words).to.deep.equal(['liked', 'forgotten']);
       expect(named('undo').completes).to.deep.equal(['runs']);
       expect(named('logs').completes).to.deep.equal(['commands', 'runs']);
       expect(named('view')).to.not.have.property('pairs');
@@ -402,7 +402,7 @@ describe('Completion', () => {
             '20261101-010101-sync',
             '20261102-020202-db'
           ]);
-          expect(hits['musicman shuffle ']).to.deep.include(['liked']);
+          expect(hits['musicman shuffle ']).to.deep.include(['liked', 'forgotten']);
           expect(hits['musicman shuffle ']).to.deep.include(["'[Rock] Folk-Rock'"]);
           // after a quote typed, zsh quotes the name itself
           expect(hits["musicman shuffle '[Ro"]).to.deep.equal([['[Rock] Folk-Rock']]);

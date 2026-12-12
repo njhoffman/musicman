@@ -179,6 +179,9 @@ scrobble:
   enabled: true
   mpd: true
   spotify: local
+  # shuffle forgotten: the songs rated 4.5 or more not played in this many months (by the Last.fm plays
+  # musicman scrobble fetch keeps)
+  forgotten: 6
 
 # Backup of the library files with musicman sync --backup: everything in mpd.baseDirectory is mirrored to
 # backup.directory. Files only in the backup are moved to <directory>/.musicman-removed/<date>, never deleted.

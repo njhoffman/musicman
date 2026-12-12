@@ -33,6 +33,7 @@ describe('Database', () => {
         'match_changes',
         'meta',
         'musixmatch',
+        'plays',
         'recommend_cache',
         'recommend_playlists',
         'recommend_sources',

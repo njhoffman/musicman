@@ -1,6 +1,7 @@
 const _ = require('lodash');
 const fs = require('fs');
 const os = require('os');
+const path = require('path');
 
 const { getFilteredFiles, reportErrors } = require('./common.js');
 const { getMeta, openLibrary, setMeta } = require('../db/index.js');
@@ -18,6 +19,14 @@ const { localSpotifyIds } = require('../sync/plan.js');
 const { publishBack } = require('../player/backFile.js');
 const { sourceTracks, sourcesLabeled } = require('../recommend/store.js');
 const logger = require('../utils/logger.js');
+const lastfm = require('../scrobble/lastfm.js');
+const {
+  defaultMonths,
+  defaultRating,
+  fetchPlays,
+  forgottenSongs,
+  playBounds
+} = require('../scrobble/plays.js');
 
 // database meta keys: the last source shuffled (reshuffled by musicman shuffle without one, and the
 // menu), and the id of the playlist written to
@@ -89,6 +98,65 @@ const librarySourceTracks = async ({ terms, config, db }) => {
     skipped: found.length - _.compact(found).length,
     total: found.length
   };
+};
+
+// forgotten [FILTER ...]: the songs rated 4.5 or more (or as a rating filter says) not played in
+// scrobble.forgotten months, after the plays newer than those kept were fetched from Last.fm
+const isForgottenTerms = terms => _.toLower(_.first(terms)) === 'forgotten';
+
+const forgottenSourceTracks = async ({ terms, config, db, refreshPlays, readFiles }) => {
+  const filters = _.tail(terms);
+  if (!playBounds(db).count) {
+    throw new Error(
+      'No Last.fm plays kept yet to tell what was not heard: run musicman scrobble fetch first'
+    );
+  }
+  await refreshPlays(db);
+  const baseDirectory = path.resolve(config.mpd.baseDirectory);
+  const paths =
+    filters.length > 0
+      ? new Set(_.map(await readFiles(filters), ([file]) => path.relative(baseDirectory, file)))
+      : null;
+  const months = _.get(config, 'scrobble.forgotten') || defaultMonths;
+  const songs = forgottenSongs(db, {
+    baseDirectory,
+    months,
+    // a rating filter says which ratings count
+    rating: _.some(filters, term => /^~?rating:/.test(term)) ? null : defaultRating,
+    paths
+  });
+  const ids = localSpotifyIds(db, config);
+  const found = _.map(songs, ({ file }) => ids.get(file) || null);
+  return {
+    name: `forgotten (not played in ${months} months)${filters.length ? ` ${filters.join(' ')}` : ''}`,
+    trackIds: _.uniq(_.compact(found)),
+    skipped: found.length - _.compact(found).length,
+    total: found.length
+  };
+};
+
+// the plays newer than those kept, quietly: without a login or Last.fm, the kept ones do
+const refreshNewPlays = (config, env) => async db => {
+  const creds = lastfm.credentials(env);
+  if (!creds.key || !creds.user) {
+    return;
+  }
+  try {
+    await fetchPlays({ db, creds, api: lastfm, newerOnly: true });
+  } catch (err) {
+    logger.warn(`Last.fm plays not brought up to date: ${err.message}`);
+  }
+};
+
+// the library files matching filter terms, the way search finds them
+const filterFiles = config => async terms => {
+  const filters = parseFilters(terms, config, 'shuffle');
+  return getFilteredFiles({
+    target: config.mpd.baseDirectory,
+    options: { switches: { recursive: true }, filters },
+    config,
+    prefilter: library => matchingPaths(library, { config, filters, words: [] })
+  });
 };
 
 const openDb = config => {
@@ -207,6 +275,8 @@ const shuffleCommand = async ({
   client: getClient = lazyUserClient(config, env),
   player = spotifyPlayer(),
   readLibrary = librarySourceTracks,
+  refreshPlays = refreshNewPlays(config, env),
+  readFiles = filterFiles(config),
   random = Math.random,
   hostname = os.hostname()
 }) => {
@@ -220,7 +290,9 @@ const shuffleCommand = async ({
   }
 
   let source;
-  if (isRecommendedTerms(terms)) {
+  if (isForgottenTerms(terms)) {
+    source = await forgottenSourceTracks({ terms, config, db, refreshPlays, readFiles });
+  } else if (isRecommendedTerms(terms)) {
     source = recommendedSourceTracks(db, terms);
   } else if (isFilterTerms(terms, config)) {
     source = await readLibrary({ terms, config, db });
@@ -230,7 +302,7 @@ const shuffleCommand = async ({
   if (source.skipped > 0) {
     logger.info(
       `${source.skipped} of ${source.total} songs in ${source.name} left out: ` +
-        (isFilterTerms(terms, config)
+        (isFilterTerms(terms, config) || isForgottenTerms(terms)
           ? 'no Spotify id (musicman sync --match)'
           : 'local files or unavailable on Spotify')
     );
@@ -302,7 +374,7 @@ module.exports = {
   name: 'shuffle',
   switches: ['dry-run'],
   completes: ['playlists', 'recommended', 'filters'],
-  words: ['liked'],
+  words: ['liked', 'forgotten'],
   func: reportErrors(shuffleCommand),
   run: shuffleCommand,
   defaultTarget,

@@ -925,7 +925,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **Changes across the library.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:28) `history` covers one file; `history --since 7d
       [FILTER ...] [--field rating]` would list the values changed in a period (from the change log), e.g.
       what was rated this week.
-- [ ] **Rediscover forgotten favourites.** (p3) [feature] (added 2026-12-12) a `shuffle` source `forgotten` (and a
+- [x] **Rediscover forgotten favourites.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:33) a `shuffle` source `forgotten` (and a
       smart preset): songs rated 4.5 or more that no scrobble has played in N months (`scrobble.forgotten`,
       default 6), so the shuffle playlist leans on what has not been heard lately.
 - [ ] **Energy arc order.** (p3) [feature] (added 2026-12-12) `--order arc` for smart playlists and shuffle: songs
