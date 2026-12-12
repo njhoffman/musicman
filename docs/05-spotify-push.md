@@ -58,11 +58,15 @@ whose snapshot id did not change are not fetched again), then builds a plan per 
 - Several files can be linked to one track (an album copy and a compilation copy). A track belongs in a
   target when any copy does, and is pruned only when no copy does. Adds are sent once per track.
 - A track in a target that is another release of a library song (the same ISRC as the song's
-  `sp_isrc`, e.g. the single and the album track) counts as that song's track: it is not pulled, the
+  `sp_isrc`, or any of the ISRCs beets lists in its TSRC, e.g. the single and the album track) counts as that song's track: it is not pulled, the
   song is not added next to it, and when the song's tags do not put it in that target it shows as
   +Spotify (its playlist tags reach the song on `--pull`). Prune removes it by its own id. Tracks
   rejected in review or in `sync.ignorePlaylist` never count as another release. The ISRCs come from
   the playlist cache; the first sync after upgrading fetches every playlist again to fill them in.
+- A track whose ISRC no song has is still not pulled when a library song has its artist (the first one)
+  and title, a remaster note aside, and a length within 10 s: another edit or a compilation's copy. One
+  whose name or album carries a version word (live, remix, acoustic, demo, session...) is another
+  recording and is pulled; so is one a library song only shares a title with.
 
 ## Exclusive groups
 

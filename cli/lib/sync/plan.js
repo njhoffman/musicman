@@ -5,6 +5,7 @@ const { transaction } = require('../db/database.js');
 const { excludedTracks } = require('../db/exclusions.js');
 const { confirmedFiles, exportable, localTracks } = require('./localFiles.js');
 const { isrcKey, isrcTrackLists } = require('./releases.js');
+const { librarySongs } = require('./sameSong.js');
 const { rejectedTracks, spotifyIdFrame } = require('./match.js');
 const {
   conflictingTargets,
@@ -58,6 +59,8 @@ const syncedTracks = db =>
  * the album track) counts as that song's track (libraryId): it is not pulled, its targets reach the song
  * through spotifyAdded, and the song is not added next to it. prune keeps its own track_id, which push
  * removes. Tracks rejected in review or in sync.ignorePlaylist are never counted as another release.
+ * One whose ISRC no song has, with the artist and title of a library song and its length within 10 s
+ * (sameSong.js), is not pulled either: no live, remix or other version, by its name or its album.
  */
 const syncPlan = (db, config, songs) => {
   const ids = localSpotifyIds(db, config);
@@ -99,10 +102,12 @@ const syncPlan = (db, config, songs) => {
     ({ id }) => targetIds.has(id) && id !== ignoreId
   );
   const tracksOf = db.prepare(
-    `SELECT track_id, is_local, name, artists, album, isrc FROM spotify_playlist_tracks
+    `SELECT track_id, is_local, name, artists, album, isrc, duration_ms FROM spotify_playlist_tracks
      WHERE playlist_id = ?`
   );
   const releases = isrcTrackLists(db, config);
+  // another release of a library song by artist, title and length (an ISRC no copy has), never pulled
+  const isLibrarySong = librarySongs(db);
   // the match status of songs without a Spotify id: missing, review, rejected, or none (never looked up)
   // songs without a Spotify id: their match status (missing, review, rejected, or null when never
   // looked up) and the tags Spotify names a local file by
@@ -232,12 +237,13 @@ const syncPlan = (db, config, songs) => {
       ),
       pull: _.filter(
         remote,
-        ({ track_id: trackId, libraryId: id, is_local: isLocal }) =>
-          !isLocal &&
-          trackId &&
-          !songByTrack.has(id) &&
-          !isRejected(trackId) &&
-          !ignoredIds.has(trackId)
+        track =>
+          !track.is_local &&
+          track.track_id &&
+          !songByTrack.has(track.libraryId) &&
+          !isRejected(track.track_id) &&
+          !ignoredIds.has(track.track_id) &&
+          !isLibrarySong(track)
       )
     };
   });

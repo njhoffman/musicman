@@ -694,6 +694,23 @@ describe('Sync Cache and Plan', () => {
         expect(ids(planFor(['liked']).pull, 'track_id')).to.deep.equal(['tx', 'ty']);
       });
 
+      it('should not pull another release with the artist, title and length of a library song', () => {
+        isrc('a.mp3', 'Artist A', 'TPE1');
+        isrc('a.mp3', "Freedom! '90 - Remastered", 'TIT2');
+        db.prepare("UPDATE songs SET duration = 398 WHERE path = 'a.mp3'").run();
+        const insert = db.prepare(
+          `INSERT INTO spotify_playlist_tracks (playlist_id, track_id, is_local, name, artists, album, duration_ms, isrc)
+           VALUES (?, ?, 0, ?, ?, ?, ?, 'US9')`
+        );
+        // another edit of it, 9 s shorter: the song
+        insert.run(other, 'tedit', "Freedom! '90", 'Artist A, Guest', 'Hits', 389000);
+        // a live album's, an acoustic one, and one a minute longer: other recordings
+        insert.run(other, 'tlive', "Freedom! '90", 'Artist A', 'Live: At Home', 395000);
+        insert.run(other, 'tacou', "Freedom! '90 (acoustic)", 'Artist A', 'Hits', 398000);
+        insert.run(other, 'tlong', "Freedom! '90", 'Artist A', 'Hits', 460000);
+        expect(ids(planFor(['liked']).pull, 'track_id')).to.deep.equal(['tlive', 'tacou', 'tlong']);
+      });
+
       it('should not count a release rejected in review as the song', () => {
         inOther('ta2');
         const songId = db.prepare("SELECT id FROM songs WHERE path = 'e.mp3'").get().id;

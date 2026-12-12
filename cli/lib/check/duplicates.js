@@ -645,5 +645,6 @@ module.exports = {
   removedCopies,
   titleCloseness,
   resolveGroup,
-  trashPath
+  trashPath,
+  versionWords
 };

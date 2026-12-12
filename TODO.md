@@ -86,7 +86,7 @@ Reviewed: 2026-12-12
       (Boards of Canada `Happy Cycling`) and early (`And She Was`). The Cypress Hill pair keeps its field: its
       ISRCs and lengths (+5 s) differ from the album's. Sparks, Careful Where You Stand and Just still wait in
       `sync --review`.
-- [ ] **Reject a match that was accepted.** (p3) [feature] (added 2026-12-12) the Boards of Canada single
+- [~] **Reject a match that was accepted.** (p3) [feature] (added 2026-12-12) the Boards of Canada single
       `1998 - Aquarius/01 - Aquarius.mp3` is matched (by search) to `Aquarius (Version 3)` from Hernan
       Cattaneo's Balance 026, a wrong match; `sync --review --reject` only takes matches waiting for review.
       Add a way to reject a confirmed match by path (`sync --reject PATH`, or `--review` over matched songs),
@@ -332,21 +332,26 @@ Reviewed: 2026-12-12
       `musicman youtube --videos --review` for the unsure ones. The dry run of 50 songs on 2026-12-09 found 24, left
       10 to review and 16 without a video; a few saved ones will be unofficial uploads. The written files are
       copied again by the next `sync --backup`.
-- [ ] **Check the first real `musicman youtube` imports.** (p2) [test] (added 2026-12-05) the download, tags, square cover and
+- [x] **Check the first real `musicman youtube` imports.** (p2) [test] (added 2026-12-05) (done 2026-12-12 04:57) the download, tags, square cover and
       MusicBrainz lookup were checked into a scratch folder, the rest with fakes: on the first real videos,
       check beets' path, the database row, the MPD queue position, and sorting from the menu with the hint.
-
+      Checked 2026-12-12 on Radiohead `The Numbers` (2026-12-09): hint IndieRock.Singles, queued after the song
+      playing, rated 5.0 in the menu, which set the grouping; beets moved it to `Rated/Rock/Indie-Rock/Singles` and
+      the row and its history followed. Its video_url came from `youtube --videos`, which came out after it.
 - [x] **Download and import the current manifest.** (p2) [test] (added 2026-10-21) (done 2026-12-12 04:33) the pull, download, import chain was
       verified on 2026-11-02 (1281 pulled, 894 imported); spotDL 4.6.0 downloads again since 2026-11-03. The
       manifest was rewritten on 2026-12-12 with 31 tracks and 5 downloaded mp3s wait to be imported: run
       `pnpm download` (a first N trial first), then `sync --import`, and check tags, database and undo.
       Done 2026-12-12: 16 of 28 downloaded (12 not on YouTube Music), 16 imported, 15 added; the Beastie Boys
       track was another release of an excluded copy (TSRC listed its ISRC: fixed), trashed again.
-- [ ] **Other releases of library songs in Liked Songs.** (p3) [bug] (added 2026-12-12) George Michael `Freedom! '90`
+- [x] **Other releases of library songs in Liked Songs.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 05:00) George Michael `Freedom! '90`
       (2010 against the library's 2015 remaster), Koni `No Other` and Nine Inch Nails `Head Like A Hole` are
       liked as releases whose ISRCs no library copy has; every pull lists them, spotDL downloads them and
       beets keeps them out as duplicates (their files wait in the download folder). Add them to the ignore
       playlist, or have the pull match a missing track by artist and title against the library.
+      Done 2026-12-12: Freedom and Koni count as the library songs (their downloads trashed); the liked Head Like
+      A Hole is from NIN's live album, so it is still pulled, and beets keeps it out as a duplicate of the studio
+      song by artist and title (its download waits in the folder).
 - [x] **Second Spotify versions of a library song are pulled again on every sync.** (p2) [bug] (done 2026-11-02 14:30) the plan
       counts a track with the ISRC of a library song (`sp_isrc`) as that song: not pulled, its playlists
       reach the song as +Spotify, and push does not add the library's release next to it. The playlist
@@ -368,7 +373,7 @@ Reviewed: 2026-12-12
       grouping hint (`sortedGroupings`, `cli/lib/youtube/import.js:39`); spotDL imports only get their
       playlist's grouping (`cli/lib/sync/import.js:51`). Use the same guess for them (then songs whose Spotify
       artist genres overlap), kept in `TXXX.playlist_grouping` like the others, never in the grouping tag.
-- [ ] **Grouping guess from Spotify artist genres.** (p3) [feature] (added 2026-12-12) `sync --import` guesses a
+- [~] **Grouping guess from Spotify artist genres.** (p3) [feature] (added 2026-12-12) `sync --import` guesses a
       download's grouping from its artist's library songs only; for a new artist, use the library songs whose
       Spotify artist genres overlap (if the Web API still returns artist genres).
 - [x] **Assign the guessed grouping once a song is rated.** (p2) [feature] (added 2026-11-01) (done 2026-12-12 00:04) check whether beets can route imports into

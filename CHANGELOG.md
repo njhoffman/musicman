@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `sync --pull` leaves out another release of a library song whose ISRC no copy has: the same artist and
+  title, within 10 s, and no live, remix or other version by its name or album
+
 ## [1.148.0] - 2026-12-12
 
 ### Added
