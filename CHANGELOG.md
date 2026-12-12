@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.145.0] - 2026-12-12
+
 ### Added
 
 - `musicman player playlist NAME` plays an MPD or Spotify playlist by name or part of it (`player mpd
@@ -2652,7 +2654,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.144.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.145.0...HEAD
+[1.145.0]: https://github.com/njhoffman/musicman/compare/v1.144.1...v1.145.0
 [1.144.1]: https://github.com/njhoffman/musicman/compare/v1.144.0...v1.144.1
 [1.144.0]: https://github.com/njhoffman/musicman/compare/v1.143.0...v1.144.0
 [1.143.0]: https://github.com/njhoffman/musicman/compare/v1.142.0...v1.143.0
