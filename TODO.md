@@ -373,7 +373,7 @@ Reviewed: 2026-12-12
       grouping hint (`sortedGroupings`, `cli/lib/youtube/import.js:39`); spotDL imports only get their
       playlist's grouping (`cli/lib/sync/import.js:51`). Use the same guess for them (then songs whose Spotify
       artist genres overlap), kept in `TXXX.playlist_grouping` like the others, never in the grouping tag.
-- [~] **Grouping guess from Spotify artist genres.** (p3) [feature] (added 2026-12-12) `sync --import` guesses a
+- [x] **Grouping guess from Spotify artist genres.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 05:06) `sync --import` guesses a
       download's grouping from its artist's library songs only; for a new artist, use the library songs whose
       Spotify artist genres overlap (if the Web API still returns artist genres).
 - [x] **Assign the guessed grouping once a song is rated.** (p2) [feature] (added 2026-11-01) (done 2026-12-12 00:04) check whether beets can route imports into

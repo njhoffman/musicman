@@ -43,7 +43,7 @@ const {
   recoverImports,
   staleDownloads
 } = require('../sync/import.js');
-const { artistGrouping } = require('../youtube/import.js');
+const { artistGrouping, genreGrouping } = require('../youtube/import.js');
 const {
   applyBackup,
   backupPlan,
@@ -1002,6 +1002,7 @@ const runImport = async ({ credentials, fetchImpl, config, dryRun, confirm, runB
       beetsLog,
       dryRun,
       guessGrouping: artist => artistGrouping(db, artist, beets),
+      guessByGenres: genres => genreGrouping(db, genres, beets),
       ...(runBeet ? { runBeet } : {}),
       onFile: (status, item, detail) => {
         if (status === 'unknown') {
@@ -1014,7 +1015,7 @@ const runImport = async ({ credentials, fetchImpl, config, dryRun, confirm, runB
           chalk.hex('#55AA77')(`+${detail.custom.length} fields`),
           detail.filled.length > 0 && chalk.hex('#5599BB')(`~${detail.filled.length} filled`),
           dim(_.map(detail.playlist, ({ name, value }) => `${name}:${value}`).join(' ')),
-          item.entry.groupingGuessed && dim('(grouping by artist)')
+          item.entry.groupingGuessed && dim(`(grouping by ${item.entry.groupingGuessed})`)
         ]
           .filter(Boolean)
           .join(' ');

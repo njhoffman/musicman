@@ -10,6 +10,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - `sync --reject PATH | FILTER ...` rejects the accepted Spotify matches of songs found wrong later, as
   review rejection does (`--fzf` to pick, `--dry-run` to list, undoable)
+- `sync --import` guesses the grouping of a download by an artist the library does not know from its Spotify
+  genres: the grouping of the most library songs sharing one, listed as `(grouping by genres)`
 
 ### Fixed
 

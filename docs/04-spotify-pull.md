@@ -93,7 +93,9 @@ against YouTube's terms of service.
   347 of 1281 manifest tracks had a grouping, all `.Singles`, and none had a rating.)
 - A track no grouping playlist holds gets the grouping most of its artist's library songs have, as their
   `.Singles` grouping where beets has a rule for it (the guess `musicman youtube` makes, docs/11), trying
-  each of its artists in turn; the import lists it as `(grouping by artist)`. Kept in the same hint.
+  each of its artists in turn; the import lists it as `(grouping by artist)`. An artist the library does
+  not know gets the grouping of the most library songs sharing one of its Spotify genres (`sp_genres`), from
+  three songs on, listed as `(grouping by genres)`. Kept in the same hint.
 - beets (`sync.beetsConfig`) imports them as singletons, as is (`import -s -q -A`): the tags already
   describe the manifest's exact track, while autotagging (tried on 2026-11-01) picked other Spotify releases
   of a song and wrote their ids into the MusicBrainz fields. The database is updated and each imported

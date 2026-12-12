@@ -270,9 +270,17 @@ describe('Download Import', () => {
     expect(withGroupingGuess(entry, guess)).to.deep.equal({
       ...entry,
       tags: { grouping: 'Pop.Singles' },
-      groupingGuessed: true
+      groupingGuessed: 'artist'
     });
     expect(withGroupingGuess(entry, () => null)).to.equal(entry);
+    // an artist the library does not know: by the artist's Spotify genres
+    const byGenres = genres => (genres.includes('synthpop') ? 'Pop.Singles' : null);
+    expect(
+      withGroupingGuess(entry, () => null, { genres: ['synthpop'], byGenres })
+    ).to.deep.include({
+      tags: { grouping: 'Pop.Singles' },
+      groupingGuessed: 'genres'
+    });
     const placed = { artists: 'A', tags: { grouping: 'Rock.Artists' } };
     expect(withGroupingGuess(placed, () => 'Other.Singles')).to.equal(placed);
   });

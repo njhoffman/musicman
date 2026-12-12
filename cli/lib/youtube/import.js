@@ -61,6 +61,37 @@ const artistGrouping = (db, artist, beets) => {
   return rules.has(singles) ? singles : top.grouping;
 };
 
+// the fewest library songs sharing a genre with a new artist for their grouping to be a guess
+const genreSongsNeeded = 3;
+
+/**
+ * The grouping hint for a song by an artist the library does not know, from the artist's Spotify genres:
+ * the grouping (with a beets rule) of the most library songs whose sp_genres share one of them, as its
+ * Singles grouping where beets has a rule for it; null with no genres or fewer than genreSongsNeeded songs.
+ */
+const genreGrouping = (db, genres, beets) => {
+  const wanted = _.uniq(_.compact(_.map(genres, genre => `${genre}`.trim().toLowerCase())));
+  if (wanted.length === 0) {
+    return null;
+  }
+  const rows = db
+    .prepare(
+      `SELECT g.value AS grouping, COUNT(DISTINCT s.song_id) AS n FROM song_tags s
+       JOIN song_tags g ON g.song_id = s.song_id AND g.frame_id = 'TIT1'
+       WHERE s.frame_id = 'TXXX.sp_genres' AND lower(s.value) IN (${wanted.map(() => '?').join(', ')})
+         AND g.value != ''
+       GROUP BY g.value ORDER BY n DESC, g.value`
+    )
+    .all(...wanted);
+  const rules = sortedGroupings(beets);
+  const top = _.find(rows, ({ grouping, n }) => rules.has(grouping) && n >= genreSongsNeeded);
+  if (!top) {
+    return null;
+  }
+  const singles = `${top.grouping.split('.')[0]}.Singles`;
+  return rules.has(singles) ? singles : top.grouping;
+};
+
 // library songs with the same artist and title, for a warning (another copy is not an error)
 const sameSongs = (db, { artist, title }) =>
   _.map(
@@ -300,6 +331,7 @@ const libraryPaths = (db, ids) => {
 
 module.exports = {
   artistGrouping,
+  genreGrouping,
   downloadAndImport,
   downloadArgs,
   downloadFrames,

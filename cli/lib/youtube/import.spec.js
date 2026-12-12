@@ -7,6 +7,7 @@ const path = require('path');
 const { openDatabase } = require('../db/database.js');
 const {
   artistGrouping,
+  genreGrouping,
   downloadAndImport,
   downloadArgs,
   downloadFrames,
@@ -49,6 +50,26 @@ describe('YouTube import', () => {
       ['b/2.mp3', { TPE1: 'Nowhere', TIT2: 'Tune', TIT1: 'Unknown.Artists' }],
       ['u/1.mp3', { TPE1: 'Mazzy Star', TIT2: 'Into Dust', 'TXXX.yt_video_id': '04J0ihSeIuI' }]
     ]);
+
+  it("should hint the Singles grouping most songs sharing the artist's genres have, from three songs", () => {
+    const db = library();
+    const genre = db.prepare(
+      "INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, 'TXXX.sp_genres', ?)"
+    );
+    db.prepare("INSERT INTO songs (id, path, mtime, size) VALUES (7, 'c/1.mp3', 0, 0)").run();
+    db.prepare(
+      "INSERT INTO song_tags (song_id, frame_id, value) VALUES (7, 'TIT1', 'IndieRock.Artists')"
+    ).run();
+    // Mazzy Star's songs and another band's are dream pop and shoegaze, the folk band's folk
+    [1, 2, 3, 7].forEach(id => genre.run(id, 'dream pop'));
+    [1, 2].forEach(id => genre.run(id, 'shoegaze'));
+    genre.run(4, 'folk');
+    expect(genreGrouping(db, ['Shoegaze', 'dream pop'], beets)).to.equal('IndieRock.Singles');
+    // one folk song is too few to go by, and no genres give no hint
+    expect(genreGrouping(db, ['folk'], beets)).to.equal(null);
+    expect(genreGrouping(db, [], beets)).to.equal(null);
+    db.close();
+  });
 
   it('should read a video id out of its urls', () => {
     expect(videoIdOf('https://www.youtube.com/watch?v=ImKY6TZEyrI&t=4')).to.equal('ImKY6TZEyrI');
