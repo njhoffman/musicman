@@ -1,7 +1,7 @@
 const _ = require('lodash');
 const chalk = require('chalk').default;
 const { availableWidth } = require('../utils/logger.js');
-const { renderKeyValues } = require('./render.js');
+const { renderKeyValues, truncate: truncateTo } = require('./render.js');
 
 const parseList = (mItem, config) => {
   const splitMulti = false;
@@ -17,12 +17,22 @@ const parseList = (mItem, config) => {
   });
 };
 
-// render key/value lines for each file, separated by a blank line
+// render key/value lines for each file, separated by a blank line; headers.visible false leaves the
+// field names out, the values alone in view order
 const formatList = (output, config) => {
   const { views: { list = {} } = {} } = config;
   const { headers = {} } = list;
   const formatKey = key => (headers.color ? chalk.hex(headers.color)(key) : key);
   const formatValue = value => (list.color ? chalk.hex(list.color)(value) : value);
+
+  if (headers.visible === false) {
+    return _.map([].concat(output), item =>
+      _.map(
+        _.reject(_.values(item), value => _.isNil(value) || value === ''),
+        value => `  ${formatValue(truncateTo(String(value), availableWidth() - 2))}`
+      ).join('\n')
+    ).join('\n\n');
+  }
 
   return _.map([].concat(output), item =>
     renderKeyValues(

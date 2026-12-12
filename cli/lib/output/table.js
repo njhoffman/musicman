@@ -41,6 +41,12 @@ const outputTable = (metadata, config) => {
       formatHeader: colorHeader
     })),
     splitter: _.isString(separators.vertical) ? separators.vertical : ' ',
+    // a rule between rows: separators.horizontal true draws ─, a string draws itself
+    rowSeparator: _.isString(separators.horizontal)
+      ? separators.horizontal
+      : separators.horizontal
+        ? '─'
+        : null,
     maxLineWidth: availableWidth()
   });
 };

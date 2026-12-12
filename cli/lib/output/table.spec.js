@@ -93,13 +93,33 @@ describe('Table Output', () => {
     expect(header).to.include('TITLE');
   });
 
-  it('should drop columns past the terminal width and truncate the one crossing it', () => {
-    process.stdout.columns = 16;
+  it('should shrink the widest columns to fit before dropping any', () => {
+    // title 12, rating 6, artist 8 and two splitters are 28 wide
+    process.stdout.columns = 25;
     const lines = renderLines(metadata, config);
     // one column of left padding is added by consoleLog
+    lines.forEach(line => expect(line.length).to.be.at.most(24));
+    expect(lines[0]).to.include('Rating').and.to.include('Artist');
+    expect(lines[2]).to.match(/A Much .*…/);
+  });
+
+  it('should drop columns past the terminal width once every column is at its floor', () => {
+    process.stdout.columns = 16;
+    const lines = renderLines(metadata, config);
     lines.forEach(line => expect(line.length).to.be.at.most(15));
     expect(lines[0]).to.not.include('Artist');
-    expect(lines[0]).to.include('R…');
+  });
+
+  it('should draw a rule between rows with separators.horizontal', () => {
+    process.stdout.columns = 80;
+    const ruled = {
+      ...config,
+      views: { table: { ...config.views.table, separators: { horizontal: true } } }
+    };
+    const lines = renderLines(metadata, ruled);
+    expect(lines).to.have.length(5);
+    expect(lines[1]).to.match(/^─+$/);
+    expect(lines[3]).to.match(/^─+$/);
   });
 
   it('should truncate colored cells by visible width', () => {

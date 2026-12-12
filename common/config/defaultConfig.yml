@@ -507,9 +507,10 @@ views:
       # Whether to capitalize header text
       capitalize: false
     separators:
-      # Whether to show vertical separators between columns
+      # Between columns: a string (' │ '), or false for a space
       vertical: false
-      # Whether to show horizontal separators between rows
+      # Between rows: true draws a ─ rule under the header and each row, a string draws that character,
+      # false none
       horizontal: false
     tags:
     - name: rating
@@ -519,7 +520,7 @@ views:
   # List format, used when viewing a single file
   list:
     headers:
-      # Whether to show field names in list output
+      # Whether to show field names in list output; false prints the values alone (empty ones left out)
       visible: true
     tags:
     - name: rating

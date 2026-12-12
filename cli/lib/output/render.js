@@ -24,22 +24,47 @@ const borderless = {
   'right-mid': ''
 };
 
-// shrink widths to fit maxLineWidth, truncating the column crossing it and dropping any after
-const fitWidths = (widths, maxLineWidth, splitterWidth) => {
-  const fitted = [];
-  let lineWidth = 0;
-  _.each(widths, width => {
-    const splitter = fitted.length > 0 ? splitterWidth : 0;
-    const available = maxLineWidth - lineWidth - splitter;
+// the narrowest a column is shrunk to before columns are dropped: its minWidth, else this, or its
+// content when narrower
+const shrinkFloor = 6;
+
+/**
+ * Widths that fit maxLineWidth: the widest columns are shrunk first, one character at a time, each down
+ * to its floor (floors[i]); when even the floors do not fit, the columns that cross the line are dropped,
+ * the one crossing it truncated as before.
+ */
+const fitWidths = (widths, maxLineWidth, splitterWidth, floors = []) => {
+  const lineWidth = list => _.sum(list) + splitterWidth * Math.max(list.length - 1, 0);
+  const fitted = [...widths];
+  const floorOf = i => Math.min(widths[i], floors[i] === undefined ? shrinkFloor : floors[i]);
+  while (lineWidth(fitted) > maxLineWidth) {
+    const widest = _.maxBy(
+      _.filter(_.range(fitted.length), i => fitted[i] > floorOf(i)),
+      i => fitted[i]
+    );
+    if (widest === undefined) {
+      break;
+    }
+    fitted[widest] -= 1;
+  }
+  if (lineWidth(fitted) <= maxLineWidth) {
+    return fitted;
+  }
+  // too many columns for the line even at their floors: keep those that fit, left to right
+  const kept = [];
+  let used = 0;
+  _.each(fitted, width => {
+    const splitter = kept.length > 0 ? splitterWidth : 0;
+    const available = maxLineWidth - used - splitter;
     if (available <= 0) {
       return false;
     }
-    const fittedWidth = Math.min(width, available);
-    fitted.push(fittedWidth);
-    lineWidth += splitter + fittedWidth;
+    const keptWidth = Math.min(width, available);
+    kept.push(keptWidth);
+    used += splitter + keptWidth;
     return true;
   });
-  return fitted;
+  return kept;
 };
 
 const truncate = (str, width) => {
@@ -60,14 +85,26 @@ const truncate = (str, width) => {
 // render borderless columns from plain text cells, widths and truncation are computed before
 // format (header and cell) functions apply colors so ANSI codes never affect measurement,
 // cell format functions also receive the row index
-const renderColumns = ({ rows, columns, head, splitter = ' ', maxLineWidth = Infinity }) => {
+const renderColumns = ({
+  rows,
+  columns,
+  head,
+  splitter = ' ',
+  maxLineWidth = Infinity,
+  rowSeparator = null
+}) => {
   const contentWidths = _.map(columns, ({ minWidth = 0, maxWidth = Infinity }, i) => {
     const cells = (head ? [head[i]] : []).concat(_.map(rows, row => row[i]));
     const width = Math.max(minWidth, 1, ..._.map(cells, cell => stringWidth(cell)));
     return Math.min(width, maxWidth);
   });
 
-  const colWidths = fitWidths(contentWidths, maxLineWidth, stringWidth(splitter));
+  const colWidths = fitWidths(
+    contentWidths,
+    maxLineWidth,
+    stringWidth(splitter),
+    _.map(columns, 'minWidth')
+  );
   const colCount = colWidths.length;
   if (colCount === 0) {
     return '';
@@ -84,7 +121,12 @@ const renderColumns = ({ rows, columns, head, splitter = ' ', maxLineWidth = Inf
     });
 
   const table = new Table({
-    chars: { ...borderless, middle: splitter },
+    // rowSeparator draws a rule between rows (views.table.separators.horizontal)
+    chars: {
+      ...borderless,
+      middle: splitter,
+      ...(rowSeparator ? { mid: rowSeparator, 'mid-mid': rowSeparator } : {})
+    },
     style: { head: [], border: [], 'padding-left': 0, 'padding-right': 0 },
     colWidths,
     colAligns: _.map(fitColumns, ({ align = 'left' }) => align),
@@ -102,4 +144,4 @@ const renderKeyValues = (pairs, maxLineWidth, { formatKey, formatValue } = {}) =
     maxLineWidth
   });
 
-module.exports = { renderColumns, renderKeyValues };
+module.exports = { fitWidths, renderColumns, renderKeyValues, truncate };

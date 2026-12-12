@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `views.table.separators.horizontal` draws a rule between rows (true for ─, or a character), and
+  `views.list.headers.visible: false` prints the list view's values without field names
+
+### Changed
+
+- The table view shrinks its widest columns to fit the terminal before it drops any (each down to 6
+  characters or its `minWidth`)
+
 ### Fixed
 
 - `status --watch` reads a song's tags again when its file is written, so a rating or tag set from the menu

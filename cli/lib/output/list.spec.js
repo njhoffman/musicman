@@ -39,6 +39,16 @@ describe('List Output', () => {
       expect(lines).to.deep.equal(['  title  Title 1', '  rating 4.5    ']);
     });
 
+    it('should leave the field names out with views.list.headers.visible false', () => {
+      const headless = {
+        ...config,
+        views: { list: { ...config.views.list, headers: { visible: false } } }
+      };
+      expect(formatList({ title: 'Title 1', rating: '4.5', artist: '' }, headless)).to.equal(
+        '  Title 1\n  4.5'
+      );
+    });
+
     it('should separate multiple files with a blank line', () => {
       const lines = formatList([{ title: 'Title 1' }, { title: 'Title 2' }], config).split('\n');
       expect(lines).to.deep.equal(['  title Title 1', '', '  title Title 2']);

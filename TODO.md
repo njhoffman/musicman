@@ -161,9 +161,9 @@ Reviewed: 2026-12-12
       `pairs`; `shuffle` completes `liked`, the cached `spotify_playlists` names, and filters.
 - [x] **Unquoted `~field:` exclusions do not complete in zsh.** (p3) [feature] (done 2026-11-01 04:22) the script is `#compdef musicman
       -tilde-`: fields for musicman, `_tilde` for other commands. Another plugin binding `-tilde-` later wins.
-- [~] **Smarter terminal fitting.** (p3) [feature] (added 2026-10-20) for the table view: shrink the widest columns instead of dropping
+- [x] **Smarter terminal fitting.** (p3) [feature] (added 2026-10-20) (done 2026-12-12 05:29) for the table view: shrink the widest columns instead of dropping
       the rightmost ones.
-- [~] **List headers and table row separators.** (p3) [feature] (added 2026-11-01) honor `views.list.headers.visible` (the list view
+- [x] **List headers and table row separators.** (p3) [feature] (added 2026-11-01) (done 2026-12-12 05:29) honor `views.list.headers.visible` (the list view
       ignores it; the table view honors `views.table.headers.visible`) and implement
       `views.table.separators.horizontal`, or remove both options.
 - [x] **Divider above the status line.** (p3) [feature] (done 2026-11-02 14:15) draw a dim full width rule above the footer progress line so
