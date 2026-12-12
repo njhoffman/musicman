@@ -272,6 +272,7 @@ musicman stats [filters]                    # counts by rating, grouping, and th
 musicman playlist mood:Calm -w Calm/Evening # an m3u of the songs found within playlist.scope, under playlist.outputDirectory
 musicman history <file>                     # its rating and tag changes, oldest first (the playing song without one)
 musicman history <file> --put-back ID       # write the value that change replaced back
+musicman history --since 7d --field rating   # what was rated this week, across the library (filters narrow it)
 musicman db                                 # library counts; --update reads new and changed files
 musicman db --compact                       # drop the change log of analyzed fields after history.changeDays
 ```

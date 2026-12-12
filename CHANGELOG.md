@@ -19,6 +19,9 @@ All notable changes to this project are documented in this file. The format is b
   confirmation
 - `recommend label rm LABEL` takes a label's songs off the playlist of recommendations (recorded for undo)
   and forgets the label; `recommend label rename OLD NEW` renames one, joining a label that exists
+- `history --since PERIOD [TARGET] [FILTER ...] [--field FIELDS]`: the changes across the library in a
+  period (12h, 7d, 2w, 3m, or a date), with each song's path; the values analyze, sync and lyrics fill in
+  are left out unless `--field` names them
 
 ## [1.145.0] - 2026-12-12
 

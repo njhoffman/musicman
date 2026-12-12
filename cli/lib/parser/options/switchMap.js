@@ -323,6 +323,27 @@ module.exports = {
       return { putBack: optionList[i + 1] };
     }
   },
+  since: {
+    description:
+      'With history, the changes across the library in this period: 12h, 7d, 2w, 3m (months), or since a date (2026-12-01)',
+    alias: '-si',
+    value: 'period',
+    examples: ['--since 7d', '--since=2026-12-01'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { since: optionList[i + 1] };
+    }
+  },
+  field: {
+    description: 'With history --since, only changes of these comma-separated fields',
+    alias: '-fd',
+    value: 'fields',
+    examples: ['--field rating', '--field mood,context'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { field: optionList[i + 1].split(',') };
+    }
+  },
   export: {
     description:
       'Link the songs Spotify has no track for into sync.uploadDirectory: files/ for the phone, stage/ with the next playlist to drag them into in the desktop app',

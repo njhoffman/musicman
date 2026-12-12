@@ -283,17 +283,29 @@ module.exports = {
     seeAlso: ['musicman logs', 'musicman history']
   },
   history: {
-    description: "List a song's rating and tag changes, and put one back",
-    details: 'Reads the change log, which keeps changes past the runs undo keeps.',
-    usage: ['musicman history [FILE] [switches]'],
-    args: [['FILE', 'The song (default: the song playing)']],
+    description: "List a song's or the library's tag changes, and put one back",
+    details:
+      'Reads the change log, which keeps changes past the runs undo keeps. With --since it lists the changes across the library in a period, leaving out the values analyze, sync and lyrics fill in unless --field names them.',
+    usage: [
+      'musicman history [FILE] [switches]',
+      'musicman history --since=PERIOD [TARGET] [FILTER ...] [switches]'
+    ],
+    args: [
+      ['FILE', 'The song (default: the song playing)'],
+      ['TARGET', 'With --since, a file or directory whose songs to list'],
+      filterArg
+    ],
     switchHelp: {
       'put-back': 'Write the value change ID replaced back to the song',
       format: `Output format ${formatValues}`,
-      'dry-run': 'With --put-back, show what it would write'
+      'dry-run': 'With --put-back, show what it would write',
+      since: 'The changes across the library in a period: 12h, 7d, 2w, 3m (months), or a date',
+      field: 'With --since, only changes of these comma-separated fields'
     },
     examples: [
       ['musicman history', 'The changes of the song playing'],
+      ['musicman history --since 7d --field rating', 'What was rated this week'],
+      ['musicman history --since 1m genre:Jazz', 'The changes to jazz songs this month'],
       ['musicman history --put-back 1234', 'Put back what change 1234 replaced']
     ],
     seeAlso: ['musicman undo', 'musicman logs']

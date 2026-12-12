@@ -105,6 +105,70 @@ describe('History Command', () => {
     expect(JSON.parse(output)[0]).to.include({ field: 'grouping', previous: 'Pop.Artists' });
   });
 
+  describe('--since', () => {
+    const since = (switches, { terms = [], targetGiven = false, find } = {}) =>
+      historyCommand({
+        target: file,
+        options: { switches: { since: '2026-11-30', ...switches }, terms, targetGiven },
+        config,
+        find,
+        write: text => {
+          output += text;
+        }
+      });
+
+    beforeEach(() => {
+      record([{ kind: 'set', field: 'rating', value: '4', previous: '3' }]);
+      record([{ kind: 'set', field: 'es_danceability', value: '0.5', previous: null }]);
+      record([{ kind: 'add', field: 'context', value: 'Run' }], {
+        now: new Date('2026-11-01T10:00:00Z')
+      });
+    });
+
+    it('should list the changes of the period across the library, with the paths, filled-in fields left out', async () => {
+      const { changes } = await since();
+      expect(_.map(changes, 'field')).to.deep.equal(['rating']);
+      expect(output).to.include('rating 3 -> 4').and.include(song);
+      expect(lines).to.include('1 changes to 1 songs since 2026-11-30 00:00');
+      // --field names the fields, filled-in ones too
+      expect(_.map((await since({ field: ['es_danceability'] })).changes, 'field')).to.deep.equal([
+        'es_danceability'
+      ]);
+      expect(_.map((await since({ since: '2026-10-01' })).changes, 'field')).to.deep.equal([
+        'rating',
+        'context'
+      ]);
+    });
+
+    it('should keep the songs of a target and the filters, found by the search', async () => {
+      const asked = [];
+      const find = async args => {
+        asked.push(args);
+        return [];
+      };
+      const { changes } = await since({}, { terms: ['genre:Jazz'], find });
+      expect(changes).to.deep.equal([]);
+      expect(asked[0])
+        .to.include({ target: undefined })
+        .and.deep.include({ terms: ['genre:Jazz'] });
+      const found = async () => [[file, {}]];
+      expect((await since({}, { targetGiven: true, find: found })).changes).to.have.length(1);
+    });
+
+    it('should refuse a bad period, and filters or --field without --since', async () => {
+      await since({ since: 'soon' }).then(
+        () => expect.fail('should reject'),
+        err => expect(err.message).to.match(/--since takes a period/)
+      );
+      await run({ field: ['rating'] });
+      expect(lines).to.include(
+        'Filters and --field go with --since: musicman history --since 7d FILTER ...'
+      );
+      await since({ putBack: '1' });
+      expect(_.last(lines)).to.match(/--put-back takes a change of one song/);
+    });
+  });
+
   it('should put back a value that was set, and an added value, writing the file and the database', async () => {
     const set = record([
       { kind: 'set', field: 'grouping', value: 'Rock.Artists', previous: 'Pop.Artists' }
