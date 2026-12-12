@@ -44,8 +44,11 @@ const playlistGenre = filters => {
 const genreOf = grouping => (grouping ? `${grouping}`.split('.')[0] : null);
 
 // a single: grouped as one (GENRE.Singles), or with no grouping yet and stored in a Singles folder
+// (beets files ungrouped singles under Unrated/_Singles)
 const isSingle = (file, grouping) =>
-  grouping ? /\.Singles$/.test(grouping) : file.split(path.sep).includes('Singles');
+  grouping
+    ? /\.Singles$/.test(grouping)
+    : file.split(path.sep).some(folder => /^_?Singles$/.test(folder));
 
 const ratingText = rating => Number(rating).toFixed(1);
 
@@ -60,7 +63,7 @@ const ratingText = rating => Number(rating).toFixed(1);
  *     Singles grouping (and sync.likedRating when liked without a rating); only rated or liked songs
  * - keep: the changes the library wins, which the next push undoes on Spotify ({ targetId, trackId,
  *   change }): a song liked though rated below sync.likedRating, an album track put in another genre's
- *   playlist, and every decision for a song whose path contains one of keepLocal
+ *   playlist, and every change (tags too) to a song whose path contains one of keepLocal
  * - regroup: the files given a new grouping, for beets to move
  * - decide: the rest, for you to decide (a removal alone, a single in two genre playlists, an album
  *   track taken out of its genre's playlist, unrated songs, filters with several conditions)
@@ -73,6 +76,9 @@ const membershipChanges = (plan, config, songs = [], { keepLocal = [] } = {}) =>
   const metaOf = new Map(_.map(songs, ({ file, meta }) => [file, meta || {}]));
   const assignments = {};
   const pending = {};
+  const keep = [];
+  const kept = new Set(_.map(keepLocal, pattern => `${pattern}`.toLowerCase()));
+  const keptByPath = file => [...kept].some(pattern => file.toLowerCase().includes(pattern));
   _.each(plan, target => {
     const filters = filtersOf[target.id] || [];
     const tag =
@@ -98,6 +104,13 @@ const membershipChanges = (plan, config, songs = [], { keepLocal = [] } = {}) =>
       ..._.map(target.spotifyRemoved, ({ file, trackId }) => ({ file, sign: '-', trackId }))
     ];
     _.each(changes, ({ file, sign, label, trackId }) => {
+      if (tag && keptByPath(file)) {
+        const change = sign === '+' ? 'added' : 'removed';
+        if (!_.some(keep, { targetId: target.id, trackId, change })) {
+          keep.push({ file, label, target: target.name, targetId: target.id, trackId, change });
+        }
+        return;
+      }
       if (tag) {
         const fileAssignments = assignments[file] || {};
         fileAssignments[tag.field] = [...(fileAssignments[tag.field] || []), `${sign}${tag.value}`];
@@ -121,10 +134,7 @@ const membershipChanges = (plan, config, songs = [], { keepLocal = [] } = {}) =>
   });
 
   const decide = [];
-  const keep = [];
   const regroup = [];
-  const kept = new Set(_.map(keepLocal, pattern => `${pattern}`.toLowerCase()));
-  const keptByPath = file => [...kept].some(pattern => file.toLowerCase().includes(pattern));
   _.each(pending, (items, file) => {
     if (keptByPath(file)) {
       keep.push(...items);

@@ -81,6 +81,8 @@ const playlistService = ({
     },
     play: async playlist => {
       if (playlist.source === 'mpd') {
+        // a playlist gone since it was listed fails here, before the queue is cleared
+        await mpdSend(`listplaylist ${mpdArg(playlist.name)}`);
         await silence('mpd');
         await mpdSend(
           [

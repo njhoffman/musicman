@@ -129,7 +129,10 @@ const syncPlan = (db, config, songs) => {
   });
   // the library track a remote track stands for: itself, or the song it is another release of. Of
   // several copies of the recording (an album track and a compilation), the one that belongs in the
-  // target (wanted: the track ids of its members), else the lowest id
+  // target (wanted: the track ids of its members), else one within sync.scope, else the lowest id
+  const inScope = new Set(
+    _.compact(_.map(_.reject(songs, 'outOfScope'), ({ file }) => ids.get(file)))
+  );
   const libraryId = ({ track_id: trackId, isrc }, wanted) => {
     if (
       !trackId ||
@@ -142,7 +145,9 @@ const syncPlan = (db, config, songs) => {
       return trackId;
     }
     const copies = releases.get(isrcKey(isrc));
-    return _.find(copies, id => wanted.has(id)) || copies[0];
+    return (
+      _.find(copies, id => wanted.has(id)) || _.find(copies, id => inScope.has(id)) || copies[0]
+    );
   };
 
   const pushed = db.prepare(

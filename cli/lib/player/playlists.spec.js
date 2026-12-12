@@ -80,10 +80,37 @@ describe('Playlists to play', () => {
     expect(await service.play({ source: 'mpd', id: 'hot', name: 'hot' })).to.equal(
       'Playing hot in MPD'
     );
-    expect(sent).to.deep.equal(['command_list_begin\nclear\nload "hot"\nplay\ncommand_list_end']);
+    expect(sent).to.deep.equal([
+      'listplaylist "hot"',
+      'command_list_begin\nclear\nload "hot"\nplay\ncommand_list_end'
+    ]);
     expect(spotify.calls).to.deep.equal(['pause']);
     expect(remote.calls).to.be.empty;
     expect(mpd.calls).to.be.empty;
+  });
+
+  it('should leave the queue and Spotify alone when the MPD playlist is gone', async () => {
+    const sent = [];
+    const spotify = player('spotify', 'playing');
+    const service = playlistService({
+      mpdSend: async command => {
+        if (command.startsWith('listplaylist')) {
+          throw new Error('No such playlist');
+        }
+        sent.push(command);
+      },
+      client: () => spotifyClient(),
+      players: [spotify]
+    });
+    let error;
+    try {
+      await service.play({ source: 'mpd', id: 'gone', name: 'gone' });
+    } catch (err) {
+      error = err;
+    }
+    expect(error.message).to.equal('No such playlist');
+    expect(sent).to.be.empty;
+    expect(spotify.calls).to.be.empty;
   });
 
   it('should play a Spotify playlist on the device found, stopping MPD', async () => {

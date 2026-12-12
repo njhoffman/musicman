@@ -2,7 +2,7 @@ const _ = require('lodash');
 const { EventEmitter } = require('events');
 const { expect } = require('chai');
 
-const { Menu, clock, controlKeys, progressBar } = require('./menu.js');
+const { Menu, clock, controlKeys, notifyNotice, progressBar } = require('./menu.js');
 const { panelView } = require('./rofi.js');
 
 describe('Menu', () => {
@@ -707,6 +707,17 @@ describe('Menu', () => {
     const without = fakeView([{ key: 'q' }]);
     await menuWith({ players: [fakePlayer('mpd', 'paused')], view: without.view }).open();
     expect(without.menus[0].entries.find(({ key }) => key === 'n')).to.be.undefined;
+  });
+
+  it('should escape markup in notices, which dunst would read', async () => {
+    const calls = [];
+    await notifyNotice('Playing Ambient & Instrumental <live>', {
+      exec: (cmd, args, done) => {
+        calls.push(args);
+        done();
+      }
+    });
+    expect(calls[0].at(-1)).to.equal('Playing Ambient &amp; Instrumental &lt;live&gt;');
   });
 
   describe('choosing several tags', () => {

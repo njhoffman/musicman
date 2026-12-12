@@ -29,6 +29,33 @@ describe('Spotify Membership Changes', () => {
     expect(filterTag('context:Study rating:4', config)).to.be.null;
   });
 
+  it('should keep the library over playlist tag changes to the paths asked, once per track', () => {
+    const plan = [
+      {
+        id: '6hik9wlDckKrPZ9FTusxJH',
+        name: 'Study',
+        spotifyAdded: [
+          {
+            file: '/m/Purity Ring - x.mp3',
+            files: ['/m/Purity Ring - x.mp3', '/m/Album/Purity Ring - x.mp3'],
+            libraryId: 7,
+            name: 'x',
+            artists: 'Purity Ring'
+          },
+          { file: '/m/a.mp3', name: 'A', artists: 'X' }
+        ],
+        spotifyRemoved: []
+      }
+    ];
+    const { assignments, keep } = membershipChanges(plan, config, [], {
+      keepLocal: ['purity ring']
+    });
+    expect(assignments).to.deep.equal({ '/m/a.mp3': { context: ['+Study'] } });
+    expect(
+      _.map(keep, ({ targetId, trackId, change }) => [targetId, trackId, change])
+    ).to.deep.equal([['6hik9wlDckKrPZ9FTusxJH', 7, 'added']]);
+  });
+
   it('should add and remove filter values, and list the changes that need a decision', () => {
     const plan = [
       {
@@ -226,19 +253,27 @@ describe('Spotify Membership Changes', () => {
           [ids.indie, 'added', '/m/Singles/a.mp3'],
           [ids.indie, 'added', '/m/Singles/b.mp3'],
           ['liked', 'added', '/m/Singles/b.mp3'],
-          [ids.indie, 'added', '/m/Singles/c.mp3']
+          [ids.indie, 'added', '/m/Singles/c.mp3'],
+          [ids.indie, 'added', '/m/Unrated/_Singles/d.mp3']
         ],
         {
           '/m/Singles/a.mp3': { rating: '4.0', grouping: 'Ambient.Singles' },
           '/m/Singles/b.mp3': {},
-          '/m/Singles/c.mp3': {}
+          '/m/Singles/c.mp3': {},
+          // beets files ungrouped singles under _Singles
+          '/m/Unrated/_Singles/d.mp3': { rating: '4.5' }
         }
       );
       expect(result.assignments).to.deep.equal({
         '/m/Singles/a.mp3': { grouping: 'IndieRock.Singles' },
-        '/m/Singles/b.mp3': { grouping: 'IndieRock.Singles', rating: '4.5' }
+        '/m/Singles/b.mp3': { grouping: 'IndieRock.Singles', rating: '4.5' },
+        '/m/Unrated/_Singles/d.mp3': { grouping: 'IndieRock.Singles' }
       });
-      expect(result.regroup).to.have.members(['/m/Singles/a.mp3', '/m/Singles/b.mp3']);
+      expect(result.regroup).to.have.members([
+        '/m/Singles/a.mp3',
+        '/m/Singles/b.mp3',
+        '/m/Unrated/_Singles/d.mp3'
+      ]);
       // unrated and not liked: left to decide
       expect(decideOf(result)).to.deep.equal([['/m/Singles/c.mp3', 'indie', 'added']]);
     });

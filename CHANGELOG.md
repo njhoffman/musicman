@@ -13,6 +13,13 @@ All notable changes to this project are documented in this file. The format is b
 - Help, manpage and docs brought up to date: sync --push/--pull --yes, check --only lists its checks, switch
   descriptions name every command that takes them, errors print the usage of --help, docs/04 and 05 describe
   the 1.143.0 pull rules and KEEP lines, the menu diagram has the playlist button
+- sync --pull groups rated or liked singles that beets filed under _Singles (they were treated as album
+  tracks); --keep-local also keeps playlist tag changes (context:Study) off those songs; another release of
+  a recording no copy belongs to counts as the copy within sync.scope, so its move is not dropped
+- Undo of Spotify changes records each track put back as it goes, so a failure part way through leaves the
+  playlist cache as Spotify has it
+- The menu's playlist button leaves MPD's queue and Spotify alone when the MPD playlist is gone; menu
+  notices escape &, < and > (Ambient & Instrumental)
 
 ## [1.144.0] - 2026-12-11
 

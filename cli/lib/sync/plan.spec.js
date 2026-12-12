@@ -625,6 +625,29 @@ describe('Sync Cache and Plan', () => {
         expect(target.spotifyAdded).to.be.empty;
       });
 
+      it('should count a release of a recording no copy belongs to as the copy within sync.scope', () => {
+        // a.mp3 (ta) is outside sync.scope and has the lower id; b.mp3 (tb) is within it
+        isrc('b.mp3', 'US1');
+        inOther('ta2');
+        const target = _.keyBy(
+          syncPlan(
+            db,
+            {
+              ...config,
+              library: { tags: [] },
+              sync: { playlists: [{ filter: 'rating:5', playlist: other }] }
+            },
+            songs.map(song =>
+              song.file === '/music/a.mp3' ? { ...song, outOfScope: true, targets: [] } : song
+            )
+          ),
+          'id'
+        )[other];
+        expect(target.spotifyAdded.map(track => [track.track_id, track.libraryId])).to.deep.equal([
+          ['ta2', 'tb']
+        ]);
+      });
+
       it('should record the changes the library wins the other way round', () => {
         db.prepare("INSERT INTO spotify_synced (playlist_id, track_id) VALUES (?, 'tr')").run(
           other

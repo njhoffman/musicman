@@ -520,6 +520,50 @@ describe('Undo History', () => {
       ).to.match(/^after-/);
     });
 
+    it('should keep each track put back in the cache when a later request fails', async () => {
+      const client = fakeClient();
+      begin('push', 'sync');
+      recordSpotifySnapshot((await saveSnapshot(client, config)).file);
+      await pushPlan(client, [
+        { id: playlistId, name: 'Mix', reject: [{ track_id: 'x' }, { track_id: 'y' }] }
+      ]);
+      endJournal();
+      db.prepare(
+        "INSERT OR REPLACE INTO spotify_playlists (id, name, snapshot_id) VALUES (?, 'Mix', 'stale')"
+      ).run(playlistId);
+      db.prepare('DELETE FROM spotify_playlist_tracks').run();
+      db.prepare(
+        "INSERT INTO spotify_playlist_tracks (playlist_id, track_id, is_local) VALUES (?, 'z', 0)"
+      ).run(playlistId);
+      client.get = async () => ({ name: 'Mix', snapshot_id: 'stale' });
+      // the second track put back fails
+      const send = client.request;
+      let posts = 0;
+      client.request = async (method, ...rest) => {
+        if (method === 'POST' && ++posts === 2) {
+          throw new Error('Spotify is down');
+        }
+        return send(method, ...rest);
+      };
+      let error;
+      try {
+        await applyUndo({ db, config, client, plan: planUndo(db, run('push')) });
+      } catch (err) {
+        error = err;
+      }
+      expect(error).to.exist;
+      expect(
+        _.map(
+          db
+            .prepare(
+              'SELECT track_id FROM spotify_playlist_tracks WHERE playlist_id = ? ORDER BY 1'
+            )
+            .all(playlistId),
+          'track_id'
+        )
+      ).to.deep.equal(['x', 'z']);
+    });
+
     it('should leave tracks alone that are already as they were before the run', async () => {
       const client = fakeClient();
       begin('push', 'sync');

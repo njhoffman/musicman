@@ -170,17 +170,22 @@ const progressBar = (position, duration, accent, width = progressWidth) => {
   )}</span>`;
 };
 
+// notifications show markup (dunst markup = full): names such as Ambient & Instrumental are escaped
 const notifyError = (message, { exec = execFile } = {}) =>
   new Promise(resolve =>
-    exec('notify-send', ['-u', 'critical', '-a', 'musicman', '--', 'musicman menu', message], () =>
-      resolve()
+    exec(
+      'notify-send',
+      ['-u', 'critical', '-a', 'musicman', '--', 'musicman menu', escapeMarkup(message)],
+      () => resolve()
     )
   );
 
 const notifyNotice = (message, { exec = execFile } = {}) =>
   new Promise(resolve =>
-    exec('notify-send', ['-u', 'normal', '-a', 'musicman', '--', 'musicman menu', message], () =>
-      resolve()
+    exec(
+      'notify-send',
+      ['-u', 'normal', '-a', 'musicman', '--', 'musicman menu', escapeMarkup(message)],
+      () => resolve()
     )
   );
 

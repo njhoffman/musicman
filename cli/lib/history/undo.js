@@ -398,20 +398,30 @@ const undoSpotify = async ({ db, config, client, plan }) => {
       }))
     );
 
+    // the cached rows and snapshot id follow each request, so a failure part way through leaves the
+    // cache as Spotify has it (as push does)
+    const recorded = (trackIds, action, snapshotId) => {
+      transaction(db, () => {
+        trackIds.forEach(trackId => recordChange(db, { targetId, trackId, action }));
+        if (snapshotId) {
+          noteSnapshot(db, targetId, snapshotId);
+        }
+      });
+      recordSpotify({ target, action, trackIds });
+    };
     if (targetId === likedId) {
       for (const ids of _.chunk(removeIds, likedBatch)) {
         await client.request('DELETE', '/me/tracks', { ids });
-        recordSpotify({ target, action: 'remove', trackIds: ids });
+        recorded(ids, 'remove');
       }
       for (const ids of _.chunk(addIds, likedBatch)) {
         await client.request('PUT', '/me/tracks', { ids });
-        recordSpotify({ target, action: 'add', trackIds: ids });
+        recorded(ids, 'add');
       }
     } else {
       for (const ids of _.chunk(removeIds, playlistBatch)) {
         const response = await playlistRequest(client, 'DELETE', targetId, ids.map(uri));
-        noteSnapshot(db, targetId, _.get(response, 'snapshot_id'));
-        recordSpotify({ target, action: 'remove', trackIds: ids });
+        recorded(ids, 'remove', _.get(response, 'snapshot_id'));
       }
       // in their old order, so each earlier position is already filled when a later one is added
       const order = before[targetId] || [];
@@ -424,14 +434,9 @@ const undoSpotify = async ({ db, config, client, plan }) => {
         const response = await playlistRequest(client, 'POST', targetId, [uri(trackId)], {
           position: index === -1 ? null : index
         });
-        noteSnapshot(db, targetId, _.get(response, 'snapshot_id'));
-        recordSpotify({ target, action: 'add', trackIds: [trackId] });
+        recorded([trackId], 'add', _.get(response, 'snapshot_id'));
       }
     }
-    transaction(db, () => {
-      removeIds.forEach(trackId => recordChange(db, { targetId, trackId, action: 'remove' }));
-      addIds.forEach(trackId => recordChange(db, { targetId, trackId, action: 'add' }));
-    });
     result.removed.push(..._.map(removeIds, trackId => ({ targetName: target.name, trackId })));
     result.added.push(..._.map(addIds, trackId => ({ targetName: target.name, trackId })));
   }
