@@ -13,8 +13,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- The table view shrinks its widest columns to fit the terminal before it drops any (each down to 6
-  characters or its `minWidth`)
+- The table view shrinks its widest columns to fit the terminal, none below 10 characters (or its `minWidth`); when that is not enough it drops columns from the right, the one crossing the line truncated
 
 ### Fixed
 
