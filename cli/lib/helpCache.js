@@ -111,6 +111,10 @@ const cacheFile = (args, { env = process.env, columns = null, isTTY, base } = {}
     return null;
   }
   const name = askedFor(args) || 'musicman';
+  // a topic of the data (help smart:study, help mood:Chill) changes with it: never kept
+  if (/^[a-z][a-z_]*:/.test(name)) {
+    return null;
+  }
   const width = helpWidth({ env, columns });
   const level = colorLevel({ env, ...(isTTY === undefined ? {} : { isTTY }) });
   // a topic may hold spaces, slashes or colons (help smart:My Mix)

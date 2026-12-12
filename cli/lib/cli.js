@@ -10,6 +10,24 @@ if (cachedHelp !== null) {
   process.exit(0);
 }
 
+// a topic of the data (help mood:Chill, help smart:study) the same way: it loads no command, and is
+// never cached since the data changes
+if (helpCache.wantsHelp(process.argv.slice(2))) {
+  let topic = null;
+  try {
+    topic = require('./topics/index.js').topicOutput(process.argv.slice(2), {
+      columns: process.stdout.columns
+    });
+  } catch (err) {
+    fs.writeSync(2, `musicman: ${err.message}\n`);
+    process.exit(2);
+  }
+  if (topic !== null) {
+    fs.writeSync(1, `${topic}\n`);
+    process.exit(0);
+  }
+}
+
 const { loadConfig } = require('musicman-common/config');
 
 const _ = require('lodash');

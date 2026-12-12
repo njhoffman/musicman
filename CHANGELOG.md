@@ -6,14 +6,20 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Every word a command takes that completion offers has a help page of its own: its sub-actions (`musicman player seek --help`, `smart save`, `recommend label`) and literal operands (`shuffle liked`, `logs latest`), also as `musicman help player seek`.
+- `musicman help KIND:WORD` prints a page for a value of the library's data: a field value (`mood:Chill`, `artist:Radiohead`, `rating:4.5`), a Spotify playlist (`playlist:NAME`), a recommend label (`label:NAME`), a smart playlist (`smart:NAME`), a run (`run:ID`), a database backup (`backup:NAME`), a chart country (`country:gb`), a change (`change:ID`). It reads the database read only and is never cached.
+- The zsh completion names each group of data values for its page and describes each value: song counts for field values, playlists, labels and genres, the terms of smart playlists, the date and command of runs, the date of backups.
+- The zsh completion describes the values a switch takes: `--format=json`, `--order=arc`, `--repeat=track`, `--only=drift` and the field lists of `-i`/`-x`.
+
 ### Changed
 
 - The menu's smart and playlist buttons come after the song's tags and rating buttons.
 
-### Added
+### Fixed
 
-- Every word a command takes that completion offers has a help page of its own: its sub-actions (`musicman player seek --help`, `smart save`, `recommend label`) and literal operands (`shuffle liked`, `logs latest`), also as `musicman help player seek`.
-- The zsh completion describes the values a switch takes: `--format=json`, `--order=arc`, `--repeat=track`, `--only=drift` and the field lists of `-i`/`-x`.
+- Field values completed after `field:` and switch values after `--genre=` keep the prefix typed: the value used to replace it (`musicman mood:Ch` became `musicman Chill`).
 
 ## [1.151.0] - 2026-12-12
 

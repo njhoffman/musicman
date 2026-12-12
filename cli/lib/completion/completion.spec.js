@@ -179,6 +179,38 @@ describe('Completion', () => {
       );
     });
 
+    it('should keep subcommands and switches in separate groups', () => {
+      // switches only through _arguments (its options group); every word list, command list and
+      // value list holds no switch
+      const lists = script.match(/local -a (?:commands|words)=\([^)]*\)/g);
+      expect(lists.length).to.be.above(5);
+      // an entry is 'word:description'; none is a switch
+      _.each(lists, list => expect(list, list).not.to.match(/(?:\(|\s)'-/));
+      expect(script).to.include('_describe -t commands command commands');
+      expect(script).not.to.match(/_describe -t (?:commands|words) [^\n]*options/);
+    });
+
+    it('should name each group of data values for its help topic, and describe each value', () => {
+      const body = name => script.split(`${name}() {`)[1].split('\n}')[0];
+      // fzf-tab previews a value with musicman help KIND:WORD, KIND from the group's name
+      expect(body('_musicman_values')).to.include(
+        '_wanted values expl $field _musicman_quoted values'
+      );
+      expect(body('_musicman_playlists')).to.include('_wanted playlists expl playlist');
+      expect(body('_musicman_labels')).to.include('_wanted labels expl label');
+      expect(body('_musicman_smart')).to.include("_wanted smart expl 'smart playlist'");
+      expect(body('_musicman_genres')).to.include('_wanted sp_genres expl sp_genres');
+      expect(body('_musicman_runs')).to.include("_wanted runs expl 'run id'");
+      expect(body('_musicman_backups')).to.include('expl backup');
+      expect(body('_musicman_artists')).to.include('_wanted artists expl artist');
+      // each with its description: NAME_desc beside NAME, shown as name -- description
+      _.each(
+        ['_musicman_playlists', '_musicman_labels', '_musicman_genres', '_musicman_values'],
+        name => expect(body(name), name).to.match(/char\(9\)/)
+      );
+      expect(body('_musicman_quoted')).to.include('${list}_desc').and.include('-i "$IPREFIX"');
+    });
+
     it('should complete the kinds of terms each command takes', () => {
       const terms = name => script.split(`_musicman_cmd_${name}() {`)[1].split('\n}')[0];
       expect(terms('view')).to.include("'*: :_musicman_terms paths filters'");

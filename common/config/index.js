@@ -253,6 +253,19 @@ const buildConfig = ({
 const checkConfig = options => _.pick(buildConfig(options), ['errors', 'warnings']);
 
 /**
+ * The config, or null when it has errors: nothing printed, nothing written, no exit. For help pages,
+ * which a broken config must not break.
+ */
+const readConfig = (options = {}) => {
+  try {
+    const { config, errors } = buildConfig({ ...options, create: false });
+    return errors.length ? null : config;
+  } catch {
+    return null;
+  }
+};
+
+/**
  * Loads the user config (~/.musicmanrc.yml) merged over the default config.
  *
  * Nothing is read or written until this is called. `create` copies the default config to the
@@ -279,4 +292,4 @@ const loadConfig = (options = {}) => {
   return config;
 };
 
-module.exports = { checkConfig, defaultConfig, loadConfig };
+module.exports = { checkConfig, defaultConfig, loadConfig, readConfig };

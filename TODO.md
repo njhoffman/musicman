@@ -995,9 +995,11 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **`--format` completed values commands reject.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) helpText `formats`
       per command feeds zsh, bash and a spec; smart completes tsv.
 
-## 18. Completion data (2026-12-12)
+## Completed
 
-- [~] **Completion data, the help-format v1 addendum.** (p2) [feature] (added 2026-12-12) The
+### 18. Completion data (2026-12-12) (completed 2026-12-12)
+
+- [x] **Completion data, the help-format v1 addendum.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 06:39) The
   "Completion data" rule now in `~/.claude/CLAUDE.md`'s --help format (settled with the fzf-tab
   session on 2026-12-12; fzf-tab's list and preview show it):
   - Every item `musicman`'s zsh completion offers has a description and something to preview:
@@ -1016,8 +1018,6 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
   Done in 1.150.0: fields (cli/lib/fields/catalog.js, `musicman help FIELD`, described filter and
   assignment rows). Left: other literal values (recommend labels, smart playlist names, sources
   such as `liked`), the subcommand/switch group split, and the examples checked against it.
-
-## Completed
 
 ### 1. Bugs (completed 2026-11-03)
 

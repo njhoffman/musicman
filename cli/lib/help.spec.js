@@ -348,6 +348,33 @@ describe('Help and Version', () => {
         console.warn(`      help slower than 300 ms: ${slow.join(', ')}`);
       }
     });
+
+    it('should print the page of each word a command takes, and a topic of the data, as fast', function words() {
+      this.timeout(180000);
+      const { pages } = require('./commands/subHelp.js');
+      const slow = [];
+      const timed = args => {
+        const result = run(args);
+        expect(result.status, args.join(' ')).to.equal(0);
+        expect(result.stdout.split('\n')[0], args.join(' ')).to.match(/^musicman \S+[ :]\S+ - /);
+        expect(result.ms, `${args.join(' ')} took ${Math.round(result.ms)} ms`).to.be.below(2000);
+        if (result.ms > 300) {
+          slow.push(`${args.join(' ')} ${Math.round(result.ms)} ms`);
+        }
+        return result;
+      };
+      _.each(_.keys(pages), key => {
+        const args = [...key.split(' '), '--help'];
+        const rendered = run(args);
+        expect(timed(args).stdout, key).to.equal(rendered.stdout);
+      });
+      // a topic is never cached: without a config or a database it is the page of its kind
+      timed(['help', 'mood:Chill']);
+      expect(run(['help', 'smart:none']).status).to.not.equal(0);
+      if (slow.length) {
+        console.warn(`      help slower than 300 ms: ${slow.join(', ')}`);
+      }
+    });
   });
 
   it('should give every Examples entry as a whole copyable musicman command with its explanation', () => {
