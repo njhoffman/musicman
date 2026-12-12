@@ -42,6 +42,13 @@ describe('Command assignment', () => {
       push: true,
       dryRun: true
     });
+    // --reject takes the songs whose matches to reject, --review --reject none
+    expect(parser({ args: ['sync', '--reject', 'rating:4'], config }).options.terms).to.deep.equal([
+      'rating:4'
+    ]);
+    expect(() => parser({ args: ['sync', '--review', '--reject', 'x'], config })).to.throw(
+      "musicman sync does not take 'x'"
+    );
   });
 
   it('Should still take an existing path or an explicit view as the first argument', () => {

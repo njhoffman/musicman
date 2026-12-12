@@ -13,6 +13,7 @@ const { readBeetsConfig, readBeetsSpotifyIds } = require('../spotify/beets.js');
 const {
   acceptReview,
   matchSongs,
+  matchedItems,
   recheckMatches,
   rejectReview,
   reviewItems
@@ -1428,6 +1429,72 @@ const decideReview = async ({ db, config, items, accept, credentials, fetchImpl,
   return { picked, ...result };
 };
 
+/**
+ * sync --reject PATH|FILTER ...: rejects the accepted matches of the songs the paths (files or folders)
+ * and filters find, as a review rejection does: each song loses its Spotify id and fields, the track is
+ * never matched to it again and a pushed one is removed by the next push. --fzf picks among them, a dry
+ * run lists them, and more than one is confirmed (--yes skips it).
+ */
+const runRejectMatches = async ({ config, switches, terms, find, confirm, pick }) => {
+  if (terms.length === 0) {
+    throw new Error(
+      'sync --reject takes the songs whose matches to reject: files, folders or filters (sync --review --reject for those waiting for review)'
+    );
+  }
+  const [paths, filters] = _.partition(terms, term => fs.existsSync(term));
+  const targets = paths.length > 0 ? _.map(paths, term => path.resolve(term)) : [undefined];
+  const found = _.flatten(
+    await Promise.all(_.map(targets, target => find({ terms: filters, target, config })))
+  );
+  const baseDirectory = path.resolve(config.mpd.baseDirectory);
+  const db = openSyncLibrary(config);
+  try {
+    const items = matchedItems(
+      db,
+      config,
+      _.map(found, ([file]) => path.relative(baseDirectory, file))
+    );
+    if (items.length === 0) {
+      logger.info(`None of the ${found.length} songs found has an accepted Spotify match`);
+      return { rejected: [] };
+    }
+    if (switches.fzf) {
+      return await decideReview({ db, config, items, accept: false, pick });
+    }
+    const line = ({ path: songPath, candidate }) =>
+      `${chalk.hex('#DD7744')('REJECT ')} ${songPath} ${dim('->')} ${candidate.artists} - ${candidate.name}${
+        candidate.album ? dim(` (${candidate.album})`) : ''
+      }`;
+    if (switches.dryRun) {
+      _.each(items, item => logger.info(line(item)));
+      logger.info(`Would reject ${items.length} matches (dry run, nothing written)`);
+      return { rejected: [], wouldReject: items };
+    }
+    if (
+      items.length > 1 &&
+      !(await importConfirm(
+        switches,
+        confirm
+      )(`Reject the Spotify matches of ${items.length} songs?`))
+    ) {
+      return { rejected: [] };
+    }
+    const result = await rejectReview({ db, config, items, layouts: beetsLayouts(config) });
+    _.each(result.rejected, item =>
+      logger.info(`${line(item)}${dim(' (unlinked, removed from Spotify by the next push)')}`)
+    );
+    _.each(result.failed, ({ path: songPath, error }) =>
+      logger.warn(`FAILED  ${songPath}: ${error}`)
+    );
+    logger.info(
+      `Rejected ${result.rejected.length} matches; sync --match looks the songs up again, sync --push removes rejected tracks`
+    );
+    return result;
+  } finally {
+    db.close();
+  }
+};
+
 const runReview = async ({ config, switches = {}, credentials, fetchImpl, pick }) => {
   const db = openSyncLibrary(config);
   try {
@@ -1495,6 +1562,7 @@ const syncCommand = async ({
   confirm,
   pick,
   runBeet,
+  find = (...args) => require('./search.js').findSongs(...args),
   env = process.env,
   file = tokenPath(env)
 }) => {
@@ -1554,6 +1622,16 @@ const syncCommand = async ({
     }
     if (switches.review) {
       return await runReview({ config, switches, credentials, fetchImpl, pick });
+    }
+    if (switches.reject) {
+      return await runRejectMatches({
+        config,
+        switches,
+        terms: _.get(options, 'terms', []),
+        find,
+        confirm,
+        pick
+      });
     }
     if (switches.confirm && !switches.export) {
       throw new Error('--confirm goes with --export: sync --export --confirm');
@@ -1629,5 +1707,6 @@ module.exports = {
   archive: ({ review, accept, reject }) => !review || Boolean(accept || reject),
   defaultTarget,
   targetArgs: false,
-  terms: false
+  // only --reject takes words: the songs whose matches to reject
+  terms: switches => Boolean(switches.reject && !switches.review)
 };

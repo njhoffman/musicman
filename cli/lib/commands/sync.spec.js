@@ -230,6 +230,94 @@ describe('Sync Command', () => {
     });
   });
 
+  describe('--reject with songs', () => {
+    const NodeId3 = require('node-id3');
+    let config;
+    let songFile;
+    const trackId = 'BBBBBBBBBBBBBBBBBBBBBB';
+
+    beforeEach(async () => {
+      config = {
+        mpd: { baseDirectory: path.join(directory, 'music') },
+        db: {
+          path: path.join(directory, 'musicman.sqlite'),
+          backupDirectory: path.join(directory, 'b')
+        },
+        rating: { tag: 'POPM', max: 5 },
+        library: { tags: [] },
+        tags: [],
+        sync: {},
+        logger: { archive: { directory: path.join(directory, 'runs') } }
+      };
+      fs.mkdirSync(path.join(config.mpd.baseDirectory, 'Rock'), { recursive: true });
+      songFile = path.join(config.mpd.baseDirectory, 'Rock', 'Aquarius.mp3');
+      fs.copyFileSync(path.join(process.cwd(), 'test/data/source/dir1/testFile01.mp3'), songFile);
+      NodeId3.update(
+        {
+          userDefinedText: [
+            { description: 'sp_track_id', value: trackId },
+            { description: 'sp_title', value: 'Aquarius (Version 3)' },
+            { description: 'sp_artist', value: 'Boards of Canada' },
+            { description: 'sp_album', value: 'Balance 026' }
+          ]
+        },
+        songFile
+      );
+      const { openLibrary } = require('../db/index.js');
+      const { updateDatabase } = require('../db/update.js');
+      const db = openLibrary(config);
+      await updateDatabase(db, { config, target: config.mpd.baseDirectory });
+      db.prepare(
+        "INSERT INTO spotify_matches (song_id, status, track_id, source) SELECT id, 'match', ?, 'search' FROM songs"
+      ).run(trackId);
+      db.close();
+    });
+
+    const reject = (switches, terms, extra = {}) =>
+      syncFunc({
+        options: { switches: { reject: true, ...switches }, terms },
+        config,
+        env,
+        file,
+        find: async ({ target }) => [[target && target.endsWith('.mp3') ? target : songFile]],
+        ...extra
+      });
+
+    it('should list the accepted matches it would reject in a dry run, and write nothing', async () => {
+      const result = await reject({ dryRun: true }, [songFile]);
+      expect(_.map(result.wouldReject, 'candidate')).to.deep.include({
+        id: trackId,
+        name: 'Aquarius (Version 3)',
+        artists: 'Boards of Canada',
+        album: 'Balance 026',
+        durationMs: null
+      });
+      expect(NodeId3.read(songFile).userDefinedText).to.deep.include({
+        description: 'sp_track_id',
+        value: trackId
+      });
+    });
+
+    it('should unlink the song and remember the track as rejected for it', async () => {
+      const result = await reject({}, [songFile]);
+      expect(_.map(result.rejected, 'path')).to.deep.equal(['Rock/Aquarius.mp3']);
+      const frames = _.map(NodeId3.read(songFile).userDefinedText, 'description');
+      expect(frames.filter(name => name.startsWith('sp_'))).to.be.empty;
+      const db = new DatabaseSync(config.db.path, { readOnly: true });
+      const row = db.prepare('SELECT status, rejected FROM spotify_matches').get();
+      db.close();
+      expect(row).to.deep.equal({ status: 'rejected', rejected: JSON.stringify([trackId]) });
+    });
+
+    it('should need songs, and say when none of them has a match', async () => {
+      expect(await reject({}, [])).to.be.false;
+      expect(process.exitCode).to.equal(1);
+      process.exitCode = undefined;
+      const result = await reject({}, ['genre:none'], { find: async () => [] });
+      expect(result).to.deep.equal({ rejected: [] });
+    });
+  });
+
   it('should refuse --confirm without --export', async () => {
     expect(await run({ confirm: true })).to.be.false;
     expect(process.exitCode).to.equal(1);

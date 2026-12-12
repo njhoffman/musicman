@@ -109,7 +109,9 @@ const parser = ({ args, currentSong, config }) => {
   const options = { ...parsed, targetGiven };
   checkFilterFields(options.terms, config, command);
   // commands that take only switches reject other words, e.g. sync push for sync --push
-  if (command.terms === false && options.terms.length > 0) {
+  const takesTerms =
+    typeof command.terms === 'function' ? command.terms(options.switches || {}) : command.terms;
+  if (takesTerms === false && options.terms.length > 0) {
     const [word] = options.terms;
     const name = word.replace(/^-+/, '');
     const hint = (command.switches || []).includes(name)

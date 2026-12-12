@@ -86,7 +86,7 @@ Reviewed: 2026-12-12
       (Boards of Canada `Happy Cycling`) and early (`And She Was`). The Cypress Hill pair keeps its field: its
       ISRCs and lengths (+5 s) differ from the album's. Sparks, Careful Where You Stand and Just still wait in
       `sync --review`.
-- [~] **Reject a match that was accepted.** (p3) [feature] (added 2026-12-12) the Boards of Canada single
+- [x] **Reject a match that was accepted.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 05:04) the Boards of Canada single
       `1998 - Aquarius/01 - Aquarius.mp3` is matched (by search) to `Aquarius (Version 3)` from Hernan
       Cattaneo's Balance 026, a wrong match; `sync --review --reject` only takes matches waiting for review.
       Add a way to reject a confirmed match by path (`sync --reject PATH`, or `--review` over matched songs),

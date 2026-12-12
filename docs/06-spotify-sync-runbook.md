@@ -72,10 +72,15 @@ musicman sync --match             # writes TXXX.sp_* tags to the files
 musicman sync --review            # list them; linked ones are already on Spotify
 musicman sync --review --accept   # pick matches to keep with fzf (writes the id and fields if needed)
 musicman sync --review --reject   # pick wrong matches with fzf
+musicman sync --reject FILE ...   # reject an accepted match found wrong later (folders, filters,
+                                  # --fzf to pick, -n to list); more than one asks first
 musicman sync --match --recheck   # move existing matches that fail the current title rules to review,
                                   # and look matches on compilations up again for their original album
 ```
 
+- `sync --reject` with files, folders or filters takes accepted matches as review rejection takes probable
+  ones: the song loses its Spotify id and fields, the track is never matched to it again, and the next push
+  removes it where musicman pushed it. `musicman undo` restores the match.
 - `--recheck` looks every match on a compilation or various artists release up again (not ones accepted in
   review). The same recording on a better release (the song's own album by name, then an album, then a
   single) replaces it as `MATCH ... (original album, was a compilation)`; a better release that is only a

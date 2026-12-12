@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `sync --reject PATH | FILTER ...` rejects the accepted Spotify matches of songs found wrong later, as
+  review rejection does (`--fzf` to pick, `--dry-run` to list, undoable)
+
 ### Fixed
 
 - `sync --pull` leaves out another release of a library song whose ISRC no copy has: the same artist and

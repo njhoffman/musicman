@@ -199,7 +199,7 @@ module.exports = {
   },
   reject: {
     description:
-      'With --review, reject the matches picked with fzf: unlink them, remove pushed tracks on the next push, and look the songs up again',
+      'With --review, reject the matches picked with fzf; with paths or filters, the accepted matches of those songs: unlink them, remove pushed tracks on the next push, and look the songs up again',
     alias: '-N',
     func: () => ({ reject: true })
   },

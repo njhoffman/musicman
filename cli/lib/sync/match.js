@@ -632,6 +632,51 @@ const reviewItems = (db, config) =>
   );
 
 /**
+ * The accepted matches of songs (paths relative to the base directory) as review items, for rejecting a
+ * match after all (sync --reject): the candidate is the linked track, named by the file's sp_ fields.
+ * Songs without a match or a Spotify id are left out.
+ */
+const matchedItems = (db, config, paths) => {
+  const select = db.prepare(
+    `SELECT s.id, s.path, s.duration, m.source FROM songs s
+     JOIN spotify_matches m ON m.song_id = s.id AND m.status = 'match' WHERE s.path = ?`
+  );
+  const tag = db.prepare('SELECT value FROM song_tags WHERE song_id = ? AND frame_id = ?');
+  return _.compact(
+    _.map(_.uniq(paths), songPath => {
+      const row = select.get(songPath);
+      if (!row) {
+        return null;
+      }
+      const value = frame => _.get(tag.get(row.id, frame), 'value') || null;
+      const trackId = value(spotifyIdFrame);
+      if (!trackId) {
+        return null;
+      }
+      const song = songFields(db, row);
+      const candidate = {
+        id: trackId,
+        name: value('TXXX.sp_title'),
+        artists: value('TXXX.sp_artist'),
+        album: value('TXXX.sp_album'),
+        durationMs: Number(value('TXXX.sp_duration_ms')) || null
+      };
+      return {
+        songId: row.id,
+        file: path.join(path.resolve(config.mpd.baseDirectory), row.path),
+        path: row.path,
+        duration: row.duration,
+        song,
+        source: row.source,
+        candidate,
+        similarity: matchSimilarity(song, candidate),
+        linked: true
+      };
+    })
+  );
+};
+
+/**
  * Moves matches whose Spotify title fails the current title rule (sameTitle), or that link a live song
  * to a studio track or a studio song to a live one (liveMismatch), to review, for songs with targets
  * (songTargets); each carries reason: 'title' or 'live'. The files keep their Spotify id and fields, so nothing changes on Spotify until
@@ -882,6 +927,7 @@ const rejectedTracks = (db, config) => {
 module.exports = {
   acceptReview,
   matchSongs,
+  matchedItems,
   recheckMatches,
   rejectReview,
   rejectedTracks,

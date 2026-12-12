@@ -175,6 +175,7 @@ module.exports = {
       'musicman sync --login',
       'musicman sync --match [--refresh] [--recheck] [--verbose]',
       'musicman sync --review [--accept | --reject]',
+      'musicman sync --reject PATH | FILTER ... [--fzf] [--dry-run | --yes]',
       'musicman sync --push [--prune] [--dry-run | --yes]',
       'musicman sync --pull [--keep-local=PATH] [--dry-run | --yes]',
       'musicman sync --export [--confirm]',
@@ -193,7 +194,7 @@ module.exports = {
       review: 'List the probable matches waiting for review',
       accept: 'With --review, accept the matches picked in fzf',
       reject:
-        'With --review, reject the matches picked in fzf: unlink them, take pushed tracks out on the next push, look again',
+        'With --review, reject the matches picked in fzf; with paths or filters, the accepted matches of those songs: unlink them, take pushed tracks out on the next push, look again',
       push: 'Add songs to Liked Songs and the mapped playlists on Spotify',
       prune:
         'With --push, also take out tracks whose tags no longer belong (never changes made on Spotify)',
@@ -219,6 +220,10 @@ module.exports = {
       ['musicman sync', 'What a push and a pull would change'],
       ['musicman sync --match', 'Find Spotify tracks for the songs that need one'],
       ['musicman sync --review --accept', 'Accept probable matches picked in fzf'],
+      [
+        'musicman sync --reject artist:"Boards of Canada" --fzf',
+        'Reject wrong matches of accepted songs, picked in fzf'
+      ],
       ['musicman sync --push --dry-run', 'Show what a push would add']
     ],
     seeAlso: ['musicman ui', 'musicman recommend', 'musicman shuffle']
