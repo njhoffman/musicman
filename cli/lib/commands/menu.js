@@ -319,6 +319,43 @@ const menuCommand = async ({
   return true;
 };
 
+/**
+ * Triage in the menu (musicman triage): while MPD plays the side trip labelled triage, status(active)
+ * resolves to { left } (the songs from the one playing to the end of the queue) and moveOn() skips to the
+ * next song and starts it 30% in, the last one ending the trip as player back would. Null otherwise.
+ * readDb is the menu's connection, mpd the MPD player.
+ */
+const triageMode = ({
+  readDb,
+  mpd,
+  wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+}) => {
+  const triage = () => require('./triage.js');
+  const active = () =>
+    Boolean(readDb()) && _.get(readBack(readDb()), 'side.label') === triage().triageLabel;
+  return {
+    status: async ({ player, status }) => {
+      if (player.source !== 'mpd' || !active() || !status.queue) {
+        return null;
+      }
+      const { position, length } = status.queue;
+      return { left: position ? length - position + 1 : length };
+    },
+    moveOn: async () => {
+      if (!active()) {
+        return {};
+      }
+      const { queue } = await mpd.state();
+      if (queue && queue.position && queue.position >= queue.length) {
+        return { notice: 'Triage done: every song of it is rated' };
+      }
+      await mpd.next();
+      await triage().seekToStart(mpd, { wait });
+      return {};
+    }
+  };
+};
+
 // the runs of menu presses since opened (an ISO time) not yet undone, newest first; undo runs left out
 const pressRuns = (db, opened) =>
   _.filter(
@@ -425,12 +462,14 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
   const mpd = mpdPlayer(config);
   // tag, rating and grouping presses are drawn at once and written from a queue (menu/pressQueue.js)
   const queue = songActions ? null : pressQueue(config);
+  const triage = triageMode({ readDb, mpd });
   const menuPlayers = players || [spotifyPlayer(), mpd, spotifyConnectPlayer({ client })];
   const menu = new Menu({
     reshuffle: reshuffle(config, env, { contextOf, readDb }),
     back: backButton(config, env),
     save: saveButton(config, env, { client, mpd, readDb }),
     undo: undoButton(config, { client, readDb, withRun: withRun(config), queue }),
+    triage,
     playlists: {
       open: (shownView, tell, icons) =>
         browsePlaylists({
@@ -473,7 +512,8 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
         plainKeys: fork >= keysSince,
         withRun: withRun(config),
         currentFile: currentPath(config),
-        queue
+        queue,
+        onRated: () => triage.moveOn()
       })
   });
   if (queue) {
@@ -488,6 +528,7 @@ const defaultTarget = baseDirectory => baseDirectory;
 module.exports = {
   backButton,
   finishPresses,
+  triageMode,
   undoButton,
   pressQueue,
   currentPath,

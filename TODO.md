@@ -890,7 +890,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 
 ## 17. Deep scan (2026-12-12)
 
-- [ ] **Triage the unrated songs from the menu.** (p2) [feature] (added 2026-12-12) 1154 songs have no rating. A menu
+- [x] **Triage the unrated songs from the menu.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:50) 1154 songs have no rating. A menu
       mode (or `musicman triage [FILTER ...]`) plays them one at a time from the chorus (`es_` sections, else
       30%), with the rating, like, genre and ignore buttons; a press rates and moves to the next, and the
       header counts what is left. Grouping hints (`TXXX.playlist_grouping`) preselect the genre.

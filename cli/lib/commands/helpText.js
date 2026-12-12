@@ -292,6 +292,22 @@ module.exports = {
     examples: [['musicman menu', 'Open the menu (bound to a key in i3)']],
     seeAlso: ['musicman status', 'musicman player']
   },
+  triage: {
+    description: 'Play the unrated songs one by one to rate them from the menu',
+    details:
+      'The unrated songs (and the filters) play in random order in MPD as a side trip, so musicman back returns to what played; each starts 30% in. The menu opens: a rating, or a genre for a song rated already, moves on to the next song, and the status counts the songs left.',
+    usage: ['musicman triage [FILTER ...] [switches]'],
+    args: [filterArg],
+    switchHelp: {
+      'dry-run': 'Count the unrated songs, without playing them'
+    },
+    examples: [
+      ['musicman triage', 'Rate the unrated songs of the whole library'],
+      ['musicman triage artist:Radiohead', "Only Radiohead's unrated songs"],
+      ['musicman triage -n', 'How many songs wait for a rating']
+    ],
+    seeAlso: ['musicman menu', 'musicman back', 'musicman sort']
+  },
   shuffle: {
     description: 'Write a Spotify source to the shuffle playlist and play it',
     details:

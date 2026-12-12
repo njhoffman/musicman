@@ -13,6 +13,9 @@ All notable changes to this project are documented in this file. The format is b
   menu's playlist button from the command line
 - The rofi menu's `undo` button (`z`) undoes the newest press made in that menu, one further back with each
   press, after writing the presses still queued; shown once there is a press to undo
+- `musicman triage [FILTER ...]` plays the unrated songs in random order in MPD as a side trip and opens the
+  menu: each starts 30% in, a rating (or a genre for a song rated already) moves on to the next, and the
+  status counts the songs left
 
 ## [1.144.1] - 2026-12-12
 

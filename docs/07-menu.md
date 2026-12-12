@@ -214,6 +214,7 @@ sync never lists to pull or download and never matches a song to; it is hidden w
 
 Each press that changes something is its own archived run (`musicman logs menu`), so `musicman undo`
 takes back one press at a time: the tag change and what it pushed.
+`z` does the same from the menu for the presses made in it, newest first.
 
 A tag, rating or grouping press on a library song is drawn at once and written afterwards, from a queue
 (`~/.local/state/musicman/menu-queue.jsonl`), one press after the other: the tag write, the push to Spotify
@@ -221,6 +222,15 @@ and a beets move no longer hold the menu up. The menu process stays until its pr
 a notice, or a press that fails comes as a notification. Presses a killed menu left are written by the next
 menu or by the notify daemon (at start, and every minute). Presses on Spotify songs that are not in the
 library still wait for Spotify.
+
+### Triage
+
+`musicman triage [FILTER ...]` plays the unrated songs (and the filters) in random order in MPD as a side
+trip labelled `triage` (so `back` returns to what played), starts the first 30% in, and opens the menu. While
+that side trip plays, a rating moves on to the next song, started 30% in as well, and so does a genre for a
+song rated already (an unrated one still waits for its rating, so pick the genre first). The status counts
+the songs left. A rating alone files the song by its grouping hint (`TXXX.playlist_grouping`) where it has
+one. `musicman triage -n` counts the songs.
 
 ### Song change notifications
 

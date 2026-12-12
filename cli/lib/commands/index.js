@@ -22,6 +22,7 @@ const sources = [
   ['undo', () => require('./undo.js')],
   ['history', () => require('./history.js')],
   ['menu', () => require('./menu.js')],
+  ['triage', () => require('./triage.js')],
   ['shuffle', () => require('./shuffle.js')],
   ['spotify', () => require('./spotify.js')],
   ['play', () => require('./play.js').play],

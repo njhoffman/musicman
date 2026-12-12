@@ -371,7 +371,8 @@ const likedPatience = 1000;
  * and writeSong(file, assignments) read and write tags as [file, metadata], withRun(label, fn), and
  * stat(file) (fs.statSync) for the details, currentFile(file) the path of a song beets may have
  * moved since it was read (writeSong sorts songs a change makes ready), and copy(text) puts a line of
- * the details on the clipboard.
+ * the details on the clipboard. onRated(context) (optional) hears of a library song rated (or given a
+ * genre once rated), and resolves to what to add to the press's result (triage moves on to the next song).
  */
 const songActions = ({
   config,
@@ -385,7 +386,8 @@ const songActions = ({
   currentFile = file => file,
   copy = copyText,
   likePatience = likedPatience,
-  queue = null
+  queue = null,
+  onRated = null
 }) => {
   const buttons = menuButtons(config);
   const fields = tagFields(config);
@@ -814,7 +816,12 @@ const songActions = ({
             disabled: sameGrouping(value) || (!local && !playlistId),
             run: async () => {
               if (local) {
-                return writeLocal(context, { grouping: value });
+                const written = await writeLocal(context, { grouping: value });
+                // a genre finishes a song that was rated already (triage moves on); an unrated one
+                // still waits for its rating
+                return onRated && _.get(current, 'meta.rating')
+                  ? { ...written, ...(await onRated(context)) }
+                  : written;
               }
               const others = _.filter(groupings, ({ id }) => id !== playlistId && inTarget.has(id));
               for (const other of others) {
@@ -905,7 +912,9 @@ const songActions = ({
         disabled: !track || active || (!local && !(remote && button.playlistId)),
         run: async () => {
           if (local) {
-            return writeLocal(context, { rating: button.value });
+            const written = await writeLocal(context, { rating: button.value });
+            // a song rated is done with in triage, which moves on
+            return onRated ? { ...written, ...(await onRated(context)) } : written;
           }
           // a Spotify-only song is in one rating playlist at a time
           const others = _.filter(

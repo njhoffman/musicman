@@ -238,6 +238,7 @@ Configuration: defaults in `common/config/defaultConfig.yml`, your overrides in 
 | Pushing to Spotify         | [docs/05-spotify-push.md](docs/05-spotify-push.md)                 |
 | Sync runbook               | [docs/06-spotify-sync-runbook.md](docs/06-spotify-sync-runbook.md) |
 | rofi menu                  | [docs/07-menu.md](docs/07-menu.md)                                 |
+| Rating the unrated songs   | [docs/07-menu.md](docs/07-menu.md#triage) (`musicman triage`)       |
 | Library checks             | [docs/08-check.md](docs/08-check.md)                               |
 | Contract for other tools   | [docs/09-contract.md](docs/09-contract.md)                         |
 | Syncing to other hosts     | [docs/10-host-sync.md](docs/10-host-sync.md)                       |

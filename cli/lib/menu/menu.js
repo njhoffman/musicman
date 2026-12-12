@@ -205,7 +205,8 @@ const notifyNotice = (message, { exec = execFile } = {}) =>
  * status, mode }) }; save (optional) { suggest(): a name, run(to, name): what was saved } saves MPD's
  * queue as a playlist; smart (optional) { open(view, tell) } opens the smart playlists, and playlists
  * (optional) { open(view, tell) } the MPD and Spotify playlists to play, and undo (optional) { available(),
- * run() } undoes the last press of this menu. from(active) and lyrics(active, song) (optional) resolve to where the song plays
+ * run() } undoes the last press of this menu, and triage (optional) { status(active) } resolves to
+ * { left } while musicman triage plays, shown in the status. from(active) and lyrics(active, song) (optional) resolve to where the song plays
  * from and to its lyrics, { kind (words, lines, plain, instrumental), source }, or null.
  */
 class Menu {
@@ -219,6 +220,7 @@ class Menu {
     smart = null,
     playlists = null,
     undo = null,
+    triage = null,
     from = async () => null,
     lyrics = async () => null,
     cover = coverFor,
@@ -236,6 +238,7 @@ class Menu {
     this.smart = smart;
     this.playlists = playlists;
     this.undo = undo;
+    this.triage = triage;
     this.from = from;
     this.lyrics = lyrics;
     this.cover = cover;
@@ -305,7 +308,11 @@ class Menu {
   }
 
   // title, details (Pango markup), status lines, accent and cover of the playing song
-  async describe({ player, status }, song = {}, { from = null, lyrics = null } = {}) {
+  async describe(
+    { player, status },
+    song = {},
+    { from = null, lyrics = null, triage = null } = {}
+  ) {
     const { track } = status;
     const badge = `${icons[player.source]}  ${player.name}`;
     if (!track) {
@@ -336,6 +343,7 @@ class Menu {
       status: [
         `<b>${escapeMarkup(player.name)}</b>`,
         ...this.describePlaying({ from, lyrics }),
+        ...(triage ? [escapeMarkup(`triage: ${triage.left} left`)] : []),
         ...(song.status || [])
       ],
       accent,
@@ -962,7 +970,8 @@ class Menu {
         context.track ? this.from(context) : null
       ]);
       const lyrics = context.track ? await this.lyrics(context, song) : null;
-      const item = await this.describe(active, song, { from, lyrics });
+      const triage = this.triage ? await this.triage.status(active) : null;
+      const item = await this.describe(active, song, { from, lyrics, triage });
       const actions = this.songActions ? await this.songActions.entries({ ...context, song }) : [];
       return { item, actions };
     };

@@ -655,6 +655,38 @@ describe('Menu song actions', () => {
       expect(runs).to.deep.equal(['grouping=Rock.Singles X - A']);
     });
 
+    it('should tell onRated of a rating, and of a genre only for a song rated already', async () => {
+      const heard = [];
+      const rated = () =>
+        songActions({
+          config,
+          openDb: () => ({ prepare: sql => db.prepare(sql), close: () => {} }),
+          client: () => client,
+          readSongs: async files => files.map(file => [file, metas[file] || {}]),
+          writeSong: async (file, assignments) => mergeAssignments(metas[file], assignments),
+          withRun: async (label, action) => action(),
+          onRated: async context => {
+            heard.push(context.track.file);
+            return { notice: 'next' };
+          }
+        });
+      expect(await (await press(mpd, '3', rated())).run()).to.include({ notice: 'next' });
+      const genre = async () => {
+        const { entry } = await press(mpd, 'g', rated());
+        return (await entry.choices()).find(choice => choice.label === 'Jazz').run();
+      };
+      await genre();
+      expect(heard).to.have.length(2);
+      const { rating } = metas['/music/a.mp3'];
+      metas['/music/a.mp3'].rating = '';
+      try {
+        await genre();
+      } finally {
+        metas['/music/a.mp3'].rating = rating;
+      }
+      expect(heard).to.have.length(2);
+    });
+
     it('should move a Spotify song not in the library between grouping playlists', async () => {
       cache(ambient, ['tz']);
       const { entry } = await press(remote, 'g');
