@@ -11,6 +11,7 @@ const { openLibrary } = require('../db/index.js');
 const { dim } = require('../output/emit.js');
 const logger = require('../utils/logger.js');
 const { wantsJson, writeJson } = require('../output/formats.js');
+const { pickWithFzf, previewCommand } = require('../output/fzf.js');
 
 const runLine = run =>
   [
@@ -124,14 +125,39 @@ const undoCommand = async ({
   fetchImpl,
   client: givenClient,
   file = tokenPath(env),
-  out = process.stdout
+  out = process.stdout,
+  pick = pickWithFzf
 }) => {
   const { switches = {} } = options;
-  const term = _.first(options.terms || []);
+  let term = _.first(options.terms || []);
   const json = wantsJson(switches, 'undo --list');
+  if (switches.fzf && (term || switches.list || json)) {
+    throw new Error('--fzf picks the run: no run id, --list or --format with it');
+  }
   const db = openLibrary(config);
   try {
     const runs = listHistory(db);
+    if (switches.fzf) {
+      const open = _.reject(runs, 'undoneBy');
+      if (open.length === 0) {
+        logger.info('No recorded changes to undo yet');
+        return { runs };
+      }
+      // the plan of the run under the cursor in the preview: a dry run changes nothing
+      [term] = pick(
+        _.map(open, run => `${run.id}\t${runLine(run)}`),
+        {
+          multi: false,
+          prompt: 'undo',
+          header: 'Enter shows the plan and asks before undoing it',
+          preview: previewCommand('undo', '--dry-run')
+        }
+      );
+      if (!term) {
+        logger.info('Nothing picked');
+        return { runs };
+      }
+    }
     if (!term || switches.list) {
       if (json) {
         writeJson(runs, out);
@@ -232,7 +258,7 @@ const defaultTarget = baseDirectory => baseDirectory;
 
 module.exports = {
   name: 'undo',
-  switches: ['list', 'dry-run', 'force', 'format'],
+  switches: ['list', 'dry-run', 'force', 'format', 'fzf'],
   completes: ['runs'],
   words: ['latest'],
   func: undoCommand,

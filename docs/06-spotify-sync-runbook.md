@@ -392,6 +392,7 @@ tab of `musicman ui` lists and undoes the page's own runs.
 musicman undo                     # list recent runs with changes (also --list)
 musicman undo latest --dry-run    # what undoing the newest run would restore and reverse
 musicman undo <run id>            # undo one run, after confirming; an id prefix works too
+musicman undo --fzf               # pick the run in fzf, its dry run in the preview
 ```
 
 - Frames changed again since the run are kept: the file's other frames are restored (`RESTORE ... kept`), and a

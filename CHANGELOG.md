@@ -15,6 +15,8 @@ All notable changes to this project are documented in this file. The format is b
 - Completion of the remaining operands: backup names after `db --restore`, change ids for `history
   --put-back` (of the file on the line), library paths for `sync --keep-local`, and country codes for
   `charts` (named in zsh); `charts` now refuses a code that is no country
+- `undo --fzf`: pick the run to undo in fzf, with its dry run in the preview; it is undone after the usual
+  confirmation
 
 ## [1.145.0] - 2026-12-12
 

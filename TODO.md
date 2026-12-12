@@ -918,7 +918,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **Complete the remaining operands.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:15) `db --restore NAME` (backup names),
       `history --put-back ID` (change ids of the song), `sync --keep-local PATH` (library paths), `charts
       COUNTRY` (country codes).
-- [ ] **Pick a run to undo in fzf.** (p3) [feature] (added 2026-12-12) `undo --fzf`: the runs `logs --fzf` shows, the
+- [x] **Pick a run to undo in fzf.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:16) `undo --fzf`: the runs `logs --fzf` shows, the
       picked one planned and undone after the usual confirmation, instead of copying an id.
 - [ ] **Remove and rename recommend labels.** (p3) [feature] (added 2026-12-12) `recommend rm LABEL` and `recommend
       rename OLD NEW`: labels can be listed, played and saved, so Recommended only grows.

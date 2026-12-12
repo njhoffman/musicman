@@ -76,6 +76,27 @@ describe('Undo Command', () => {
     expect(NodeId3.read(file('testFile01.mp3')).raw.TIT2).to.equal('Edited');
   });
 
+  it('should pick the run in fzf, its dry run in the preview, then undo it after asking', async () => {
+    const offered = [];
+    const pick = (lines, opts) => {
+      offered.push(lines, opts);
+      return [lines[0].split('\t')[0]];
+    };
+    const { result } = await runUndo([], { fzf: true }, { pick, confirm: async () => true });
+    expect(offered[0][0]).to.match(/^20261024-100000-edit\t/);
+    expect(offered[1]).to.include({ multi: false });
+    expect(offered[1].preview).to.match(/undo --dry-run \{1\}$/);
+    expect(result.tags.restored).to.have.length(1);
+    // nothing picked: nothing done
+    const { runs, plan } = await runUndo([], { fzf: true }, { pick: () => [] });
+    expect(runs).to.have.length(1);
+    expect(plan).to.be.undefined;
+    await runUndo(['latest'], { fzf: true }).then(
+      () => expect.fail('should reject'),
+      err => expect(err.message).to.match(/--fzf picks the run/)
+    );
+  });
+
   it('should restore the files of a run once and refuse to undo it again', async () => {
     const { result } = await runUndo(['latest'], {}, { confirm: async () => true });
     expect(result.tags.restored).to.have.length(1);

@@ -258,7 +258,11 @@ module.exports = {
   undo: {
     formats: ['default', 'json'],
     description: 'Undo the tag and Spotify changes of a recent run',
-    usage: ['musicman undo [RUN_ID | latest] [switches]', 'musicman undo --list'],
+    usage: [
+      'musicman undo [RUN_ID | latest] [switches]',
+      'musicman undo --fzf [--dry-run] [--force]',
+      'musicman undo --list'
+    ],
     args: [
       ['RUN_ID', 'The run to undo (musicman logs)'],
       ['latest', 'Take back the newest run']
@@ -267,10 +271,12 @@ module.exports = {
       list: 'List the recent runs whose changes can be undone',
       'dry-run': 'Show what would be undone without changing anything',
       force: 'Also restore files changed since the run',
-      format: 'With --list, the output format (default, json; default: default)'
+      format: 'With --list, the output format (default, json; default: default)',
+      fzf: 'Pick the run in fzf, its plan in the preview, then undo it after asking'
     },
     examples: [
       ['musicman undo --list', 'The runs that can be undone'],
+      ['musicman undo --fzf', 'Pick a run to undo, seeing what it would change'],
       ['musicman undo latest -n', 'What undoing the newest run would change'],
       ['musicman undo latest', 'Undo it']
     ],
