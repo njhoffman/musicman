@@ -11,6 +11,8 @@ All notable changes to this project are documented in this file. The format is b
 - `musicman player playlist NAME` plays an MPD or Spotify playlist by name or part of it (`player mpd
   playlist` when both have it), `--fzf` picks one, and without a name it lists them (`--format=json`); the
   menu's playlist button from the command line
+- The rofi menu's `undo` button (`z`) undoes the newest press made in that menu, one further back with each
+  press, after writing the presses still queued; shown once there is a press to undo
 
 ## [1.144.1] - 2026-12-12
 

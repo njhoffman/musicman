@@ -34,6 +34,7 @@ const icons = {
   save: '\uf0c7',
   smart: '\uf0eb',
   playlists: '\uf0ca',
+  undo: '\uf0e2',
   // where the song plays from
   from: '\uf03a'
 };
@@ -83,7 +84,8 @@ const modeKeys = {
   back: 'b',
   save: 's',
   smart: 'm',
-  playlists: 'n'
+  playlists: 'n',
+  undo: 'z'
 };
 
 // accent colors per source, so which player the menu controls shows at a glance
@@ -202,7 +204,8 @@ const notifyNotice = (message, { exec = execFile } = {}) =>
  * back (optional) is { point(): the song player back returns to, or null, run(), repeat({ player,
  * status, mode }) }; save (optional) { suggest(): a name, run(to, name): what was saved } saves MPD's
  * queue as a playlist; smart (optional) { open(view, tell) } opens the smart playlists, and playlists
- * (optional) { open(view, tell) } the MPD and Spotify playlists to play. from(active) and lyrics(active, song) (optional) resolve to where the song plays
+ * (optional) { open(view, tell) } the MPD and Spotify playlists to play, and undo (optional) { available(),
+ * run() } undoes the last press of this menu. from(active) and lyrics(active, song) (optional) resolve to where the song plays
  * from and to its lyrics, { kind (words, lines, plain, instrumental), source }, or null.
  */
 class Menu {
@@ -215,6 +218,7 @@ class Menu {
     save = null,
     smart = null,
     playlists = null,
+    undo = null,
     from = async () => null,
     lyrics = async () => null,
     cover = coverFor,
@@ -231,6 +235,7 @@ class Menu {
     this.save = save;
     this.smart = smart;
     this.playlists = playlists;
+    this.undo = undo;
     this.from = from;
     this.lyrics = lyrics;
     this.cover = cover;
@@ -541,6 +546,15 @@ class Menu {
           await this.back.run();
           await wait(this.settle);
         }
+      },
+      {
+        icon: icons.undo,
+        label: 'undo',
+        hint: 'undo the last press in this menu',
+        key: modeKeys.undo,
+        tone: tones.mode,
+        hidden: !(this.undo && this.undo.available()),
+        run: () => this.undo.run()
       },
       {
         icon: icons.save,

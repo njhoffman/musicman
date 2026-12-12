@@ -23,6 +23,7 @@ const { spotifyContextOf, withShuffleSource } = require('../status/context.js');
 const { beginJournal, endJournal } = require('../history/journal.js');
 const { within } = require('../utils/promise.js');
 const { finishRun, startRun } = require('../utils/runs.js');
+const { applyUndo, listHistory, planUndo } = require('../history/undo.js');
 const {
   assignedFields,
   getFilteredFiles,
@@ -318,6 +319,79 @@ const menuCommand = async ({
   return true;
 };
 
+// the runs of menu presses since opened (an ISO time) not yet undone, newest first; undo runs left out
+const pressRuns = (db, opened) =>
+  _.filter(
+    listHistory(db),
+    run =>
+      run.command === 'menu' &&
+      run.startedAt >= opened &&
+      !run.undoneBy &&
+      !run.undoes &&
+      !/^undo /.test(run.args[0] || '')
+  );
+
+/**
+ * The menu's undo button: available() says whether a press of this menu (since opened) can be undone,
+ * run() writes the presses still queued, then undoes the newest one as a run of its own (so it can be
+ * undone in turn) and resolves to { notice }. client is the lazy Spotify user client, asked only when the
+ * press changed Spotify (a like). Dependencies (tests): openDb (a library connection, closed after),
+ * readDb (the menu's own connection), withRun, queue (the press queue), now.
+ */
+const undoButton = (
+  config,
+  {
+    client,
+    readDb,
+    openDb: openUndoDb = () => openLibrary(config),
+    withRun: runAs,
+    queue,
+    now = new Date()
+  }
+) => {
+  const opened = now.toISOString();
+  return {
+    available: () => {
+      const db = readDb();
+      return Boolean(
+        db &&
+        db
+          .prepare(
+            `SELECT 1 FROM history_runs WHERE command = 'menu' AND started_at >= ?
+               AND undone_by IS NULL AND undoes IS NULL AND args NOT LIKE '["undo %' LIMIT 1`
+          )
+          .get(opened)
+      );
+    },
+    run: async () => {
+      if (queue) {
+        await queue.idle();
+      }
+      const db = openUndoDb();
+      try {
+        const [run] = pressRuns(db, opened);
+        if (!run) {
+          return { notice: 'Nothing pressed in this menu to undo' };
+        }
+        const label = run.args[0] || run.id;
+        const plan = planUndo(db, run, {
+          baseDirectory: path.resolve(config.mpd.baseDirectory)
+        });
+        const result = await runAs(`undo ${label}`, () =>
+          applyUndo({ db, config, client: plan.spotify.length > 0 ? client() : null, plan })
+        );
+        return {
+          notice: result.complete
+            ? `Undid ${label}`
+            : `Undid part of ${label}: musicman undo ${run.id} tries the rest`
+        };
+      } finally {
+        db.close();
+      }
+    }
+  };
+};
+
 // Spotify on another device (a phone, a speaker) is asked through the Web API only when neither the
 // desktop app nor MPD is playing
 const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
@@ -356,6 +430,7 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
     reshuffle: reshuffle(config, env, { contextOf, readDb }),
     back: backButton(config, env),
     save: saveButton(config, env, { client, mpd, readDb }),
+    undo: undoButton(config, { client, readDb, withRun: withRun(config), queue }),
     playlists: {
       open: (shownView, tell, icons) =>
         browsePlaylists({
@@ -413,6 +488,7 @@ const defaultTarget = baseDirectory => baseDirectory;
 module.exports = {
   backButton,
   finishPresses,
+  undoButton,
   pressQueue,
   currentPath,
   name: 'menu',

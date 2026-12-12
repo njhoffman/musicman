@@ -9,8 +9,15 @@ const {
   playsFrom,
   pressQueue,
   readSongs,
+  undoButton,
   writeSong
 } = require('./menu.js');
+const NodeId3 = require('node-id3');
+const { openDatabase } = require('../db/database.js');
+const { syncTagDefinitions } = require('../db/tags.js');
+const { updateDatabase } = require('../db/update.js');
+const { updateTags } = require('../metadata/write.js');
+const { beginJournal, endJournal } = require('../history/journal.js');
 const { openLibrary } = require('../db/index.js');
 const { rememberMoves } = require('../db/moved.js');
 
@@ -167,5 +174,88 @@ describe('Menu press queue of the command', () => {
     } finally {
       fs.rmSync(directory, { recursive: true, force: true });
     }
+  });
+});
+
+describe('Menu undo button', () => {
+  let library;
+  let config;
+  let db;
+  const file = name => path.join(library, name);
+  const title = name => NodeId3.read(file(name)).raw.TIT2;
+  let second = 0;
+  const at = () => new Date(Date.UTC(2026, 11, 12, 0, 0, (second += 1)));
+  // a press archived as a run of menu, as withRun does, at the next second
+  const withRun = (label, action) => {
+    beginJournal({
+      run: { id: `run-${second + 1}`, command: 'menu', args: [label], startedAt: at() },
+      config
+    });
+    return Promise.resolve(action()).finally(() => endJournal());
+  };
+  const press = (label, value) =>
+    withRun(label, () => updateTags({ TIT2: value }, file('testFile01.mp3')));
+
+  beforeEach(async () => {
+    library = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-menu-undo-'));
+    fs.cpSync(path.join(process.cwd(), 'test/data/source/dir1'), library, { recursive: true });
+    config = {
+      mpd: { baseDirectory: library },
+      db: { path: path.join(library, 'library.sqlite'), backupDirectory: library },
+      rating: { tag: 'POPM', max: 5 },
+      library: {
+        tags: [
+          { id: 'TPE1', name: 'artist' },
+          { id: 'TIT2', name: 'title' }
+        ]
+      },
+      tags: []
+    };
+    db = openDatabase(config.db.path);
+    syncTagDefinitions(db, config);
+    await updateDatabase(db, { config, target: library });
+  });
+
+  afterEach(() => {
+    endJournal();
+    db.close();
+    fs.rmSync(library, { recursive: true, force: true });
+  });
+
+  it("should undo this menu's presses newest first, and leave earlier ones alone", async () => {
+    await press('title=Before', 'Before');
+    const opened = at();
+    const button = undoButton(config, {
+      client: () => null,
+      readDb: () => db,
+      openDb: () => openDatabase(config.db.path),
+      withRun,
+      now: opened
+    });
+    expect(button.available()).to.be.false;
+    await press('title=A', 'A');
+    await press('title=B', 'B');
+    expect(button.available()).to.be.true;
+    expect(await button.run()).to.deep.equal({ notice: 'Undid title=B' });
+    expect(title('testFile01.mp3')).to.equal('A');
+    expect(await button.run()).to.deep.equal({ notice: 'Undid title=A' });
+    expect(title('testFile01.mp3')).to.equal('Before');
+    expect(button.available()).to.be.false;
+    expect(await button.run()).to.deep.equal({ notice: 'Nothing pressed in this menu to undo' });
+  });
+
+  it('should write the presses still queued before it undoes', async () => {
+    const opened = at();
+    let queued = null;
+    const button = undoButton(config, {
+      client: () => null,
+      readDb: () => db,
+      openDb: () => openDatabase(config.db.path),
+      withRun,
+      queue: { idle: () => queued },
+      now: opened
+    });
+    queued = press('title=Queued', 'Queued');
+    expect(await button.run()).to.deep.equal({ notice: 'Undid title=Queued' });
   });
 });

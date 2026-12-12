@@ -894,8 +894,8 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       mode (or `musicman triage [FILTER ...]`) plays them one at a time from the chorus (`es_` sections, else
       30%), with the rating, like, genre and ignore buttons; a press rates and moves to the next, and the
       header counts what is left. Grouping hints (`TXXX.playlist_grouping`) preselect the genre.
-- [ ] **Undo the last menu press.** (p2) [feature] (added 2026-12-12) every press is its own run (docs/07-menu.md),
-      so a `u` key can run `undo latest` for presses made in this menu session, with a notice naming what it
+- [x] **Undo the last menu press.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:45) every press is its own run (docs/07-menu.md),
+      so a key (`z`; `u` is shuffle) can run `undo latest` for presses made in this menu session, with a notice naming what it
       put back. Pairs with the instant rating and tag buttons.
 - [x] **Play a named playlist from the command line.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:41) the menu's playlist button
       (1.144.0) has no CLI twin: `musicman player playlist NAME` (MPD or Spotify, completed from both lists,

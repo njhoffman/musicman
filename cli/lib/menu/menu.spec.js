@@ -709,6 +709,29 @@ describe('Menu', () => {
     expect(without.menus[0].entries.find(({ key }) => key === 'n')).to.be.undefined;
   });
 
+  it('should undo the last press with z, shown only while there is one', async () => {
+    let pressed = true;
+    const notes = [];
+    const undo = {
+      available: () => pressed,
+      run: async () => {
+        pressed = false;
+        return { notice: 'Undid rating=5.0 Artist - Song' };
+      }
+    };
+    const { menus, view } = fakeView([{ key: 'z' }, { key: 'q' }]);
+    await menuWith({
+      players: [fakePlayer('mpd', 'playing')],
+      undo,
+      notice: async text => notes.push(text),
+      view
+    }).open();
+    const shown = menu => _.find(menu.entries, { key: 'z' });
+    expect(shown(menus[0])).to.include({ label: 'undo' });
+    expect(notes).to.deep.equal(['Undid rating=5.0 Artist - Song']);
+    expect(shown(_.last(menus))).to.satisfy(entry => !entry || entry.hidden);
+  });
+
   it('should escape markup in notices, which dunst would read', async () => {
     const calls = [];
     await notifyNotice('Playing Ambient & Instrumental <live>', {

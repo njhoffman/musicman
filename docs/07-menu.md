@@ -15,14 +15,14 @@ binds it to `$mod+Shift+m`.
 │          │ ★★★★★  5.0      FolkRock.Artists      1996   │  in library │
 │          │  Study    Drive    Mellow    Nick          │             │
 └──────────┴──────────────────────────────────────────────┴─────────────┘
- prev  pause  next  -30s  +30s  play order  back  save   , t . < > p b s
+ prev  pause  next  -30s  +30s  play order  back  undo  save   , t . < > p b z s
  smart  playlist  details  genre  9 tags  4.0  4.5  5.0  like  ignore   m n i g e 1 2 3 y x
 ```
 
 `h` `j` `k` `l` move between buttons as the arrows do, in the main menu and the submenus; `H` and `L` step
 the value of the highlighted button (shuffle, on play order). None of them is a button's key.
 
-Buttons that do not apply are hidden: `back` with nothing to go back to, `save` without an MPD queue, `ignore` unless
+Buttons that do not apply are hidden: `back` with nothing to go back to, `undo` before a press, `save` without an MPD queue, `ignore` unless
 it is a Spotify song that is not in the library. `like` stays, since it shows whether the song is liked.
 
 The right side says where the song plays from and, when its lyrics are timed, where those are from:
@@ -107,6 +107,10 @@ menu of the shuffle modes, reshuffle and the repeat modes. Their own keys work w
   marked with its player's icon (type to filter). An MPD playlist replaces MPD's queue and plays; a Spotify one
   plays on the active Spotify device, else this computer's app. The other player stops first when it plays.
   The Spotify list falls back to the cached playlists when Spotify cannot be asked.
+- `z` undo: undoes the newest press made in this menu (a rating, tag, genre, like or ignore), as
+  `musicman undo` would, after writing the presses still queued; each press steps one further back. Presses of
+  earlier menus and other commands are left alone (`musicman undo` takes those). Shown once there is a press
+  to undo.
 - `s` save (MPD): saves the queue, such as a side trip's, as a playlist. It asks where (Spotify, MPD or both)
   and for a name, the side trip's terms suggested; the same as `musicman save <name>`. A playlist of that
   name is never changed. Spotify gets the songs that have a Spotify id.
