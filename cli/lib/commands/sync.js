@@ -21,7 +21,7 @@ const { autoAcceptItems, confirmAutoAccept } = require('../sync/accept.js');
 const { ignorePlaylistId, likedId, playlistTargets, songTargets } = require('../sync/targets.js');
 const { noteSnapshot, refreshCache } = require('../sync/cache.js');
 const { recordChange } = require('../sync/song.js');
-const { recordSynced, syncPlan } = require('../sync/plan.js');
+const { recordKept, recordSynced, syncPlan } = require('../sync/plan.js');
 const {
   applyExport,
   confirmStaged,
@@ -93,6 +93,7 @@ const {
   assignedFields,
   getFilteredFiles,
   saveMetadata,
+  sortEditedFiles,
   updateLibraryFiles
 } = require('./common.js');
 const logger = require('../utils/logger.js');
@@ -274,48 +275,68 @@ const refreshProgress = label => {
     );
 };
 
-// apply the playlist changes made on Spotify to songs in the library as tag changes
-const pullMembership = async ({ config, plan, dryRun, confirm }) => {
-  const { assignments, decide } = membershipChanges(plan, config);
+// the value text of one TAG line field: rating:4.0, grouping:IndieRock.Singles, context:+Study
+const assignmentText = (field, values) =>
+  _.castArray(values)
+    .map(value => `${field}:${value}`)
+    .join(' ');
+
+/**
+ * Applies the changes made on Spotify (membershipChanges): tag changes to songs in the library, beets
+ * moving the songs given a new grouping, and the changes the library wins, which are returned (keep)
+ * for runPlan to record after the sync state, so that the next push undoes them on Spotify.
+ */
+const pullMembership = async ({ config, plan, songs, keepLocal, dryRun, confirm }) => {
+  const { assignments, decide, keep, regroup } = membershipChanges(plan, config, songs, {
+    keepLocal
+  });
   const files = _.keys(assignments);
+  const relative = file => (file ? path.relative(config.mpd.baseDirectory, file) : '');
+  const dryMark = dryRun ? chalk.hex('#777788').italic(' dry ') : ' ';
   _.each(assignments, (fields, file) =>
     logger.info(
-      `${chalk.hex('#55BBDD')('TAG    ')}${dryRun ? chalk.hex('#777788').italic(' dry ') : ' '}${chalk.hex(
-        '#55AA77'
-      )(
-        _.map(fields, (values, field) => values.map(value => `${field}:${value}`).join(' ')).join(
-          ' '
-        )
-      )} ${dim(path.relative(config.mpd.baseDirectory, file))}`
+      `${chalk.hex('#55BBDD')('TAG    ')}${dryMark}${chalk.hex('#55AA77')(
+        _.map(fields, (values, field) => assignmentText(field, values)).join(' ')
+      )} ${dim(relative(file))}`
+    )
+  );
+  _.each(keep, ({ file, target, change }) =>
+    logger.info(
+      `${chalk.hex('#BB88DD')('KEEP   ')}${dryMark}${change === 'added' ? 'take out of' : 'put back in'} ${target} on the next push: ${dim(relative(file))}`
     )
   );
   _.each(decide, ({ file, label, target, change }) =>
     logger.warn(
       `${chalk.hex('#DDCC44')('DECIDE ')} ${change} ${change === 'added' ? 'to' : 'from'} ${target} on Spotify: ${
-        file ? path.relative(config.mpd.baseDirectory, file) : label
+        file ? relative(file) : label
       }`
     )
   );
   if (decide.length > 0) {
     logger.info(
-      'Changes to Liked Songs and grouping playlists are not turned into tags: change the rating or ' +
-        'grouping (musicman edit), or undo the change on Spotify; until then they stay listed here'
+      'These changes on Spotify are left to you: change the rating or grouping (musicman edit), undo the ' +
+        'change on Spotify, or keep the library as it is (sync --pull --keep-local=PATH); until then they ' +
+        'stay listed here'
     );
   }
-  if (files.length === 0 || dryRun) {
-    return { assignments, decide, tagged: 0 };
+  const none = { assignments, decide, keep: [], regroup, tagged: 0 };
+  if ((files.length === 0 && keep.length === 0) || dryRun) {
+    return dryRun ? { ...none, keep } : none;
   }
-  if (
-    !(await confirm(
-      `Apply the playlist changes made on Spotify to the tags of ${files.length} songs?`
-    ))
-  ) {
-    logger.info('Tag changes cancelled');
-    return { assignments, decide, tagged: 0 };
+  const parts = _.compact([
+    files.length > 0 && `apply the changes made on Spotify to the tags of ${files.length} songs`,
+    keep.length > 0 && `undo ${keep.length} changes on Spotify with the next push`
+  ]);
+  if (!(await confirm(`${_.upperFirst(parts.join(', and '))}?`))) {
+    logger.info('Changes from Spotify cancelled');
+    return none;
   }
-  const songs = await getFilteredFiles({ options: {}, config }, files);
+  if (files.length === 0) {
+    return { ...none, keep };
+  }
+  const songsRead = await getFilteredFiles({ options: {}, config }, files);
   const failed = saveMetadata(
-    _.map(songs, ([file, meta]) => assignedFields(assignments[file])([file, meta])),
+    _.map(songsRead, ([file, meta]) => assignedFields(assignments[file])([file, meta])),
     config
   );
   _.each(failed, ({ file, error }) => logger.error(`Could not write ${file}: ${error.message}`));
@@ -325,7 +346,14 @@ const pullMembership = async ({ config, plan, dryRun, confirm }) => {
   await updateLibraryFiles({ files, options: {}, config });
   const tagged = files.length - failed.length;
   logger.info(`Tagged ${tagged} songs from their Spotify playlists`);
-  return { assignments, decide, tagged };
+  const written = new Set(_.difference(files, _.map(failed, 'file')));
+  await sortEditedFiles({
+    files: [...written],
+    regrouped: _.filter(regroup, file => written.has(file)),
+    options: {},
+    config
+  });
+  return { assignments, decide, keep, regroup, tagged };
 };
 
 // songs in the targets without a Spotify id, each once though it belongs in several targets
@@ -356,8 +384,8 @@ const withoutIdsMessage = plan => {
 
 // write the download manifest for tracks that are only on Spotify, and pull the playlist changes made
 // on Spotify into tags
-const runPull = async ({ config, plan, dryRun, confirm }) => {
-  const membership = await pullMembership({ config, plan, dryRun, confirm });
+const runPull = async ({ config, plan, songs, keepLocal, dryRun, confirm }) => {
+  const membership = await pullMembership({ config, plan, songs, keepLocal, dryRun, confirm });
   const manifest = buildManifest(plan, config);
   const withoutIds = withoutIdsMessage(plan);
   if (withoutIds) {
@@ -593,6 +621,7 @@ const runPlan = async ({
   prune = false,
   exportFiles = false,
   confirmLiked = false,
+  keepLocal = [],
   dryRun = false,
   confirm = confirmPrompt,
   switches = {}
@@ -613,7 +642,8 @@ const runPlan = async ({
       onProgress: refreshProgress('Refreshing Spotify playlists')
     });
     logger.progressDone();
-    const plan = syncPlan(db, config, songTargets(await librarySongs(config), config));
+    const songs = songTargets(await librarySongs(config), config);
+    const plan = syncPlan(db, config, songs);
     // the counts the command acts on stand out in the plan
     const highlighted = [
       ...(push ? ['add', ...(prune ? ['prune'] : [])] : []),
@@ -644,13 +674,18 @@ const runPlan = async ({
             )
         })
       : undefined;
-    const pulled = pull ? await runPull({ config, plan, dryRun, confirm }) : undefined;
+    const pulled = pull
+      ? await runPull({ config, plan, songs, keepLocal, dryRun, confirm })
+      : undefined;
     const exported = exportFiles
       ? await runExport({ config, plan, dryRun, confirmLiked })
       : undefined;
     // what Spotify and the tags agree on now is the state the next sync compares with
     if (!dryRun) {
       recordSynced(db, syncPlan(db, config, songTargets(await librarySongs(config), config)));
+      // the changes the library wins: the next push takes out what was added on Spotify, and puts back
+      // what was taken out
+      recordKept(db, _.get(pulled, 'membership.keep', []));
     }
     return { plan, pushed, pulled, exported, ...(smart ? { smart } : {}) };
   } finally {
@@ -1532,6 +1567,7 @@ const syncCommand = async ({
       prune: Boolean(switches.prune),
       exportFiles: Boolean(switches.export),
       confirmLiked: Boolean(switches.confirm),
+      keepLocal: _.compact(_.map(`${switches.keepLocal || ''}`.split('|'), _.trim)),
       dryRun: Boolean(switches.dryRun),
       // --yes answers the push's and the pull's questions, for scripts and musicman ui; the dry run
       // stays the place to read the plan first
@@ -1573,6 +1609,7 @@ module.exports = {
     'pull',
     'export',
     'confirm',
+    'keep-local',
     'import',
     'features',
     'yes',

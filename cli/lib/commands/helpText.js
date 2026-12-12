@@ -170,7 +170,7 @@ module.exports = {
       'musicman sync --match [--refresh] [--recheck] [--verbose]',
       'musicman sync --review [--accept | --reject]',
       'musicman sync --push [--prune] [--dry-run]',
-      'musicman sync --pull',
+      'musicman sync --pull [--keep-local=PATH] [--dry-run]',
       'musicman sync --export [--confirm]',
       'musicman sync --import [--yes]',
       'musicman sync --features [--refresh] [--yes]',
@@ -192,6 +192,8 @@ module.exports = {
       prune:
         'With --push, also take out tracks whose tags no longer belong (never changes made on Spotify)',
       pull: 'Write a download manifest of the Spotify tracks the library lacks, and tag songs moved on Spotify',
+      'keep-local':
+        'With --pull, keep the library for songs whose path has PATH (a|b); the next push undoes their Spotify changes',
       export:
         'Link the songs Spotify has no track for into sync.uploadDirectory: files/ for the phone, stage/ for the app',
       confirm: 'With --export, record the songs staged for Liked Songs as added',

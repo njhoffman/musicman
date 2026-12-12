@@ -263,10 +263,26 @@ musicman sync --pull --dry-run    # TAG lines: the tag changes; DECIDE lines: ch
 musicman sync --pull              # applies the tag changes after a confirmation, and writes the manifest
 ```
 
-- Only playlists whose filter is one value of a multi value field (`context:Study`, `picks:Hot`) turn into
-  tag changes. Liked Songs (no rating can be inferred) and grouping playlists (grouping also decides the
-  folder) are listed as `DECIDE`: change the rating or grouping with `musicman edit`, or undo the change on
-  Spotify. They stay listed, and are neither pushed back nor pruned, until the two sides agree.
+- Playlists whose filter is one value of a multi value field (`context:Study`, `picks:Hot`) turn into tag
+  changes (`TAG` lines). So do these changes to Liked Songs, the Rating playlists and the genre playlists:
+
+  | Change on Spotify | Song | Pull |
+  | --- | --- | --- |
+  | Moved into one Rating playlist | any | that rating |
+  | Taken out of Liked Songs | any | rating 4.0 |
+  | Liked | unrated | rating `sync.likedRating` (4.5) |
+  | Liked | rated lower | `KEEP`: the next push unlikes it |
+  | Into another genre's playlist, out of its own (or it had none) | a single, rated or liked | grouping `<Genre>.Singles`, and beets moves the file |
+  | Into another genre's playlist | an album track | `KEEP`: the next push takes it out again |
+
+  The rest is listed as `DECIDE`: taken out of a Rating playlist only, out of Liked Songs and its Rating
+  playlist together, a single in two genre playlists, an album track taken out of its genre's playlist,
+  unrated songs. Change the rating or grouping with `musicman edit`, undo the change on Spotify, or keep
+  the library with `sync --pull --keep-local="PATH|PATH"` (songs whose path contains one of them). They
+  stay listed, and are neither pushed back nor pruned, until the two sides agree. `KEEP` changes are
+  undone by the next `sync --push --prune`.
+- When the library has several copies of one recording (the album track and a compilation copy, same
+  ISRC), a Spotify track of that recording counts as the copy that belongs in the playlist.
 - **First sync:** nothing is stored yet, so every track of a song you have that is on Spotify but not in its
   tags counts as added on Spotify. Run `sync --pull --dry-run` first and read the `TAG` lines; undo any on
   Spotify you do not want before running `sync --pull`.

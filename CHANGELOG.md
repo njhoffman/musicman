@@ -6,6 +6,20 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `sync --pull` turns more changes made on Spotify into tags: a move between Rating playlists sets the
+  rating, unliking rates a song 4.0, liking an unrated song rates it 4.5, and a rated single moved to
+  another genre's playlist gets that genre (beets moves the file). Songs liked though rated lower and album
+  tracks put in another genre's playlist are undone by the next `sync --push --prune` (`KEEP` lines);
+  `--keep-local=PATH` does the same for the songs you name.
+
+### Fixed
+
+- A Spotify track of a recording the library has several copies of (an album track and a compilation copy)
+  counts as the copy that belongs in the playlist, so rated songs are no longer listed as taken out of Liked
+  Songs and their playlists on Spotify.
+
 ## [1.142.0] - 2026-12-11
 
 ### Added

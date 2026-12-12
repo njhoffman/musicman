@@ -4,7 +4,7 @@ const path = require('path');
 const { transaction } = require('../db/database.js');
 const { excludedTracks } = require('../db/exclusions.js');
 const { confirmedFiles, exportable, localTracks } = require('./localFiles.js');
-const { isrcKey, isrcTracks } = require('./releases.js');
+const { isrcKey, isrcTrackLists } = require('./releases.js');
 const { rejectedTracks, spotifyIdFrame } = require('./match.js');
 const {
   conflictingTargets,
@@ -102,7 +102,7 @@ const syncPlan = (db, config, songs) => {
     `SELECT track_id, is_local, name, artists, album, isrc FROM spotify_playlist_tracks
      WHERE playlist_id = ?`
   );
-  const releases = isrcTracks(db, config);
+  const releases = isrcTrackLists(db, config);
   // the match status of songs without a Spotify id: missing, review, rejected, or none (never looked up)
   // songs without a Spotify id: their match status (missing, review, rejected, or null when never
   // looked up) and the tags Spotify names a local file by
@@ -127,16 +127,23 @@ const syncPlan = (db, config, songs) => {
       }
     };
   });
-  // the library track a remote track stands for: itself, or the song it is another release of
-  const libraryId = ({ track_id: trackId, isrc }) =>
-    !trackId ||
-    songByTrack.has(trackId) ||
-    !isrc ||
-    !releases.has(isrcKey(isrc)) ||
-    rejected.has(trackId) ||
-    ignoredIds.has(trackId)
-      ? trackId
-      : releases.get(isrcKey(isrc));
+  // the library track a remote track stands for: itself, or the song it is another release of. Of
+  // several copies of the recording (an album track and a compilation), the one that belongs in the
+  // target (wanted: the track ids of its members), else the lowest id
+  const libraryId = ({ track_id: trackId, isrc }, wanted) => {
+    if (
+      !trackId ||
+      songByTrack.has(trackId) ||
+      !isrc ||
+      !releases.has(isrcKey(isrc)) ||
+      rejected.has(trackId) ||
+      ignoredIds.has(trackId)
+    ) {
+      return trackId;
+    }
+    const copies = releases.get(isrcKey(isrc));
+    return _.find(copies, id => wanted.has(id)) || copies[0];
+  };
 
   const pushed = db.prepare(
     "SELECT 1 FROM spotify_changes WHERE target_id = ? AND track_id = ? AND action = 'add'"
@@ -145,10 +152,14 @@ const syncPlan = (db, config, songs) => {
   return _.map(playlists, ({ id, name, snapshot_id: snapshotId }) => {
     // Liked Songs lists local tracks only when read through sync.likedPlaylistId, which gives a snapshot
     const listsLocal = id !== likedId || Boolean(snapshotId);
-    const remote = _.map(tracksOf.all(id), track => ({ ...track, libraryId: libraryId(track) }));
+    const members = _.filter(songs, ({ targets }) => targets.includes(id));
+    const memberTracks = new Set(_.compact(_.map(members, ({ file }) => ids.get(file))));
+    const remote = _.map(tracksOf.all(id), track => ({
+      ...track,
+      libraryId: libraryId(track, memberTracks)
+    }));
     const remoteIds = new Set(_.compact(_.map(remote, 'libraryId')));
     const before = synced[id] || new Set();
-    const members = _.filter(songs, ({ targets }) => targets.includes(id));
     // songs outside sync.scope are left alone wherever they are on Spotify
     const ignored = new Set(_.map(_.filter(songs, 'outOfScope'), 'file'));
     const memberFiles = new Set(_.map(members, 'file'));
@@ -251,4 +262,23 @@ const recordSynced = (db, plan) => {
   );
 };
 
-module.exports = { localSpotifyIds, recordSynced, syncPlan, syncedTracks };
+/**
+ * Records the changes made on Spotify that the library wins (membershipChanges' keep) as the last
+ * synced state the other way round: a track added on Spotify as in sync, so the next plan prunes it,
+ * and one taken out as never synced, so the next plan adds it back.
+ */
+const recordKept = (db, keep) => {
+  const insert = db.prepare(
+    'INSERT OR IGNORE INTO spotify_synced (playlist_id, track_id) VALUES (?, ?)'
+  );
+  const remove = db.prepare('DELETE FROM spotify_synced WHERE playlist_id = ? AND track_id = ?');
+  transaction(db, () =>
+    _.each(keep, ({ targetId, trackId, change }) => {
+      if (trackId) {
+        (change === 'added' ? insert : remove).run(targetId, trackId);
+      }
+    })
+  );
+};
+
+module.exports = { localSpotifyIds, recordKept, recordSynced, syncPlan, syncedTracks };

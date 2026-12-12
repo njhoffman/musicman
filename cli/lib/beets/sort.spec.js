@@ -185,6 +185,27 @@ describe('Beets Sort', () => {
       ]);
     });
 
+    it('should move sorted files whose grouping changed, when beets has them', async () => {
+      const calls = [];
+      const results = await sortReady({
+        db,
+        config: { ...config, sync: { beetsConfig: '/beets.yaml' } },
+        files: ['/music/Rated/Rock/f.mp3'],
+        regrouped: ['/music/Rated/Rock/f.mp3', '/music/Unrated/C/c.mp3'],
+        readBeets: () => beets,
+        readItems: () => new Set(['/music/Rated/Rock/f.mp3']),
+        runBeet: async args => calls.push(args),
+        update: async () => {}
+      });
+      // c.mp3 is not a beets item: beets could not move it
+      expect(calls).to.deep.equal([
+        ['-c', '/beets.yaml', 'update', '-m', 'path:/music/Rated/Rock/f.mp3']
+      ]);
+      expect(results.map(({ from, status }) => [from, status])).to.deep.equal([
+        ['Rated/Rock/f.mp3', 'sorted']
+      ]);
+    });
+
     it('should find where a song without a Spotify id went', async () => {
       const [result] = await sortReady({
         db,

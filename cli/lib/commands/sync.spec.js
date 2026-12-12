@@ -1,3 +1,4 @@
+const _ = require('lodash');
 const { DatabaseSync } = require('node:sqlite');
 const fs = require('fs');
 const os = require('os');
@@ -615,7 +616,7 @@ describe('Sync Command', () => {
         expect(stored()).to.deep.equal([{ playlist_id: 'liked', track_id: 'track-a' }]);
       });
 
-      it('should not add back a song removed from Liked Songs on Spotify, and list it to decide', async () => {
+      it('should not add back a song removed from Liked Songs on Spotify, and rate it 4.0', async () => {
         config.sync.downloadDirectory = path.join(directory, 'download');
         likedWith(['track-a']);
         await run({});
@@ -624,11 +625,11 @@ describe('Sync Command', () => {
         expect(result.plan[0].add).to.be.empty;
         expect(result.plan[0].spotifyRemoved.map(song => song.trackId)).to.deep.equal(['track-a']);
         expect(writes()).to.be.empty;
-        expect(
-          result.pulled.membership.decide.map(({ target, change }) => [target, change])
-        ).to.deep.equal([['Liked Songs', 'removed']]);
-        // still undecided, so still remembered as in sync before
-        expect(stored()).to.deep.equal([{ playlist_id: 'liked', track_id: 'track-a' }]);
+        expect(result.pulled.membership.decide).to.be.empty;
+        expect(_.values(result.pulled.membership.assignments)).to.deep.equal([{ rating: '4.0' }]);
+        expect(result.pulled.membership.tagged).to.equal(1);
+        // rated 4.0 now, the song no longer belongs in Liked Songs: nothing left to remember
+        expect(stored()).to.deep.equal([]);
       });
     });
 

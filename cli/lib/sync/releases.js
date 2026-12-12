@@ -41,6 +41,24 @@ const isrcTracks = (db, config) => {
   );
 };
 
+// every library track id of each ISRC the library's songs have (by isrcKey), sorted: copies of one
+// recording (an album and a compilation) each have their own
+const isrcTrackLists = (db, config) => {
+  const rows = db
+    .prepare(
+      `SELECT i.value AS isrc, t.value AS track_id FROM song_tags i
+       JOIN song_tags t ON t.song_id = i.song_id AND t.frame_id = ?
+       WHERE i.frame_id = ? AND i.value != ''`
+    )
+    .all(spotifyIdFrame, isrcFrame(config));
+  return new Map(
+    _.map(
+      _.groupBy(rows, row => isrcKey(row.isrc)),
+      (group, isrc) => [isrc, _.sortBy(_.uniq(_.map(group, 'track_id')))]
+    )
+  );
+};
+
 /**
  * The ISRC known for a Spotify track: the playlist cache's (tracks in synced playlists), else the one
  * fetched for it before (spotify_track_isrcs); null when neither has one.
@@ -162,6 +180,7 @@ const learnIsrc = async ({ openDb, fetch }, trackId) => {
 };
 
 module.exports = {
+  isrcTrackLists,
   fetchIsrc,
   isrcFrame,
   isrcKey,

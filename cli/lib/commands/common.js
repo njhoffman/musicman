@@ -124,13 +124,13 @@ const updateLibraryFiles = async ({ files, options, config }) => {
  * rating and a grouping, or the grouping hint of a download), as edit and the menu do after writing.
  * Each move is logged; resolves to sortReady's results, [] when nothing moved or there is no database.
  */
-const sortEditedFiles = async ({ files, options, config, sort = sortReady }) => {
+const sortEditedFiles = async ({ files, regrouped = [], options, config, sort = sortReady }) => {
   if (databaseUnavailable(files, { options, config })) {
     return [];
   }
   const db = openLibraryOrExplain(config);
   try {
-    const results = await sort({ db, config, files });
+    const results = await sort({ db, config, files, regrouped });
     _.each(results, ({ from, to, grouping, status, error }) =>
       status === 'sorted'
         ? logger.info(`sorted ${from} -> ${to || `its ${grouping} folder`}`)

@@ -334,6 +334,17 @@ module.exports = {
     alias: '-Q',
     func: () => ({ yes: true })
   },
+  'keep-local': {
+    description:
+      'With --pull, keep the library as it is for the songs whose path contains PATH (several separated by |): the next push undoes their changes on Spotify instead of listing them to decide',
+    alias: '-kl',
+    value: 'path',
+    examples: ['--keep-local="Purity Ring - Bodyache|Goldfrapp - Ooh La La"'],
+    func: (used, optionList, i) => {
+      used.push(optionList[i + 1]);
+      return { keepLocal: optionList[i + 1] };
+    }
+  },
   confirm: {
     description:
       'With --export, record the songs staged for Liked Songs as added once dragged in; only needed without sync.likedPlaylistId, which lists them',

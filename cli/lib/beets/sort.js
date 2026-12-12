@@ -170,12 +170,14 @@ const pathOfTrack = (db, trackId, oldPath) =>
  * as edit and the menu do once a change gives a song its rating and grouping: beets moves them, the
  * database is updated, and each is reported as { from, to, grouping, fromHint, status, error } with to
  * its new path (null when it is not found). Files not ready are left alone; without a
- * beets config nothing happens. Resolves to [] when nothing was ready.
+ * beets config nothing happens. Resolves to [] when nothing was ready. regrouped are files already
+ * sorted whose grouping changed (sync --pull): beets moves them to their new grouping's folder.
  */
 const sortReady = async ({
   db,
   config,
   files,
+  regrouped = [],
   runBeet = execBeet,
   readBeets = readBeetsConfig,
   readItems = readBeetsItems,
@@ -186,10 +188,32 @@ const sortReady = async ({
     return [];
   }
   const wanted = new Set(_.map(files, file => path.resolve(file)));
-  const candidates = _.filter(
-    sortCandidates(db, { config, beets, beetsItems: readItems(beets) }),
-    ({ file }) => wanted.has(file)
+  const beetsItems = readItems(beets);
+  const ready = _.filter(sortCandidates(db, { config, beets, beetsItems }), ({ file }) =>
+    wanted.has(file)
   );
+  const baseDirectory = path.resolve(config.mpd.baseDirectory);
+  const groupingOf = db.prepare(
+    `SELECT s.rating, t.value AS grouping FROM songs s
+     LEFT JOIN song_tags t ON t.song_id = s.id AND t.frame_id = 'TIT1' WHERE s.path = ?`
+  );
+  const moved = _.compact(
+    _.map(_.uniq(_.map(regrouped, file => path.resolve(file))), file => {
+      const songPath = path.relative(baseDirectory, file);
+      const row = groupingOf.get(songPath);
+      return row && beetsItems.has(file) && !_.some(ready, { file })
+        ? {
+            file,
+            path: songPath,
+            rating: row.rating,
+            grouping: row.grouping,
+            fromHint: false,
+            action: 'move'
+          }
+        : null;
+    })
+  );
+  const candidates = [...ready, ...moved];
   if (candidates.length === 0) {
     return [];
   }

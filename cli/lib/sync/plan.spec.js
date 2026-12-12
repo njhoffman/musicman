@@ -7,7 +7,7 @@ const { expect } = require('chai');
 
 const { openDatabase } = require('../db/database.js');
 const { fetchLiked, refreshCache, toRow } = require('./cache.js');
-const { recordSynced, syncPlan, syncedTracks } = require('./plan.js');
+const { recordKept, recordSynced, syncPlan, syncedTracks } = require('./plan.js');
 
 describe('Sync Cache and Plan', () => {
   let db;
@@ -596,6 +596,50 @@ describe('Sync Cache and Plan', () => {
         expect(
           target.spotifyAdded.map(track => [track.track_id, track.libraryId, track.file])
         ).to.deep.equal([['ta2', 'ta', '/music/a.mp3']]);
+      });
+
+      it('should count a recording several songs have as the copy that belongs in the target', () => {
+        // a.mp3 (ta) and b.mp3 (tb) are one recording: an unrated compilation copy and the rated album
+        // track; the target holds a third release of it, ta2, which stands for b, the one that belongs
+        isrc('b.mp3', 'US1');
+        inOther('ta2');
+        db.prepare("INSERT INTO spotify_synced (playlist_id, track_id) VALUES (?, 'tb')").run(
+          other
+        );
+        const target = _.keyBy(
+          syncPlan(
+            db,
+            {
+              ...config,
+              library: { tags: [] },
+              sync: { playlists: [{ filter: 'rating:5', playlist: other }] }
+            },
+            songs.map(song =>
+              song.file === '/music/b.mp3' ? { ...song, targets: ['liked', other] } : song
+            )
+          ),
+          'id'
+        )[other];
+        expect(target.inSync).to.deep.equal(['tb']);
+        expect(target.spotifyRemoved).to.be.empty;
+        expect(target.spotifyAdded).to.be.empty;
+      });
+
+      it('should record the changes the library wins the other way round', () => {
+        db.prepare("INSERT INTO spotify_synced (playlist_id, track_id) VALUES (?, 'tr')").run(
+          other
+        );
+        recordKept(db, [
+          { targetId: other, trackId: 'ta', change: 'added' },
+          { targetId: other, trackId: 'tr', change: 'removed' },
+          { targetId: other, trackId: null, change: 'added' }
+        ]);
+        expect(
+          ids(
+            db.prepare('SELECT track_id FROM spotify_synced WHERE playlist_id = ?').all(other),
+            'track_id'
+          )
+        ).to.deep.equal(['ta']);
       });
 
       it('should add the target once when both releases are in it', () => {
