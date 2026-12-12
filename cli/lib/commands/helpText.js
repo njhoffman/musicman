@@ -414,7 +414,8 @@ module.exports = {
       'musicman player [mpd | spotify] [COMMAND] [switches]',
       'musicman player play TERMS ... [switches]',
       'musicman player add TERMS ... [switches]',
-      'musicman player back [--peek [--path | --format=json]]'
+      'musicman player back [--peek [--path | --format=json]]',
+      'musicman player [mpd | spotify] playlist [NAME | --fzf | --format=json]'
     ],
     commands: {
       status: 'What plays (the default)',
@@ -430,7 +431,8 @@ module.exports = {
       repeat: 'Repeat: off, playlist, track, next (MPD also: consume, back)',
       queue: 'The songs next: [COUNT] of them',
       add: 'Add the songs of search terms to the queue, or a Spotify playlist (--to)',
-      back: 'Return to what played before the last play TERMS'
+      back: 'Return to what played before the last play TERMS',
+      playlist: 'Play an MPD or Spotify playlist by name; without one, list them'
     },
     args: [['mpd', 'Act on MPD'], ['spotify', 'Act on the Spotify app'], termsArg],
     switchHelp: {
@@ -438,16 +440,17 @@ module.exports = {
       shuffle: 'Play or add the songs in random order',
       to: 'The Spotify playlist player add puts the songs in (name or URL)',
       files: 'Play or add the files on stdin (paths under the MPD music directory)',
-      fzf: 'Pick the songs to play or add in fzf',
+      fzf: 'Pick the songs to play or add, or the playlist to play, in fzf',
       peek: 'With back, print the back point without going back',
       path: 'With back --peek, print the file other programs read the back point from',
-      format: 'With back --peek, the output format (json)'
+      format: 'With back --peek or the playlist list, the output format (json)'
     },
     examples: [
       ['musicman player toggle', 'Play or pause what plays'],
       ['musicman player spotify seek +30', 'Thirty seconds ahead in Spotify'],
       ['musicman player mpd vol 40', 'MPD volume to 40'],
-      ['musicman player queue 10', 'The next 10 songs']
+      ['musicman player queue 10', 'The next 10 songs'],
+      ['musicman player playlist indie-rock', 'Play the playlist whose name holds indie-rock']
     ],
     seeAlso: ['musicman play', 'musicman spotify', 'musicman status']
   },

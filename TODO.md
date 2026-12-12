@@ -897,7 +897,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [ ] **Undo the last menu press.** (p2) [feature] (added 2026-12-12) every press is its own run (docs/07-menu.md),
       so a `u` key can run `undo latest` for presses made in this menu session, with a notice naming what it
       put back. Pairs with the instant rating and tag buttons.
-- [ ] **Play a named playlist from the command line.** (p2) [feature] (added 2026-12-12) the menu's playlist button
+- [x] **Play a named playlist from the command line.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:41) the menu's playlist button
       (1.144.0) has no CLI twin: `musicman player playlist NAME` (MPD or Spotify, completed from both lists,
       `--fzf` to pick) through the same `playlistService`.
 - [ ] **Undo for the other Spotify writes.** (p2) [feature] (added 2026-12-12) `smart push`, `save --spotify`, `charts

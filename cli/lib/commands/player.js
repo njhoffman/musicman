@@ -4,7 +4,7 @@ const path = require('path');
 
 const { reportErrors } = require('./common.js');
 const { findSongs } = require('./search.js');
-const { playTracks } = require('./shuffle.js');
+const { playDevice, playTracks } = require('./shuffle.js');
 const { queueNext, queueSongs } = require('../clients/mpd.js');
 const { openLibrary, setMeta } = require('../db/index.js');
 const {
@@ -32,7 +32,8 @@ const { recordChange } = require('../sync/song.js');
 const { detourKey, readDetour } = require('../player/detour.js');
 const { clock } = require('../menu/menu.js');
 const { emitFormatted, songColumns, songOneline, songRecords } = require('../output/emit.js');
-const { previewCommand } = require('../output/fzf.js');
+const { pickWithFzf, previewCommand } = require('../output/fzf.js');
+const { configuredPlaylists, namedPlaylist } = require('../player/playlists.js');
 const {
   choosePlayer,
   mpdPlayer,
@@ -110,6 +111,7 @@ const parseArgs = (terms, switches = {}) => {
     prev: () => null,
     play: () => null,
     back: () => null,
+    playlist: () => null,
     add: () => {
       if (args.length === 0 && !switches.files && !switches.fzf) {
         throw new Error('add needs search terms, e.g. musicman player add context:Study');
@@ -610,6 +612,41 @@ const peekBack = ({ switches, openDb, env, out }) => {
 };
 
 /**
+ * player playlist: without a name the MPD and Spotify playlists (of the player named first), one per
+ * line or as JSON; with --fzf the one picked (the name narrowing the list), else the one the name
+ * stands for (namedPlaylist), played in its player in place of what plays there (playlistService).
+ */
+const playlistAction = async ({ source, args, switches, service, pick, out }) => {
+  const all = _.filter(await service.list(), playlist => !source || playlist.source === source);
+  const name = args.join(' ').trim();
+  if (!name && !switches.fzf) {
+    out.write(
+      switches.format === 'json'
+        ? `${JSON.stringify(all)}\n`
+        : _.map(all, playlist => `${_.padEnd(playlist.source, 8)}${playlist.name}\n`).join('')
+    );
+    return { source, action: 'playlist', playlists: all };
+  }
+  let playlist;
+  if (switches.fzf) {
+    const shown = _.filter(all, ({ name: listed }) => _.toLower(listed).includes(_.toLower(name)));
+    const [index] = pick(
+      _.map(shown, (entry, i) => `${i}\t${_.padEnd(entry.source, 8)}${entry.name}`),
+      { multi: false, prompt: 'playlist', previewWindow: 'hidden' }
+    );
+    if (_.isNil(index)) {
+      logger.info('No playlist picked');
+      return { source, action: 'playlist', playlist: null };
+    }
+    playlist = shown[Number(index)];
+  } else {
+    playlist = namedPlaylist(all, name);
+  }
+  logger.info(await service.play(playlist));
+  return { source: playlist.source, action: 'playlist', playlist };
+};
+
+/**
  * The switches player takes, checked against the action: --shuffle, --files and --fzf go with play and add,
  * --main and --return with play, --peek and --path with back. Throws for any other mix, so a typo never plays.
  */
@@ -618,7 +655,7 @@ const checkSwitches = (action, args, switches) => {
   const misplaced = [
     switches.shuffle && !loads && '--shuffle goes with play or add',
     switches.files && !loads && '--files goes with play or add',
-    switches.fzf && !loads && '--fzf goes with play or add',
+    switches.fzf && !loads && action !== 'playlist' && '--fzf goes with play, add or playlist',
     switches.fzf && switches.files && '--fzf picks from search results, not from --files',
     switches.main && action !== 'play' && '--main goes with play',
     ..._.map(
@@ -634,6 +671,9 @@ const checkSwitches = (action, args, switches) => {
     switches.return && action !== 'play' && '--return goes with play',
     switches.return && switches.main && '--main forgets what --return would go back to',
     switches.peek && action !== 'back' && '--peek goes with back',
+    switches.format &&
+      !(switches.peek || (action === 'playlist' && args.length === 0 && !switches.fzf)) &&
+      '--format goes with back --peek, or playlist without a name',
     switches.path && !switches.peek && '--path goes with back --peek',
     switches.files &&
       _.without(args, '-').length > 0 &&
@@ -676,13 +716,39 @@ const playerCommand = async ({
   random = Math.random,
   out = process.stdout,
   hostname,
-  settle = settleMs
+  settle = settleMs,
+  playlists = null
 }) => {
   const switches = options.switches || {};
   const { source, action, args } = parseArgs(options.terms || [], switches);
   checkSwitches(action, args, switches);
   if (action === 'back' && switches.peek) {
     return peekBack({ switches, openDb, env, out });
+  }
+  if (action === 'playlist') {
+    let db = null;
+    try {
+      return await playlistAction({
+        source,
+        args,
+        switches,
+        service:
+          playlists ||
+          configuredPlaylists({
+            config,
+            client,
+            players,
+            readDb: () => (db = db || openDb()),
+            playDevice
+          }),
+        pick: pick || pickWithFzf,
+        out
+      });
+    } finally {
+      if (db) {
+        db.close();
+      }
+    }
   }
   if (action === 'back') {
     const result = await returnBack({ players, openDb, client, hostname, env });
@@ -867,7 +933,8 @@ module.exports = {
     'repeat',
     'queue',
     'add',
-    'back'
+    'back',
+    'playlist'
   ],
   func: reportErrors(playerCommand),
   run: playerCommand,

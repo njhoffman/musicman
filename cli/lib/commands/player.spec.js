@@ -709,7 +709,7 @@ describe('Player command', () => {
       expect(mpd.calls).to.be.empty;
       expect(result.result).to.equal(null);
       expect(() => checkSwitches('next', [], { fzf: true })).to.throw(
-        '--fzf goes with play or add'
+        '--fzf goes with play, add or playlist'
       );
       expect(() => checkSwitches('play', [], { fzf: true, files: true })).to.throw(
         '--fzf picks from search results'
@@ -854,6 +854,77 @@ describe('Player command', () => {
         out
       });
       expect(out.chunks.join('')).to.equal(`${path.join(runtime, 'musicman', 'back')}\n`);
+    });
+  });
+
+  describe('playlist', () => {
+    const playlists = [
+      { source: 'mpd', id: 'Chill', name: 'Chill' },
+      { source: 'spotify', id: 'p1', name: 'Chill' },
+      { source: 'spotify', id: 'p2', name: '[Rock] Indie-Rock' }
+    ];
+    const playlistRun = async (terms, switches = {}, pick) => {
+      const played = [];
+      const chunks = [];
+      const result = await run({
+        options: { terms, switches },
+        config,
+        players: [],
+        openDb: () => null,
+        pick,
+        out: { write: text => chunks.push(text) },
+        playlists: {
+          list: async () => playlists,
+          play: async playlist => {
+            played.push(`${playlist.source}:${playlist.id}`);
+            return `Playing ${playlist.name}`;
+          }
+        }
+      });
+      return { result, played, printed: chunks.join('') };
+    };
+
+    it('should list the playlists of both players, or of the one named, and as JSON', async () => {
+      expect((await playlistRun(['playlist'])).printed).to.equal(
+        'mpd     Chill\nspotify Chill\nspotify [Rock] Indie-Rock\n'
+      );
+      expect((await playlistRun(['mpd', 'playlist'])).printed).to.equal('mpd     Chill\n');
+      expect(
+        JSON.parse((await playlistRun(['spotify', 'playlist'], { format: 'json' })).printed)
+      ).to.have.length(2);
+    });
+
+    it('should play the one a name or part of it stands for, in the player named when two share it', async () => {
+      expect((await playlistRun(['playlist', 'indie-rock'])).played).to.deep.equal(['spotify:p2']);
+      expect((await playlistRun(['mpd', 'playlist', 'chill'])).played).to.deep.equal(['mpd:Chill']);
+      let error;
+      try {
+        await playlistRun(['playlist', 'Chill']);
+      } catch (err) {
+        error = err;
+      }
+      expect(error.message).to.match(/2 playlists match Chill.*player mpd playlist NAME/);
+    });
+
+    it('should play the one picked in fzf, the name narrowing the list, and nothing when cancelled', async () => {
+      const shown = [];
+      const picked = await playlistRun(['playlist', 'rock'], { fzf: true }, lines => {
+        shown.push(...lines);
+        return ['0'];
+      });
+      expect(shown).to.deep.equal(['0\tspotify [Rock] Indie-Rock']);
+      expect(picked.played).to.deep.equal(['spotify:p2']);
+      expect((await playlistRun(['playlist'], { fzf: true }, () => [])).played).to.be.empty;
+    });
+
+    it('should refuse --format with a name', async () => {
+      let error;
+      try {
+        await playlistRun(['playlist', 'Chill'], { format: 'json' });
+      } catch (err) {
+        error = err;
+      }
+      expect(error.message).to.match(/--format goes with/);
     });
   });
 });

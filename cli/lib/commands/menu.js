@@ -5,13 +5,8 @@ const path = require('path');
 const { Menu, notifyError, notifyNotice } = require('../menu/menu.js');
 const { songActions: createSongActions } = require('../menu/actions.js');
 const { createPressQueue } = require('../menu/pressQueue.js');
-const {
-  mpdCommand,
-  mpdPlayer,
-  spotifyConnectPlayer,
-  spotifyPlayer
-} = require('../player/players.js');
-const { browsePlaylists, playlistService } = require('../player/playlists.js');
+const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('../player/players.js');
+const { browsePlaylists, configuredPlaylists } = require('../player/playlists.js');
 const { keysSince, panelTheme, panelView, readRofiFork } = require('../menu/rofi.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { movedTo } = require('../db/moved.js');
@@ -366,13 +361,12 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
         browsePlaylists({
           ui: rofiUi({ view: shownView, tell }),
           icons,
-          service: playlistService({
-            mpdSend: (command, options) => mpdCommand(config.mpd, command, undefined, options),
+          service: configuredPlaylists({
+            config,
             client,
             players: menuPlayers,
-            playDevice: shuffleCommand.playDevice,
-            cached: () =>
-              readDb() ? readDb().prepare('SELECT id, name FROM spotify_playlists').all() : []
+            readDb,
+            playDevice: shuffleCommand.playDevice
           })
         })
     },

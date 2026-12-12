@@ -137,4 +137,53 @@ const browsePlaylists = async ({ ui, service, icons = {} }) => {
   }
 };
 
-module.exports = { browsePlaylists, mpdArg, mpdPlaylistNames, playlistService };
+/**
+ * The playlist name stands for in playlists (from playlistService list): the one of that name, case
+ * ignored, else the only one whose name holds it. Throws when none or several do (the same name in MPD
+ * and Spotify: name the player, musicman player mpd playlist NAME).
+ */
+const namedPlaylist = (playlists, name) => {
+  const wanted = _.toLower(_.trim(name));
+  const exact = _.filter(playlists, playlist => _.toLower(playlist.name) === wanted);
+  const found = exact.length
+    ? exact
+    : _.filter(playlists, playlist => _.toLower(playlist.name).includes(wanted));
+  if (found.length === 1) {
+    return found[0];
+  }
+  if (found.length === 0) {
+    throw new Error(`No MPD or Spotify playlist is named ${name}`);
+  }
+  const shown = _.map(_.take(found, 8), playlist => `${playlist.name} (${playlist.source})`);
+  throw new Error(
+    `${found.length} playlists match ${name}: ${shown.join(', ')}${found.length > 8 ? ', ...' : ''}; ` +
+      'give the whole name, or the player first (musicman player mpd playlist NAME)'
+  );
+};
+
+/**
+ * playlistService for the config: MPD through config.mpd, Spotify through client, the cached Spotify
+ * playlists from readDb() (the library database, or null), playDevice (shuffle's) for where Spotify plays.
+ */
+const configuredPlaylists = ({ config, client, players, readDb, playDevice }) =>
+  playlistService({
+    // required here: players.js loads the player modules
+    mpdSend: (command, options) =>
+      require('./players.js').mpdCommand(config.mpd, command, undefined, options),
+    client,
+    players,
+    playDevice,
+    cached: () => {
+      const db = readDb();
+      return db ? db.prepare('SELECT id, name FROM spotify_playlists').all() : [];
+    }
+  });
+
+module.exports = {
+  browsePlaylists,
+  configuredPlaylists,
+  namedPlaylist,
+  mpdArg,
+  mpdPlaylistNames,
+  playlistService
+};

@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman player playlist NAME` plays an MPD or Spotify playlist by name or part of it (`player mpd
+  playlist` when both have it), `--fzf` picks one, and without a name it lists them (`--format=json`); the
+  menu's playlist button from the command line
+
 ## [1.144.1] - 2026-12-12
 
 ### Fixed
