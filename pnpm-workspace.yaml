@@ -8,7 +8,11 @@ allowBuilds:
   core-js: false
 
 # mocha and c8 (test-exclude) pin glob and minimatch versions with advisories (ReDoS, glob's CLI); both
-# are test tools only, forced to the fixed majors, which keep the API they use
+# are test tools only, forced to the fixed majors, which keep the API they use. Only their copies: other
+# tools (commit-and-tag-version) need the older minimatch API
 overrides:
-  glob: ^14.0.6
-  minimatch: ^11.0.8
+  mocha>glob: ^14.0.6
+  mocha>minimatch: ^11.0.8
+  test-exclude>glob: ^14.0.6
+  test-exclude>minimatch: ^11.0.8
+  glob@14>minimatch: ^11.0.8
