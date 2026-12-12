@@ -979,6 +979,28 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **`--format` completed values commands reject.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) helpText `formats`
       per command feeds zsh, bash and a spec; smart completes tsv.
 
+## 18. Completion data (2026-12-12)
+
+- [ ] **Completion data, the help-format v1 addendum.** (p2) [feature] (added 2026-12-12) The
+  "Completion data" rule now in `~/.claude/CLAUDE.md`'s --help format (settled with the fzf-tab
+  session on 2026-12-12; fzf-tab's list and preview show it):
+  - Every item `musicman`'s zsh completion offers has a description and something to preview:
+    subcommands their line-1 summary and their help, switches their Switches entry, and literal
+    values (fields, tags, modes, names from the tool's data) a one-line summary in the list and a
+    page of their own, `musicman help TOPIC`: help-format v1 (line 1 `musicman TOPIC - summary`, Usage,
+    Description, Examples), fast and side-effect free, an unknown topic exits non-zero.
+  - The data lives in the same spec as the help, man page and completions; a test fails when an
+    item lacks its summary or its page.
+  - Subcommands and switches in separate completion groups (zsh tags), never one mixed group.
+  - Where `musicman` has fields: the forms exact and the same everywhere, `FIELD:VALUE` filters
+    (`~FIELD:VALUE` excludes), `FIELD=VALUE`, `FIELD=+VALUE` and `FIELD=-VALUE` assign.
+  - Every Examples entry a whole command starting with `musicman`, copyable as typed (quoted values
+    quoted), its explanation line under it at indent 6: fzf-tab's examples group (shell 0.232.0)
+    offers them as completions filtered by the words typed, the explanation as the description.
+  Done in 1.150.0: fields (cli/lib/fields/catalog.js, `musicman help FIELD`, described filter and
+  assignment rows). Left: other literal values (recommend labels, smart playlist names, sources
+  such as `liked`), the subcommand/switch group split, and the examples checked against it.
+
 ## Completed
 
 ### 1. Bugs (completed 2026-11-03)
