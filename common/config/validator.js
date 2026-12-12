@@ -171,6 +171,13 @@ const configSchema = {
       forgotten: { type: 'number', min: 1, required: false }
     }
   },
+  report: {
+    type: 'object',
+    required: false,
+    properties: {
+      notify: { type: 'boolean', required: false }
+    }
+  },
   musixmatch: {
     type: 'object',
     required: false,

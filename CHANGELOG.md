@@ -10,6 +10,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - `sync --import` guesses the grouping of a download its playlists give none: the grouping most of its
   artist's library songs have, kept in the `playlist_grouping` hint and listed as `(grouping by artist)`
+- With `report.notify: true` the notify daemon sends the week's digest as a notification on Monday from
+  9:00, once a week (later when the machine was off that day)
 
 ### Fixed
 

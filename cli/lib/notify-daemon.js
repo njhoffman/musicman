@@ -175,6 +175,26 @@ const main = () => {
   finishLeft();
   setInterval(finishLeft, 60000).unref();
 
+  // the week's digest (musicman report) on Monday morning, with report.notify on; checked every hour
+  if (_.get(config, 'report.notify')) {
+    const { weeklyDigest } = require('./report/weekly.js');
+    const digestWeek = async () => {
+      const db = libraryDb(config, openLibrary)();
+      if (!db) {
+        return;
+      }
+      try {
+        await weeklyDigest({ config, db });
+      } catch (err) {
+        logger.warn(`Weekly digest: ${err.message}`);
+      } finally {
+        db.close();
+      }
+    };
+    digestWeek();
+    setInterval(digestWeek, 60 * 60 * 1000).unref();
+  }
+
   return run();
 };
 

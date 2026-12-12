@@ -322,7 +322,7 @@ module.exports = {
     formats: ['default', 'json'],
     description: 'What changed in the library this week, and what waits',
     details:
-      'Songs rated and imported, the tags changed by hand, the most played songs (the Last.fm plays scrobble fetch keeps), what sync pushed to and pulled from Spotify, and what waits: unrated songs, matches to review, songs Spotify lacks, downloads.',
+      'Songs rated and imported, the tags changed by hand, the most played songs (the Last.fm plays scrobble fetch keeps), what sync pushed to and pulled from Spotify, and what waits: unrated songs, matches to review, songs Spotify lacks, downloads. With report.notify on, the notify daemon sends its first lines on Monday mornings.',
     usage: ['musicman report [switches]'],
     switchHelp: {
       since: 'The period it covers: 12h, 7d, 2w, 3m (months), or a date (default: 7d)',

@@ -1,6 +1,7 @@
 const _ = require('lodash');
 
 const { isFilledField } = require('../history/changes.js');
+const { downloadedFiles, pendingTracks, readManifest } = require('../sync/download.js');
 
 const topCount = 10;
 
@@ -110,4 +111,17 @@ const digest = (db, { since, manifest = null, downloads = 0 }) => {
   };
 };
 
-module.exports = { digest, sqliteTime };
+// the digest of the library since a Date, with the download manifest's tracks left to download and the
+// downloads left to import, read from sync.downloadDirectory (none without one)
+const libraryDigest = (db, config, since) => {
+  const directory = _.get(config, 'sync.downloadDirectory');
+  const files = directory ? downloadedFiles(config) : [];
+  const manifest = directory ? readManifest(config) : null;
+  return digest(db, {
+    since,
+    manifest: manifest ? { tracks: pendingTracks(manifest, files) } : null,
+    downloads: files.length
+  });
+};
+
+module.exports = { digest, libraryDigest, sqliteTime };

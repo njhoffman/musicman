@@ -6,8 +6,7 @@ const { reportErrors } = require('./common.js');
 const { openLibrary } = require('../db/index.js');
 const { parseSince } = require('../history/libraryChanges.js');
 const { wantsJson, writeJson } = require('../output/formats.js');
-const { digest } = require('../report/digest.js');
-const { downloadedFiles, pendingTracks, readManifest } = require('../sync/download.js');
+const { libraryDigest } = require('../report/digest.js');
 
 const defaultSince = '7d';
 const dim = text => chalk.hex('#777788')(text);
@@ -106,17 +105,10 @@ const reportCommand = async ({
   if (open === openLibrary && !fs.existsSync(config.db.path)) {
     throw new Error(`No library database at ${config.db.path}, run: musicman db --update`);
   }
-  const syncConfig = config.sync || {};
-  // the manifest and the downloads are files; without a download directory there are none
-  const files = syncConfig.downloadDirectory ? downloadedFiles(config) : [];
-  const manifest = syncConfig.downloadDirectory ? readManifest(config) : null;
-  // the manifest's tracks not downloaded or imported yet
-  const pending = manifest ? { tracks: pendingTracks(manifest, files) } : null;
-  const downloads = files.length;
   const db = open(config);
   let report;
   try {
-    report = digest(db, { since, manifest: pending, downloads });
+    report = libraryDigest(db, config, since);
   } finally {
     db.close();
   }

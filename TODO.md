@@ -947,7 +947,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **A weekly digest.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:47) `musicman report [--since 7d]`: songs rated and imported,
       tags changed, most played (scrobbles), Spotify changes pulled and pushed, and what waits (unrated,
       review, manifest); optional as a notification from the daemon on Mondays.
-- [~] **The digest as a Monday notification.** (p3) [feature] (added 2026-12-12) the musicman-notify daemon sends a
+- [x] **The digest as a Monday notification.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 04:29) the musicman-notify daemon sends a
       short `musicman report` (rated, imported, waiting) as a notification once a week (`report.notify`, off by
       default), the rest a click away (`musicman report` in a terminal).
 - [x] **Ungrouped rated singles were taken for album tracks by `sync --pull`.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04)

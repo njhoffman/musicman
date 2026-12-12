@@ -183,6 +183,11 @@ scrobble:
   # musicman scrobble fetch keeps)
   forgotten: 6
 
+report:
+  # The notify daemon sends the week's digest (musicman report: rated, imported, played, what waits) as a
+  # notification on Monday from 9:00, once a week
+  notify: false
+
 # Backup of the library files with musicman sync --backup: everything in mpd.baseDirectory is mirrored to
 # backup.directory. Files only in the backup are moved to <directory>/.musicman-removed/<date>, never deleted.
 backup:

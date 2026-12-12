@@ -50,6 +50,11 @@ The polybar fork (3.7.2-nh.54 or later) cuts them further when the bar is short 
 `bar.colors` and the lengths adjust it and `bar.enabled: false` turns it off; see
 [the contract](docs/09-contract.md#now-playing) for the file.
 
+`musicman report` lists what changed in the last 7 days (`--since 1m`, or a date, for another period): songs
+rated and imported, tags changed by hand, the most played songs (the Last.fm plays `scrobble fetch` keeps),
+what sync pushed and pulled, and what waits. With `report.notify: true` the notify daemon sends its first
+lines as a notification on Monday from 9:00, once a week (later in the week when the machine was off).
+
 `musicman player` controls whichever of MPD and the Spotify desktop app is active (the one playing,
 Spotify when both play, else a paused one, else a stopped MPD), or the one named first
 (`musicman player mpd next`). Without an action it prints the player's state in one line.
