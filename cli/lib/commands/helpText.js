@@ -487,7 +487,8 @@ module.exports = {
       queue: 'The songs next: [COUNT] of them',
       add: 'Add the songs of search terms to the queue, or a Spotify playlist (--to)',
       back: 'Return to what played before the last play TERMS',
-      playlist: 'Play an MPD or Spotify playlist by name; without one, list them'
+      playlist: 'Play an MPD or Spotify playlist by name; without one, list them',
+      video: "Open the song's video (video_url) in mpv, muted, at the song's place"
     },
     args: [['mpd', 'Act on MPD'], ['spotify', 'Act on the Spotify app'], termsArg],
     switchHelp: {

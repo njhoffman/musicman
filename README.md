@@ -65,6 +65,7 @@ Spotify when both play, else a paused one, else a stopped MPD), or the one named
 | `play <terms>`, `add <terms>`                                  | play or add the songs `search` finds (below)                 |
 | `back`                                                         | return to what played before the last `play <terms>`         |
 | `playlist [name]`, `playlist --fzf`                           | play an MPD or Spotify playlist in its player (the other stops); without a name, list them |
+| `video`                                                        | open the song's video in mpv, muted, at the song's place      |
 
 `play` and `add` take `search` terms (`field:value`, `field value`, free text); see below. Everything else
 controls Spotify through MPRIS, so only the desktop app on this machine.

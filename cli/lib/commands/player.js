@@ -35,6 +35,7 @@ const { emitFormatted, songColumns, songOneline, songRecords } = require('../out
 const { pickWithFzf, previewCommand } = require('../output/fzf.js');
 const { recordSpotify } = require('../history/journal.js');
 const { writeJson } = require('../output/formats.js');
+const { launchMpv, openVideo } = require('../player/video.js');
 const { configuredPlaylists, namedPlaylist } = require('../player/playlists.js');
 const {
   choosePlayer,
@@ -114,6 +115,7 @@ const parseArgs = (terms, switches = {}) => {
     play: () => null,
     back: () => null,
     playlist: () => null,
+    video: () => null,
     add: () => {
       if (args.length === 0 && !switches.files && !switches.fzf) {
         throw new Error('add needs search terms, e.g. musicman player add context:Study');
@@ -733,7 +735,8 @@ const playerCommand = async ({
   out = process.stdout,
   hostname,
   settle = settleMs,
-  playlists = null
+  playlists = null,
+  launch = launchMpv
 }) => {
   const switches = options.switches || {};
   const { source, action, args } = parseArgs(options.terms || [], switches);
@@ -876,6 +879,17 @@ const playerCommand = async ({
         env
       });
     }
+  } else if (action === 'video') {
+    const db = openDb();
+    try {
+      const opened = openVideo({ player, status, config, db, launch });
+      logger.info(`Opening the video in mpv at ${clock(opened.position)}: ${opened.url}`);
+      return { source: player.source, action, result: opened };
+    } finally {
+      if (db) {
+        db.close();
+      }
+    }
   } else if (action === 'queue') {
     return listQueue({
       player,
@@ -960,7 +974,8 @@ module.exports = {
     'queue',
     'add',
     'back',
-    'playlist'
+    'playlist',
+    'video'
   ],
   func: reportErrors(playerCommand),
   run: playerCommand,

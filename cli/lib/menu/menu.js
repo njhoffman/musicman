@@ -35,6 +35,7 @@ const icons = {
   smart: '\uf0eb',
   playlists: '\uf0ca',
   undo: '\uf0e2',
+  video: '\uf008',
   // where the song plays from
   from: '\uf03a'
 };
@@ -85,7 +86,8 @@ const modeKeys = {
   save: 's',
   smart: 'm',
   playlists: 'n',
-  undo: 'z'
+  undo: 'z',
+  video: 'v'
 };
 
 // accent colors per source, so which player the menu controls shows at a glance
@@ -205,7 +207,8 @@ const notifyNotice = (message, { exec = execFile } = {}) =>
  * status, mode }) }; save (optional) { suggest(): a name, run(to, name): what was saved } saves MPD's
  * queue as a playlist; smart (optional) { open(view, tell) } opens the smart playlists, and playlists
  * (optional) { open(view, tell) } the MPD and Spotify playlists to play, and undo (optional) { available(),
- * run() } undoes the last press of this menu, and triage (optional) { status(active) } resolves to
+ * run() } undoes the last press of this menu, video (optional) { available(active), run(active) } opens the
+ * video of the song playing, and triage (optional) { status(active) } resolves to
  * { left } while musicman triage plays, shown in the status. from(active) and lyrics(active, song) (optional) resolve to where the song plays
  * from and to its lyrics, { kind (words, lines, plain, instrumental), source }, or null.
  */
@@ -220,6 +223,7 @@ class Menu {
     smart = null,
     playlists = null,
     undo = null,
+    video = null,
     triage = null,
     from = async () => null,
     lyrics = async () => null,
@@ -238,6 +242,7 @@ class Menu {
     this.smart = smart;
     this.playlists = playlists;
     this.undo = undo;
+    this.video = video;
     this.triage = triage;
     this.from = from;
     this.lyrics = lyrics;
@@ -433,6 +438,7 @@ class Menu {
         : null;
     // what player back returns to (the song before the last player play <terms>), or null
     const backTo = this.back ? await this.back.point() : null;
+    const hasVideo = Boolean(this.video && status.track && (await this.video.available(active)));
     // Spotify's shuffle and musicman's own order are one choice in the menu of them; the reshuffled
     // order plays with Spotify's shuffle off. H and L leave it out: each press would shuffle again
     const steppedModes = player.shuffleModes || ['off', 'on'];
@@ -563,6 +569,15 @@ class Menu {
         tone: tones.mode,
         hidden: !(this.undo && this.undo.available()),
         run: () => this.undo.run()
+      },
+      {
+        icon: icons.video,
+        label: 'video',
+        hint: "watch the song's video in mpv, muted",
+        key: modeKeys.video,
+        tone: tones.mode,
+        hidden: !hasVideo,
+        run: () => this.video.run(active)
       },
       {
         icon: icons.save,
@@ -1132,7 +1147,11 @@ class Menu {
                   [shown, ...(shown.direct || [])].includes(button)
                 )
               ]);
-          await this.attempt(action);
+          // an action that opens a window of its own closes the menu ({ quit: true })
+          if ((await this.attempt(action)).quit) {
+            done();
+            return { quit: true };
+          }
           // the next pick is asked for once the new drawing is up, see redraw
           next = new Promise(_.noop);
           if (!(await redraw())) {

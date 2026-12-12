@@ -358,6 +358,42 @@ describe('Player command', () => {
     });
   });
 
+  describe('video', () => {
+    it('should open the video of the song playing, and say when it has none', async () => {
+      const { openDatabase } = require('../db/database.js');
+      const db = openDatabase(':memory:');
+      const close = db.close.bind(db);
+      db.close = () => {};
+      try {
+        const id = db
+          .prepare("INSERT INTO songs (path, mtime, size) VALUES ('a.mp3', 1, 1)")
+          .run().lastInsertRowid;
+        db.prepare(
+          "INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, 'TXXX.video_url', 'https://v')"
+        ).run(id);
+        const launched = [];
+        const mpd = fakePlayer('mpd', 'paused', { track: { ...track, file: '/music/a.mp3' } });
+        const { result } = await runWith(['video'], [mpd], {
+          openDb: () => db,
+          launch: (...args) => launched.push(args)
+        });
+        expect(result.result).to.include({ url: 'https://v', file: '/music/a.mp3' });
+        expect(launched).to.have.length(1);
+        const failed = await runWith(
+          ['video'],
+          [fakePlayer('mpd', 'paused', { track: { ...track, file: '/music/b.mp3' } })],
+          {
+            openDb: () => db,
+            launch: () => {}
+          }
+        ).catch(err => err.message);
+        expect(failed).to.match(/not a library song|no video_url/);
+      } finally {
+        close();
+      }
+    });
+  });
+
   describe('queue', () => {
     it('should list the MPD queue after the song playing', async () => {
       const { result } = await runWith(['queue', '1'], [fakePlayer('mpd', 'playing')]);

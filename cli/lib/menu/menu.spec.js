@@ -732,6 +732,39 @@ describe('Menu', () => {
     expect(shown(_.last(menus))).to.satisfy(entry => !entry || entry.hidden);
   });
 
+  it('should open the video with v when the song has one, closing a menu left open', async () => {
+    const opened = [];
+    const video = {
+      available: async () => true,
+      run: async () => {
+        opened.push('video');
+        return { quit: true, notice: 'Video at 1:03' };
+      }
+    };
+    const notes = [];
+    // the pick after v is never asked for: the menu closed
+    const picks = [{ key: 'v' }, { key: 'n' }];
+    const live = liveView(picks);
+    await menuWith({
+      players: [fakePlayer('mpd', 'playing')],
+      video,
+      notice: async text => notes.push(text),
+      view: live.view
+    }).open();
+    expect(opened).to.deep.equal(['video']);
+    expect(notes).to.deep.equal(['Video at 1:03']);
+    expect(live.steps()).to.include('close');
+    expect(picks).to.deep.equal([{ key: 'n' }]);
+    // without a video there is no button
+    const { menus, view } = fakeView([{ key: 'q' }]);
+    await menuWith({
+      players: [fakePlayer('mpd', 'playing')],
+      video: { ...video, available: async () => false },
+      view
+    }).open();
+    expect(_.find(menus[0].entries, { key: 'v' })).to.be.undefined;
+  });
+
   it('should escape markup in notices, which dunst would read', async () => {
     const calls = [];
     await notifyNotice('Playing Ambient & Instrumental <live>', {

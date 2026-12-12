@@ -2,7 +2,9 @@ const _ = require('lodash');
 const fs = require('fs');
 const path = require('path');
 
-const { Menu, notifyError, notifyNotice } = require('../menu/menu.js');
+const { Menu, clock, notifyError, notifyNotice } = require('../menu/menu.js');
+const { libraryFileForPlaying } = require('../player/library.js');
+const { launchMpv, openVideo, videoOf } = require('../player/video.js');
 const { songActions: createSongActions } = require('../menu/actions.js');
 const { createPressQueue } = require('../menu/pressQueue.js');
 const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('../player/players.js');
@@ -375,6 +377,29 @@ const pressRuns = (db, opened) =>
  * press changed Spotify (a like). Dependencies (tests): openDb (a library connection, closed after),
  * readDb (the menu's own connection), withRun, queue (the press queue), now.
  */
+/**
+ * The video button: shown when the song playing has a video_url, it opens it in mpv (player/video.js),
+ * muted at the song's place, and the menu closes.
+ */
+const videoButton = (config, { readDb, launch = launchMpv }) => {
+  const fileOf = ({ player, status }) => {
+    const relative = libraryFileForPlaying(readDb(), config, player, status.track);
+    return relative ? path.resolve(config.mpd.baseDirectory, relative) : null;
+  };
+  return {
+    available: async active => {
+      const file = readDb() && fileOf(active);
+      return Boolean(file && videoOf(readDb(), config, file));
+    },
+    run: async ({ player, status }) => {
+      // the song may have moved on since the menu was drawn
+      const now = await player.state();
+      const opened = openVideo({ player, status: now || status, config, db: readDb(), launch });
+      return { quit: true, notice: `Video at ${clock(opened.position)}` };
+    }
+  };
+};
+
 const undoButton = (
   config,
   {
@@ -469,6 +494,7 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
     back: backButton(config, env),
     save: saveButton(config, env, { client, mpd, readDb }),
     undo: undoButton(config, { client, readDb, withRun: withRun(config), queue }),
+    video: videoButton(config, { readDb }),
     triage,
     playlists: {
       open: (shownView, tell, icons) =>
@@ -530,6 +556,7 @@ module.exports = {
   finishPresses,
   triageMode,
   undoButton,
+  videoButton,
   pressQueue,
   currentPath,
   name: 'menu',

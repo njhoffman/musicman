@@ -931,7 +931,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **Energy arc order.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:39) `--order arc` for smart playlists and shuffle: songs
       ordered by Essentia energy and bpm to rise to a peak at two thirds and fall again (warm-up, peak,
       cool-down), instead of random or by field.
-- [ ] **Watch the video of the playing song.** (p3) [feature] (added 2026-12-12) 3419 songs have `video_url`: a menu
+- [x] **Watch the video of the playing song.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:43) 3419 songs have `video_url`: a menu
       button and `musicman player video` open it in mpv, muted and seeked to the song's position.
 - [ ] **A weekly digest.** (p3) [feature] (added 2026-12-12) `musicman report [--since 7d]`: songs rated and imported,
       tags changed, most played (scrobbles), Spotify changes pulled and pushed, and what waits (unrated,

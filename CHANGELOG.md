@@ -14,6 +14,8 @@ All notable changes to this project are documented in this file. The format is b
 - `--order arc` for smart playlists and `shuffle`: songs by energy (Essentia danceability, party, aggressive
   and relaxed moods, and bpm where set) rising to a peak at two thirds and falling again; `shuffle --order`
   completes only `arc`
+- `musicman player video` and the menu's `v` button open the playing song's video (`video_url`) in mpv,
+  muted, at the song's place; the button shows only for a song with a video, and closes the menu
 
 ## [1.146.0] - 2026-12-12
 
