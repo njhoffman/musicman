@@ -336,10 +336,17 @@ Reviewed: 2026-12-12
       MusicBrainz lookup were checked into a scratch folder, the rest with fakes: on the first real videos,
       check beets' path, the database row, the MPD queue position, and sorting from the menu with the hint.
 
-- [~] **Download and import the current manifest.** (p2) [test] (added 2026-10-21) the pull, download, import chain was
+- [x] **Download and import the current manifest.** (p2) [test] (added 2026-10-21) (done 2026-12-12 04:33) the pull, download, import chain was
       verified on 2026-11-02 (1281 pulled, 894 imported); spotDL 4.6.0 downloads again since 2026-11-03. The
       manifest was rewritten on 2026-12-12 with 31 tracks and 5 downloaded mp3s wait to be imported: run
       `pnpm download` (a first N trial first), then `sync --import`, and check tags, database and undo.
+      Done 2026-12-12: 16 of 28 downloaded (12 not on YouTube Music), 16 imported, 15 added; the Beastie Boys
+      track was another release of an excluded copy (TSRC listed its ISRC: fixed), trashed again.
+- [ ] **Other releases of library songs in Liked Songs.** (p3) [bug] (added 2026-12-12) George Michael `Freedom! '90`
+      (2010 against the library's 2015 remaster), Koni `No Other` and Nine Inch Nails `Head Like A Hole` are
+      liked as releases whose ISRCs no library copy has; every pull lists them, spotDL downloads them and
+      beets keeps them out as duplicates (their files wait in the download folder). Add them to the ignore
+      playlist, or have the pull match a missing track by artist and title against the library.
 - [x] **Second Spotify versions of a library song are pulled again on every sync.** (p2) [bug] (done 2026-11-02 14:30) the plan
       counts a track with the ISRC of a library song (`sp_isrc`) as that song: not pulled, its playlists
       reach the song as +Spotify, and push does not add the library's release next to it. The playlist

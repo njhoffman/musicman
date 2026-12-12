@@ -5,6 +5,7 @@ const { spotifyIdFrame } = require('./match.js');
 const {
   fetchIsrc,
   isrcFrame,
+  isrcTrackLists,
   isrcTracks,
   learnIsrc,
   needsIsrc,
@@ -48,6 +49,15 @@ describe('Other releases of library songs', () => {
 
   it('should map each library ISRC to the lowest track id of its songs, skipping empty ones', () => {
     expect([...isrcTracks(db, config)]).to.deep.equal([['USGA1', 'album']]);
+  });
+
+  it("should know a song by each ISRC in its TSRC, as beets lists the recording's", () => {
+    db.prepare(
+      "INSERT INTO song_tags (song_id, frame_id, value) VALUES (2, 'TSRC', 'USGA1;USRE2')"
+    ).run();
+    expect(isrcTracks(db, config).get('USRE2')).to.equal('album');
+    expect(isrcTrackLists(db, config).get('USRE2')).to.deep.equal(['album']);
+    expect(isrcTrackLists(db, config).get('USGA1')).to.deep.equal(['album', 'deluxe']);
   });
 
   it('should find the library track a cached track of the same recording stands for', () => {

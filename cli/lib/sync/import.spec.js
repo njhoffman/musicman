@@ -349,6 +349,13 @@ describe('Download Import', () => {
       asis: [{ action: 'asis', file: '/a.mp3' }],
       skip: [{ action: 'skip', file: '/b.mp3' }]
     });
+    // a duplicate beets keeps out (the library copy stays) is skipped too
+    expect(parseBeetsLog('duplicate-keep /d.mp3\nduplicate-skip /e.mp3\n')).to.deep.equal({
+      skip: [
+        { action: 'skip', file: '/d.mp3' },
+        { action: 'skip', file: '/e.mp3' }
+      ]
+    });
   });
 
   describe('importedMoves', () => {

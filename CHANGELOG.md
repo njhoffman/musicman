@@ -16,6 +16,9 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - `check` takes a copy named `(early version)` for another recording, not a copy of the album track
+- `sync --pull` knows a song by every ISRC in its TSRC (beets lists all of a recording's), so another
+  Spotify release of it is not downloaded again; `sync --import` counts the duplicates beets keeps out as
+  skipped
 
 ## [1.147.0] - 2026-12-12
 

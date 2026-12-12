@@ -23,16 +23,31 @@ const isrcFrame = config =>
 // an ISRC as compared: upper case, without hyphens or spaces (Spotify can give one in lower case)
 const isrcKey = isrc => _.toUpper(`${isrc || ''}`).replace(/[^A-Z0-9]/g, '');
 
+/**
+ * The ISRCs of the library's songs linked to a Spotify track, as { isrc, track_id } rows: Spotify's
+ * (sp_isrc) and the file's own TSRC, which beets fills with every ISRC MusicBrainz has for the recording
+ * (several, separated by ';'), so another release of a song is known by any of them.
+ */
+const isrcRows = (db, config) =>
+  _.flatMap(
+    db
+      .prepare(
+        `SELECT i.value AS isrc, t.value AS track_id FROM song_tags i
+         JOIN song_tags t ON t.song_id = i.song_id AND t.frame_id = ?
+         WHERE i.frame_id IN (?, 'TSRC') AND i.value != ''`
+      )
+      .all(spotifyIdFrame, isrcFrame(config)),
+    ({ isrc, track_id: trackId }) =>
+      _.map(_.compact(`${isrc}`.split(/[;,/]/).map(_.trim)), one => ({
+        isrc: one,
+        track_id: trackId
+      }))
+  );
+
 // library track id of every ISRC the library's songs have (by isrcKey), the lowest when songs of one
 // recording are linked to different tracks
 const isrcTracks = (db, config) => {
-  const rows = db
-    .prepare(
-      `SELECT i.value AS isrc, t.value AS track_id FROM song_tags i
-       JOIN song_tags t ON t.song_id = i.song_id AND t.frame_id = ?
-       WHERE i.frame_id = ? AND i.value != ''`
-    )
-    .all(spotifyIdFrame, isrcFrame(config));
+  const rows = isrcRows(db, config);
   return new Map(
     _.map(
       _.groupBy(rows, row => isrcKey(row.isrc)),
@@ -44,13 +59,7 @@ const isrcTracks = (db, config) => {
 // every library track id of each ISRC the library's songs have (by isrcKey), sorted: copies of one
 // recording (an album and a compilation) each have their own
 const isrcTrackLists = (db, config) => {
-  const rows = db
-    .prepare(
-      `SELECT i.value AS isrc, t.value AS track_id FROM song_tags i
-       JOIN song_tags t ON t.song_id = i.song_id AND t.frame_id = ?
-       WHERE i.frame_id = ? AND i.value != ''`
-    )
-    .all(spotifyIdFrame, isrcFrame(config));
+  const rows = isrcRows(db, config);
   return new Map(
     _.map(
       _.groupBy(rows, row => isrcKey(row.isrc)),

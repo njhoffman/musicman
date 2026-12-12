@@ -112,8 +112,15 @@ const parseBeetsLog = text =>
   _.groupBy(
     _.compact(
       _.map(`${text || ''}`.split('\n'), line => {
-        const match = line.match(/^(asis|skip|duplicate-replace|duplicate-skip)\s+(.+)$/);
-        return match ? { action: match[1], file: match[2].split('; ')[0] } : null;
+        const match = line.match(
+          /^(asis|skip|duplicate-replace|duplicate-skip|duplicate-keep)\s+(.+)$/
+        );
+        if (!match) {
+          return null;
+        }
+        // a duplicate beets kept out of the library (keep: the copy there stays) is a skip
+        const action = ['duplicate-skip', 'duplicate-keep'].includes(match[1]) ? 'skip' : match[1];
+        return { action, file: match[2].split('; ')[0] };
       })
     ),
     'action'
