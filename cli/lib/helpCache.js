@@ -24,7 +24,8 @@ const sources = [
   'manpage.js',
   'completion/index.js',
   'parser/options/switchMap.js',
-  'parser/options/globalSwitches.js'
+  'parser/options/globalSwitches.js',
+  'fields/catalog.js'
 ];
 
 /** Whether args ask for help or the version. */

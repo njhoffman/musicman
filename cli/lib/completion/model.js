@@ -1,5 +1,7 @@
 const _ = require('lodash');
 
+const { fieldEntry } = require('../fields/catalog.js');
+
 const { countryCodes, countryName } = require('../musixmatch/countries.js');
 
 const commands = require('../commands/index.js');
@@ -120,6 +122,10 @@ const completionModel = ({
       first: ['commands']
     },
     fields: fieldNames,
+    // the one-line summary of each field the catalog has (fields/catalog.js), for descriptions
+    fieldSummaries: _.fromPairs(
+      _.compact(_.map(fieldNames, name => fieldEntry(name) && [name, fieldEntry(name).summary]))
+    ),
     values: {
       db,
       frames: _.fromPairs(

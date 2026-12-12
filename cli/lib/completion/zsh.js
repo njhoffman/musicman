@@ -259,6 +259,21 @@ const renderZsh = (model, { version }) => {
     ({ name, description }) => `    ${quote(`${name.replace(/:/g, '\\:')}:${description}`)}`
   );
   const fieldWords = _.map(model.fields, quote).join(' ');
+  // each field with its summary as compadd -d shows it (name -- summary), aligned like _describe; a field
+  // the catalog does not know shows its name alone
+  // the filter and assignment rows show their separator (context: and context=), so the two groups
+  // do not read as the same row twice
+  const summaries = model.fieldSummaries || {};
+  const nameWidth = (_.max(_.map(model.fields, 'length')) || 0) + 1;
+  const rowsWith = sep =>
+    _.map(model.fields, name =>
+      quote(
+        summaries[name]
+          ? `${`${name}${sep}`.padEnd(nameWidth)}  -- ${summaries[name]}`
+          : `${name}${sep}`
+      )
+    ).join(' ');
+  const fieldRows = rowsWith('');
   const defaultArgs = model.default.completes.join(' ');
   const firstArgs = model.default.first.join(' ');
 
@@ -286,10 +301,12 @@ const renderZsh = (model, { version }) => {
     '_musicman_fields() {',
     '  local kind=${@[-1]} sep=: other==',
     `  local -a fields=(${fieldWords})`,
+    `  local -a rows=(${rowsWith(':')})`,
     '  if [[ $kind == filter ]]; then',
     "    compset -P '\\\\~' || compset -P '\\~'",
     '  else',
     '    sep== other=:',
+    `    rows=(${rowsWith('=')})`,
     '  fi',
     '  local name=${PREFIX%%[:=]*}',
     '  if [[ $PREFIX == $name$sep* ]]; then',
@@ -300,13 +317,14 @@ const renderZsh = (model, { version }) => {
     '    return',
     '  fi',
     '  [[ $PREFIX == *$other* ]] && return 1',
-    '  compadd "${@[1,-2]}" -S $sep -a fields',
+    '  compadd "${@[1,-2]}" -S $sep -l -d rows -a fields',
     '}',
     '',
     '# field names on their own (values)',
     '_musicman_fieldnames() {',
     `  local -a fields=(${fieldWords})`,
-    '  compadd "$@" -a fields',
+    `  local -a rows=(${fieldRows})`,
+    '  compadd "$@" -l -d rows -a fields',
     '}',
     '',
     '# arguments that are not switches, by kind: commands, paths, assignments, filters, word:<word>;',

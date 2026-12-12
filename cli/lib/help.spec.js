@@ -54,7 +54,9 @@ describe('Help and Version', () => {
           new RegExp(`\\n  ${name} +${_.escapeRegExp(description.split(' ')[0])}`)
         )
       );
-      expect(_.last(lines)).to.equal('Run musicman COMMAND --help for details.');
+      expect(_.last(lines)).to.equal(
+        'Run musicman COMMAND --help, or musicman help FIELD, for details.'
+      );
     });
 
     it('should have its sections in order, the filters among them, and only the global switches', () => {
@@ -83,8 +85,8 @@ describe('Help and Version', () => {
     });
 
     it('should refuse an unknown command', () => {
-      expect(() => help(['help', 'bogus'])).to.throw("Unknown command 'bogus'");
-      expect(() => help(['bogus', '--help'])).to.throw("Unknown command 'bogus'");
+      expect(() => help(['help', 'bogus'])).to.throw("Unknown command or field 'bogus'");
+      expect(() => help(['bogus', '--help'])).to.throw("Unknown command or field 'bogus'");
     });
 
     it('should show only its own switches, short form first, then the global switches line', () => {
@@ -321,7 +323,7 @@ describe('Help and Version', () => {
       const { status, stdout, stderr } = run(['help', 'bogus']);
       expect(status).to.not.equal(0);
       expect(stdout).to.equal('');
-      expect(stderr).to.include("Unknown command 'bogus'");
+      expect(stderr).to.include("Unknown command or field 'bogus'");
     });
 
     // the first run renders and caches the help, the next ones (an fzf preview's) read the cache

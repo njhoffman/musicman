@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman help FIELD` prints a page for each field (context, mood, sp_genres...): what it holds, whether it is multi value, where its values come from, its filter and assignment forms, and examples. The zsh completion describes every field name in its filter (`field:`) and assignment (`field=`) rows with the same one-line summary.
+
 ## [1.149.0] - 2026-12-12
 
 ### Added

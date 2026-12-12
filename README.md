@@ -31,6 +31,7 @@ musicman ui                                 # the management page at http://127.
 musicman scrobble                           # whether plays go to Last.fm, and the last ones
 musicman report                             # the week: rated, imported, tags, plays, Spotify, what waits
 musicman --help                             # the commands, filters and examples (or man musicman)
+musicman help context                       # one field: what it holds, where it comes from, its forms
 ```
 
 `musicman status` shows the song playing in MPD or Spotify (Spotify when both play): the player with its

@@ -7,6 +7,7 @@ const switchMap = require('./parser/options/switchMap.js');
 const globalSwitches = require('./parser/options/globalSwitches.js');
 const { manpageCommand } = require('./manpage.js');
 const { completionCommand } = require('./completion/index.js');
+const { fieldEntry, sources } = require('./fields/catalog.js');
 const { askedFor, colorLevel, helpWidth, wantsHelp } = require('./helpCache.js');
 
 /**
@@ -150,6 +151,87 @@ const commandHelp = (command, { width, paint }) => {
   ]);
 };
 
+// an argument as typed in a shell: quoted whole when it has spaces or characters the shell reads, or
+// a leading ~ (zsh takes ~field:value for a named directory)
+const shellArg = arg => (/^[\w.:/?=+-][\w.:/?=+~-]*$/.test(arg) ? arg : `"${arg}"`);
+
+/**
+ * The usage lines and examples of a field (fields/catalog.js): its filter forms, its assignment forms
+ * (field=+A,-B for multi value fields), and examples with its example values.
+ */
+const fieldForms = entry => {
+  const { name } = entry;
+  const [first, second = first] = entry.values;
+  const run = (...args) => [program.name, ...args.map(shellArg)].join(' ');
+  if (entry.range) {
+    return {
+      usage: [
+        `${program.name} [COMMAND] ${name}:MIN`,
+        `${program.name} [COMMAND] ${name}:MIN-MAX`,
+        `${program.name} edit [TARGET] ${name}=VALUE`,
+        `${program.name} RATING`
+      ],
+      examples: [
+        [run(`${name}:${first}`), `The songs rated ${first} or higher`],
+        [run(`${name}:3-4`), 'The songs rated 3 to 4'],
+        [run('edit', `${name}=${second}`), `Rate the song playing ${second}`],
+        [run(first), 'The same: a bare number rates the song playing in MPD']
+      ]
+    };
+  }
+  const usage = [
+    `${program.name} [COMMAND] ${name}:VALUE`,
+    `${program.name} [COMMAND] ~${name}:VALUE`,
+    `${program.name} edit [TARGET] ${name}=VALUE`,
+    ...(entry.multi ? [`${program.name} edit [TARGET] ${name}=+A,-B`] : [])
+  ];
+  const examples = [
+    [run(`${name}:${first}`), `The songs whose ${name} holds ${first}`],
+    [run('search', `~${name}:${first}`), `Every song but those whose ${name} holds ${first}`],
+    ...(entry.multi
+      ? [
+          [run('edit', `${name}=+${first}`), `Add ${first} to the ${name} of the song playing`],
+          [
+            run('edit', `${name}=-${second}`),
+            `Take ${second} out of the ${name} of the song playing`
+          ]
+        ]
+      : [[run('edit', `${name}=${first}`), `Set the ${name} of the song playing to ${first}`]]),
+    [run(`${name}:`), `The songs with no ${name}`]
+  ];
+  return { usage, examples: _.take(examples, 5) };
+};
+
+/** The help page of a field: its summary, its filter and assignment forms, what it holds and from where. */
+const fieldHelp = (entry, { width, paint }) => {
+  const { usage, examples: rows } = fieldForms(entry);
+  const values = entry.multi
+    ? 'Multi value: a song holds several values; =a,b sets them all, =+a,-b adds and removes values.'
+    : 'One value per song.';
+  return joinSections([
+    [`${paint.heading(`${program.name} ${entry.name}`)} - ${entry.summary}`],
+    section(
+      'Usage',
+      _.map(usage, line => `  ${line}`),
+      paint
+    ),
+    section(
+      'Description',
+      paragraph(`${entry.holds} ${values} Its values come from ${sources[entry.source]}.`, width),
+      paint
+    ),
+    section('Examples', examples(rows, width, paint), paint),
+    section(
+      'See also',
+      paragraph(
+        `${program.name} edit, ${program.name} search, ${program.name} --help (Filters)`,
+        width
+      ),
+      paint
+    )
+  ]);
+};
+
 /** The top-level help: the commands by their summaries, the filters, the global switches. */
 const generalHelp = ({ width, paint }) =>
   joinSections([
@@ -171,7 +253,7 @@ const generalHelp = ({ width, paint }) =>
     section('Filters', table(program.filters, width, paint), paint),
     section('Switches', table(switchRows(_.keys(globalSwitches)), width, paint), paint),
     section('Examples', examples(program.examples, width, paint), paint),
-    [`Run ${program.name} COMMAND --help for details.`]
+    [`Run ${program.name} COMMAND --help, or ${program.name} help FIELD, for details.`]
   ]);
 
 /**
@@ -193,10 +275,15 @@ const helpOutput = (args, version, { env = process.env, columns = null, isTTY } 
     return generalHelp({ width, paint });
   }
   const command = _.find(allCommands(), { name });
-  if (!command) {
-    throw new Error(`Unknown command '${name}' (${program.name} --help lists them)`);
+  if (command) {
+    return commandHelp(command, { width, paint });
   }
-  return commandHelp(command, { width, paint });
+  // a field: musicman help context
+  const entry = fieldEntry(name);
+  if (entry) {
+    return fieldHelp(entry, { width, paint });
+  }
+  throw new Error(`Unknown command or field '${name}' (${program.name} --help lists the commands)`);
 };
 
 module.exports = { colorLevel, helpOutput, helpWidth, wantsHelp };
