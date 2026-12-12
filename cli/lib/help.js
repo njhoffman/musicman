@@ -2,7 +2,8 @@ const _ = require('lodash');
 const { Chalk } = require('chalk');
 
 const commands = require('./commands/index.js');
-const { program, switchText } = require('./commands/describe.js');
+const { program, switchText, wordDescriptions } = require('./commands/describe.js');
+const { pages: subPages } = require('./commands/subHelp.js');
 const switchMap = require('./parser/options/switchMap.js');
 const globalSwitches = require('./parser/options/globalSwitches.js');
 const { manpageCommand } = require('./manpage.js');
@@ -151,6 +152,43 @@ const commandHelp = (command, { width, paint }) => {
   ]);
 };
 
+/**
+ * The page of a word a command takes first (player seek, shuffle liked: commands/subHelp.js), line 1
+ * the summary the command gives the word; null when the word has none.
+ */
+const wordHelp = (command, word, { width, paint }) => {
+  const page = subPages[`${command.name} ${word}`];
+  const summary = wordDescriptions(command)[word];
+  if (!page || !summary) {
+    return null;
+  }
+  const name = `${program.name} ${command.name} ${word}`;
+  return joinSections([
+    [`${paint.heading(name)} - ${summary}`],
+    section(
+      'Usage',
+      _.map(page.usage, line => `  ${line}`),
+      paint
+    ),
+    page.details ? section('Description', paragraph(page.details, width), paint) : null,
+    _.size(page.args) ? section('Arguments', table(page.args, width, paint), paint) : null,
+    section(
+      'Switches',
+      [
+        ...table(switchRows(page.switches || [], command), width, paint),
+        `  Global switches: ${program.name} --help`
+      ],
+      paint
+    ),
+    section('Examples', examples(page.examples, width, paint), paint),
+    section(
+      'See also',
+      paragraph((page.seeAlso || [`${program.name} ${command.name}`]).join(', '), width),
+      paint
+    )
+  ]);
+};
+
 // an argument as typed in a shell: quoted whole when it has spaces or characters the shell reads, or
 // a leading ~ (zsh takes ~field:value for a named directory)
 const shellArg = arg => (/^[\w.:/?=+-][\w.:/?=+~-]*$/.test(arg) ? arg : `"${arg}"`);
@@ -253,7 +291,7 @@ const generalHelp = ({ width, paint }) =>
     section('Filters', table(program.filters, width, paint), paint),
     section('Switches', table(switchRows(_.keys(globalSwitches)), width, paint), paint),
     section('Examples', examples(program.examples, width, paint), paint),
-    [`Run ${program.name} COMMAND --help, or ${program.name} help FIELD, for details.`]
+    [`Run ${program.name} COMMAND [WORD] --help, or ${program.name} help FIELD, for details.`]
   ]);
 
 /**
@@ -274,9 +312,13 @@ const helpOutput = (args, version, { env = process.env, columns = null, isTTY } 
   if (name === undefined) {
     return generalHelp({ width, paint });
   }
-  const command = _.find(allCommands(), { name });
+  // CMD WORD: the word's page, else the command's help (musicman search radiohead --help)
+  const [commandName, word] = name.split(' ');
+  const command = _.find(allCommands(), { name: commandName });
   if (command) {
-    return commandHelp(command, { width, paint });
+    return (
+      (word && wordHelp(command, word, { width, paint })) || commandHelp(command, { width, paint })
+    );
   }
   // a field: musicman help context
   const entry = fieldEntry(name);

@@ -32,16 +32,26 @@ const sources = [
 const wantsHelp = args =>
   args.some(arg => helpArgs.includes(arg) || versionArgs.includes(arg)) || args[0] === 'help';
 
+const word = text => /^[a-z][a-z-]*$/.test(text || '');
+
 /**
- * The command help is asked for: help CMD, or CMD --help; undefined for the top-level help (also with a
- * target or a filter before --help: musicman rating:4 --help).
+ * The topic help is asked for: help CMD, CMD --help, or with the word after it (help player seek,
+ * player seek --help) 'CMD WORD', whose page help.js prints when there is one; undefined for the
+ * top-level help (also with a target or a filter before --help: musicman rating:4 --help). help TOPIC
+ * takes any topic as it is (help smart:study).
  */
 const askedFor = args => {
-  const [first, second] = args;
+  const [first, second, third] = args;
   if (first === 'help') {
-    return second && !helpArgs.includes(second) ? second : undefined;
+    if (!second || helpArgs.includes(second)) {
+      return undefined;
+    }
+    return word(second) && word(third) ? `${second} ${third}` : second;
   }
-  return /^[a-z][a-z-]*$/.test(first || '') ? first : undefined;
+  if (!word(first)) {
+    return undefined;
+  }
+  return word(second) ? `${first} ${second}` : first;
 };
 
 /**
@@ -103,7 +113,9 @@ const cacheFile = (args, { env = process.env, columns = null, isTTY, base } = {}
   const name = askedFor(args) || 'musicman';
   const width = helpWidth({ env, columns });
   const level = colorLevel({ env, ...(isTTY === undefined ? {} : { isTTY }) });
-  return path.join(cacheDirectory(env), codeKey(base), `${name}-${width}-${level}.txt`);
+  // a topic may hold spaces, slashes or colons (help smart:My Mix)
+  const key = encodeURIComponent(name).replace(/%20/g, '_');
+  return path.join(cacheDirectory(env), codeKey(base), `${key}-${width}-${level}.txt`);
 };
 
 /** The cached help args ask for, or null (none kept, or no help asked for). */

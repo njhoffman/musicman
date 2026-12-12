@@ -56,7 +56,7 @@ describe('Help and Version', () => {
         )
       );
       expect(_.last(lines)).to.equal(
-        'Run musicman COMMAND --help, or musicman help FIELD, for details.'
+        'Run musicman COMMAND [WORD] --help, or musicman help FIELD, for details.'
       );
     });
 

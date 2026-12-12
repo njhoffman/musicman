@@ -366,10 +366,7 @@ module.exports = {
       ['NAME | URL', 'A Spotify playlist'],
       ['field:value ...', 'Library songs matching the filters (musicman --help)'],
       ['recommended:LABEL', 'The songs recommend found for a label'],
-      [
-        'forgotten',
-        'Songs rated 4.5 or more not played in scrobble.forgotten months (scrobble fetch keeps the plays); filters after it narrow them'
-      ]
+      ['forgotten', 'Favourites (4.5 or more) not played in scrobble.forgotten months']
     ],
     switchValues: { order: ['arc'] },
     switchHelp: {
@@ -507,7 +504,7 @@ module.exports = {
       shuffle: 'Shuffle: on, off, toggle (MPD also: albums, ratings)',
       repeat: 'Repeat: off, playlist, track, next (MPD also: consume, back)',
       queue: 'The songs next: [COUNT] of them',
-      add: 'Add the songs of search terms to the queue, or a Spotify playlist (--to)',
+      add: 'Add the songs of search terms to the queue, or to a playlist (--to)',
       back: 'Return to what played before the last play TERMS',
       playlist: 'Play an MPD or Spotify playlist by name; without one, list them',
       video: "Open the song's video (video_url) in mpv, muted, at the song's place"
@@ -550,7 +547,7 @@ module.exports = {
     commands: {
       list: 'The smart playlists, with their song counts',
       show: 'The songs of one',
-      save: 'Add or replace one: NAME TERMS ...',
+      save: 'Add one, or replace the one of that name',
       rm: 'Remove some',
       push: 'Bring their Spotify playlists up to date',
       unlink: 'No longer keep one on Spotify',
@@ -749,7 +746,7 @@ module.exports = {
       check: 'Carry out what was liked or ignored on Spotify',
       play: 'Play the songs found for labels',
       save: 'Copy the songs found for labels into a playlist of your own (--to)',
-      label: 'rm LABEL takes its songs off the playlist and forgets it; rename OLD NEW'
+      label: 'Rename a label, or take its songs off the playlist and forget it'
     },
     args: [
       termsArg,
@@ -816,7 +813,7 @@ module.exports = {
     commands: {
       status: 'Whether plays are submitted, and the last ones',
       login: 'Log in to Last.fm',
-      fetch: 'Keep the Last.fm plays, for shuffle forgotten (the first time all of them)'
+      fetch: 'Keep the Last.fm plays in the library, for shuffle forgotten'
     },
     switchHelp: {
       format: 'With status, the output format (default, json; default: default)'
