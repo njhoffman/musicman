@@ -142,6 +142,15 @@ describe('Smart command', () => {
     ]);
   });
 
+  it('should change nothing with --dry-run on save and rm', async () => {
+    const before = readPresets(file);
+    const saved = await runSmart(['save', 'mazzy', 'artist:Mazzy Star'], { dryRun: true });
+    expect(saved.result).to.include({ name: 'mazzy', songs: 3, dryRun: true });
+    const removed = await runSmart(['rm', 'study'], { dryRun: true });
+    expect(removed.result).to.deep.equal({ removed: [], wouldRemove: ['study'] });
+    expect(readPresets(file)).to.deep.equal(before);
+  });
+
   it('should refuse unknown fields, no terms, bad names, and unknown presets', async () => {
     const reject = async (terms, message, switches) =>
       runSmart(terms, switches).then(

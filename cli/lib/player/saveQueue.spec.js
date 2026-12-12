@@ -79,6 +79,16 @@ describe('Saving the queue', () => {
     ]);
   });
 
+  it('should say what it would save with dryRun, and save nothing', async () => {
+    const mpd = mpdWith();
+    expect(await run({ to: ['spotify', 'mpd'], mpd, dryRun: true })).to.deep.equal([
+      "Would save 1 song to the Spotify playlist 'Mix' (1 not on Spotify left out)",
+      "Would save 2 songs to the MPD playlist 'Mix'"
+    ]);
+    expect(mpd.saved).to.be.empty;
+    expect(requests).to.be.empty;
+  });
+
   it('should never change a playlist that exists', async () => {
     await fails({ to: ['spotify'], name: 'taken' }, /Spotify already has/);
     expect(requests).to.be.empty;

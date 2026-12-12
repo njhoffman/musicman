@@ -118,7 +118,7 @@ const listExcluded = (db, { config }) => {
  * library without a target) picks among the exclusions under it with fzf. A trashed copy has to be moved
  * back first (musicman undo, or by hand). Each is read into the database again and recorded for undo.
  */
-const readmit = async (db, { config, target, pick }) => {
+const readmit = async (db, { config, target, pick, dryRun = false }) => {
   const baseDirectory = path.resolve(config.mpd.baseDirectory);
   const absolute = path.resolve(target || baseDirectory);
   const relative = path.relative(baseDirectory, absolute);
@@ -159,6 +159,10 @@ const readmit = async (db, { config, target, pick }) => {
       logger.warn(
         `${row.path} is in the trash: move it back first (musicman undo, or by hand), then readmit it`
       );
+      return;
+    }
+    if (dryRun) {
+      logger.info(`Would readmit ${row.path} (excluded ${row.day}: ${row.reason})`);
       return;
     }
     includeSong(db, row.path);
@@ -267,6 +271,11 @@ const dbCommand = async ({
       return false;
     }
   }
+  if (options.switches.dryRun && !options.switches.compact && !options.switches.readmit) {
+    logger.error('--dry-run goes with --compact or --readmit');
+    process.exitCode = 1;
+    return false;
+  }
   let db;
   try {
     db = openLibrary(config);
@@ -287,6 +296,13 @@ const dbCommand = async ({
     }
     if (options.switches.compact) {
       const days = _.get(config, 'history.changeDays', defaultChangeDays);
+      if (options.switches.dryRun) {
+        const count = compactChanges(db, { days, dryRun: true });
+        logger.info(
+          `Would remove ${count} change log entries of filled-in fields older than ${days} days`
+        );
+        return { compacted: 0, wouldCompact: count };
+      }
       // what it removes cannot be undone: a backup first
       logBackup(backupDatabase(db, config));
       const size = () => fileSize(config.db.path) + fileSize(`${config.db.path}-wal`);
@@ -303,7 +319,14 @@ const dbCommand = async ({
       return { compacted: removed, before, after };
     }
     if (options.switches.readmit) {
-      return { readmitted: await readmit(db, { config, target, pick }) };
+      return {
+        readmitted: await readmit(db, {
+          config,
+          target,
+          pick,
+          dryRun: Boolean(options.switches.dryRun)
+        })
+      };
     }
     if (options.switches.update) {
       const summary = await runUpdate(db, {
@@ -327,9 +350,20 @@ const defaultTarget = baseDirectory => baseDirectory;
 
 module.exports = {
   name: 'db',
-  switches: ['update', 'backup', 'compact', 'excluded', 'readmit', 'restore', 'yes', 'force'],
+  switches: [
+    'update',
+    'backup',
+    'compact',
+    'excluded',
+    'readmit',
+    'restore',
+    'yes',
+    'force',
+    'dry-run'
+  ],
   completes: ['paths'],
   func: dbCommand,
-  archive: ({ update, backup, readmit: readmitting }) => Boolean(update || backup || readmitting),
+  archive: ({ update, backup, readmit: readmitting, dryRun }) =>
+    !dryRun && Boolean(update || backup || readmitting),
   defaultTarget
 };

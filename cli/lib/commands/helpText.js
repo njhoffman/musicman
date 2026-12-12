@@ -69,7 +69,8 @@ module.exports = {
     args: [['TARGET', 'A file or directory (default: the whole library)'], filterArg],
     switchHelp: {
       write: 'Name or path of the playlist file to write',
-      files: 'Read the tags from the files instead of the library database'
+      files: 'Read the tags from the files instead of the library database',
+      'dry-run': 'With -w, count the songs without writing the file'
     },
     examples: [
       [
@@ -117,7 +118,8 @@ module.exports = {
       'musicman db [switches]',
       'musicman db --update [TARGET] [--force]',
       'musicman db --restore [NAME] [--yes]',
-      'musicman db --readmit [PATH]'
+      'musicman db --compact [--dry-run]',
+      'musicman db --readmit [PATH] [--dry-run]'
     ],
     args: [
       ['TARGET', 'With --update, a file or directory (default: the whole library)'],
@@ -134,7 +136,8 @@ module.exports = {
       restore:
         'List the backups, or replace the database with the one named (the current one is saved first)',
       yes: 'With --restore, replace the database without asking',
-      force: 'With --update, also remove the songs that are gone when they are most of the library'
+      force: 'With --update, also remove the songs that are gone when they are most of the library',
+      'dry-run': 'With --compact or --readmit, show what would change'
     },
     examples: [
       ['musicman db', 'Songs, ratings, size and the last update'],
@@ -276,7 +279,8 @@ module.exports = {
     args: [['FILE', 'The song (default: the song playing)']],
     switchHelp: {
       'put-back': 'Write the value change ID replaced back to the song',
-      format: `Output format ${formatValues}`
+      format: `Output format ${formatValues}`,
+      'dry-run': 'With --put-back, show what it would write'
     },
     examples: [
       ['musicman history', 'The changes of the song playing'],
@@ -413,7 +417,8 @@ module.exports = {
     args: [['NAME', 'The name of the new playlist']],
     switchHelp: {
       spotify: 'Save to a new private Spotify playlist (the songs Spotify has)',
-      mpd: 'Save to a new MPD playlist (every song)'
+      mpd: 'Save to a new MPD playlist (every song)',
+      'dry-run': 'Say what would be saved, without saving'
     },
     examples: [
       ['musicman save "Night Drive" --spotify', 'The queue as a Spotify playlist'],
@@ -482,7 +487,7 @@ module.exports = {
       'musicman smart new | edit NAME | browse',
       'musicman smart push [NAME ...] [--dry-run]',
       'musicman smart unlink NAME',
-      'musicman smart rm NAME ...',
+      'musicman smart rm NAME ... [--dry-run]',
       'musicman smart NAME [switches]'
     ],
     commands: {
@@ -512,7 +517,7 @@ module.exports = {
       order:
         'The order of the songs saved (rating, added, year, popularity, artist, title, album, -rating ..., random, none)',
       spotify: 'Keep the one saved as a playlist on Spotify (updated by push, and when syncing)',
-      'dry-run': 'Show what a push would change'
+      'dry-run': 'With push, save or rm, show what would change'
     },
     examples: [
       [
@@ -653,7 +658,8 @@ module.exports = {
     switchHelp: {
       limit: 'How many to list, up to 100 (default: 50)',
       spotify: 'Save the tracks the library lacks as a new private Spotify playlist',
-      yes: 'Save without asking first'
+      yes: 'Save without asking first',
+      'dry-run': 'With --spotify, name the playlist without saving it'
     },
     examples: [
       ['musicman charts', 'The US top tracks'],

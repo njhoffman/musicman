@@ -52,7 +52,15 @@ const saveCommand = async ({
       return { name, to, lines: [] };
     }
   }
-  const lines = await saveQueue({ name, to, mpd, client, openDb, config });
+  const lines = await saveQueue({
+    name,
+    to,
+    mpd,
+    client,
+    openDb,
+    config,
+    dryRun: Boolean(switches.dryRun)
+  });
   _.each(lines, line => logger.info(line));
   return { name, to, lines };
 };
@@ -60,7 +68,7 @@ const saveCommand = async ({
 module.exports = {
   name: 'save',
   ownTerms: true,
-  switches: ['spotify', 'mpd'],
+  switches: ['spotify', 'mpd', 'dry-run'],
   completes: [],
   func: reportErrors(saveCommand),
   run: saveCommand,

@@ -92,6 +92,13 @@ const historyCommand = async ({
         `Change ${switches.putBack} is not one of this song's, see musicman history ${target}`
       );
     }
+    if (switches.dryRun) {
+      const assignments = putBackAssignment(change);
+      logger.info(
+        `Would put back #${change.id}: ${describeChange(change)} (would write ${JSON.stringify(assignments)})`
+      );
+      return { changes, putBack: { id: change.id, assignments, dryRun: true } };
+    }
     try {
       const assignments = await putBack({ file, change, config });
       logger.info(
@@ -125,7 +132,7 @@ const historyCommand = async ({
 
 module.exports = {
   name: 'history',
-  switches: ['put-back', 'format'],
+  switches: ['put-back', 'format', 'dry-run'],
   completes: ['paths'],
   func: historyCommand,
   archive: switches => Boolean(switches.putBack),

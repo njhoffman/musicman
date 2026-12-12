@@ -218,6 +218,8 @@ describe('Change log', () => {
       ]);
       log('2026-11-01T00:00:00Z', [{ kind: 'match', value: 'trackid' }]);
       log('2026-12-10T00:00:00Z', [{ kind: 'set', field: 'es_danceability', value: '0.6' }]);
+      expect(compactChanges(db, { days: 14, now, dryRun: true })).to.equal(3);
+      expect(changes()).to.have.length(8);
       expect(compactChanges(db, { days: 14, now })).to.equal(3);
       expect(changes().map(({ kind, field, value }) => [kind, field, value])).to.deep.equal([
         ['set', 'rating', '4.5'],

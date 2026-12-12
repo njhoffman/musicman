@@ -139,19 +139,24 @@ const defaultChangeDays = 14;
  * values stay in the tags and song_tags; only their history goes. Entries of fields edited by hand and
  * match decisions are kept whole.
  */
-const compactChanges = (db, { days = defaultChangeDays, now = new Date() } = {}) => {
+const compactChanges = (
+  db,
+  { days = defaultChangeDays, now = new Date(), dryRun = false } = {}
+) => {
   const before = new Date(now.getTime() - days * 86400000).toISOString();
   const like = _.map(filledPrefixes, () => "field LIKE ? ESCAPE '\\'");
-  const { changes } = db
-    .prepare(
-      `DELETE FROM changes WHERE at < ? AND (${like.join(' OR ')}
-         OR field IN (${_.map(filledNames, () => '?').join(', ')}))`
-    )
-    .run(
-      before,
-      ..._.map(filledPrefixes, prefix => `${prefix.replace('_', '\\_')}%`),
-      ...filledNames
-    );
+  const where = `WHERE at < ? AND (${like.join(' OR ')}
+         OR field IN (${_.map(filledNames, () => '?').join(', ')}))`;
+  const values = [
+    before,
+    ..._.map(filledPrefixes, prefix => `${prefix.replace('_', '\\_')}%`),
+    ...filledNames
+  ];
+  // dryRun counts what would go
+  if (dryRun) {
+    return Number(db.prepare(`SELECT count(*) AS n FROM changes ${where}`).get(...values).n);
+  }
+  const { changes } = db.prepare(`DELETE FROM changes ${where}`).run(...values);
   return Number(changes);
 };
 

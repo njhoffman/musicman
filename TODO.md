@@ -910,7 +910,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       or override them, and run the full suite.
       Found: 22 of the 26 were from the lockfile GitHub had before the 2026-12-12 push; the other 4 (glob,
       minimatch) came through mocha and c8 only, and are overridden in pnpm-workspace.yaml.
-- [ ] **`--dry-run` on the remaining writing commands.** (p3) [feature] (added 2026-12-12) `save`, `playlist -w`,
+- [x] **`--dry-run` on the remaining writing commands.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:06) `save`, `playlist -w`,
       `history --put-back`, `smart save` and `rm`, `charts --spotify`, `db --compact` and `--readmit`.
 - [ ] **`--format json` on the remaining listings.** (p3) [feature] (added 2026-12-12) `undo --list`, `recommend list`,
       `discography` (and `--suggest`), `charts`, `db` stats and `--excluded`, `scrobble status`, `player

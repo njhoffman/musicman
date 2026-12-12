@@ -248,12 +248,20 @@ const smartCommand = async ({
     const saved = exists
       ? _.map(presets, preset => (preset.name === name ? added : preset))
       : [...presets, added];
-    writePresets(file, saved);
+    if (!switches.dryRun) {
+      writePresets(file, saved);
+    }
     const { songs } = await presetSongs(added, config, find);
+    const done = exists ? 'Replaced' : 'Saved';
     logger.info(
-      `${exists ? 'Replaced' : 'Saved'} smart playlist ${name}: ${describePreset(added)} (${plural(songs.length, 'song')} now)`
+      `${switches.dryRun ? `Would be ${_.toLower(done)}:` : done} smart playlist ${name}: ${describePreset(added)} (${plural(songs.length, 'song')} now)`
     );
-    return { ...added, songs: songs.length, replaced: exists };
+    return {
+      ...added,
+      songs: songs.length,
+      replaced: exists,
+      ...(switches.dryRun ? { dryRun: true } : {})
+    };
   }
   if (action === 'new' || action === 'edit' || action === 'browse') {
     if (!terminal) {
@@ -290,6 +298,10 @@ const smartCommand = async ({
       throw new Error('smart rm needs the names of the smart playlists to remove');
     }
     _.each(args, name => findPreset(presets, name));
+    if (switches.dryRun) {
+      logger.info(`Would remove ${plural(args.length, 'smart playlist')}: ${args.join(', ')}`);
+      return { removed: [], wouldRemove: args };
+    }
     writePresets(
       file,
       _.reject(presets, ({ name }) => args.includes(name))

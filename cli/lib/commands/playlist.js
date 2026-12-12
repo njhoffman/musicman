@@ -35,16 +35,19 @@ const playlistCommand = async ({ target, options, config }) => {
   const { outputDirectory, outputPath } = config.playlist;
   const playlistPath = options.switches.write ? options.switches.write : outputPath;
   const outPath = path.join(outputDirectory, playlistPath.replace(/\.m3u$|$/, '.m3u'));
-  writePlaylist(filteredPaths, outPath);
-
-  logger.info(`${filtered.length} files saved to playlist ${outPath}`);
+  if (options.switches.dryRun) {
+    logger.info(`${filtered.length} files would be saved to playlist ${outPath}`);
+  } else {
+    writePlaylist(filteredPaths, outPath);
+    logger.info(`${filtered.length} files saved to playlist ${outPath}`);
+  }
 
   return outputMetadata({ target, metadata: _.unzip(filtered)[1], config, options });
 };
 
 module.exports = {
   name: 'playlist',
-  switches: ['recursive', 'norecursive', 'write', 'files'],
+  switches: ['recursive', 'norecursive', 'write', 'files', 'dry-run'],
   completes: ['paths', 'filters'],
   func: playlistCommand,
   // without a target the whole library is searched

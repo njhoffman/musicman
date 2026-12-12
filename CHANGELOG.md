@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `--dry-run` on `save`, `playlist -w`, `history --put-back`, `smart save` and `rm`, `charts --spotify`, `db
+  --compact` and `db --readmit`: each says what it would change and changes nothing
+
 ## [1.145.0] - 2026-12-12
 
 ### Added

@@ -88,6 +88,12 @@ const chartsCommand = async ({
       return { tracks, saved: null };
     }
     const name = `Charts ${country.toUpperCase()} ${now().toISOString().slice(0, 10)}`;
+    if (switches.dryRun) {
+      logger.info(
+        `Would save ${plural(trackIds.length, 'track')} the library lacks as the Spotify playlist '${name}'`
+      );
+      return { tracks, saved: null };
+    }
     const question = `Save the ${plural(trackIds.length, 'track')} the library lacks as the Spotify playlist '${name}'?`;
     if (!switches.yes && !(await confirm(question))) {
       return { tracks, saved: null };
@@ -111,7 +117,7 @@ module.exports = {
   name: 'charts',
   // the terms are a country and the word artists
   ownTerms: true,
-  switches: ['limit', 'spotify', 'yes'],
+  switches: ['limit', 'spotify', 'yes', 'dry-run'],
   words: ['artists'],
   func: reportErrors(chartsCommand),
   run: chartsCommand,
