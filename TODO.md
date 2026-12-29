@@ -359,6 +359,14 @@ Reviewed: 2026-12-12
 
 ## 8. Downloads and import (`docs/04-spotify-pull.md`, `docs/06-spotify-sync-runbook.md`)
 
+- [ ] **Spotify ids in the MusicBrainz UFID.** (p3) [bug] (added 2026-12-28) 306 files under `~/Music/Sorted` hold a
+      Spotify track id (22 base62 characters, the same as their `TXXX:sp_track_id`) in the `UFID` frame owned by
+      `http://musicbrainz.org`, where a MusicBrainz recording id (a UUID) belongs; 3 more hold something else that is
+      not a UUID (found by sleeve, 2026-12-28; e.g. `Rated/Classical/Contemporary Instrumental/Artists/Michael Hedges/
+      album/1981 - Breakfast In The Field/01 - Layover.mp3`). The likely writer is `cli/lib/discography/download.js`
+      (`UFID` from `track.recordingId`), when `recordingId` is filled from Spotify rather than MusicBrainz. Write the
+      UFID only for a UUID, and repair the files: drop the frame, or put the real recording id there when MusicBrainz
+      has one. sleeve 0.108.0 now ignores a UFID that is not a UUID, so nothing reads the bad ones meanwhile.
 - [x] **Import songs Spotify does not have from YouTube.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 03:38)
       `musicman youtube` (`docs/11-youtube.md`): picked in fzx's youtube module, tagged from YouTube, the
       video title and MusicBrainz, imported with beets into `Unrated/_Singles` and queued in MPD.
@@ -1031,8 +1039,8 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **Undo of Spotify changes cached its snapshot before its rows.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) a
       failure part way through left the cache claiming Spotify's snapshot with the old tracks, so a retry
       added tracks twice. Each request is now recorded as it goes.
-- [x] **The playlist button cleared MPD's queue for a playlist that was gone.** (p3) [bug] (added 2026-12-12) (done
-      2026-12-12 00:04) it now checks the playlist with `listplaylist` before pausing Spotify and clearing the queue.
+- [x] **The playlist button cleared MPD's queue for a playlist that was gone.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 00:04)
+      it now checks the playlist with `listplaylist` before pausing Spotify and clearing the queue.
 - [x] **Menu notices with `&` were dropped by dunst.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 00:04) notices are
       escaped for markup (`[Electronica] Ambient & Instrumental`).
 - [x] **`--format` completed values commands reject.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) helpText `formats`
