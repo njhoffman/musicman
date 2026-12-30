@@ -154,7 +154,14 @@ describe('Database Update', () => {
     it('should re-link a moved file by MusicBrainz track id and keep its song id', async () => {
       const file = path.join(library, 'dir1/testFile02.mp3');
       NodeId3.update(
-        { userDefinedText: [{ description: 'MusicBrainz Release Track Id', value: 'mb-1' }] },
+        {
+          userDefinedText: [
+            {
+              description: 'MusicBrainz Release Track Id',
+              value: 'a1b2c3d4-0000-4000-8000-000000000001'
+            }
+          ]
+        },
         file
       );
       await update();
@@ -164,7 +171,11 @@ describe('Database Update', () => {
       const summary = await update();
       expect(summary).to.include({ moved: 1, added: 0, removed: 0 });
       expect(song('dir1/testFile02.mp3')).to.be.undefined;
-      expect(song('moved.mp3')).to.include({ id, mb_track_id: 'mb-1', added_at: addedAt });
+      expect(song('moved.mp3')).to.include({
+        id,
+        mb_track_id: 'a1b2c3d4-0000-4000-8000-000000000001',
+        added_at: addedAt
+      });
       expect(movedTo(db, path.relative(library, file))).to.equal('moved.mp3');
     });
 
@@ -246,7 +257,14 @@ describe('Database Update', () => {
       const file = path.join(library, 'dir1/testFile02.mp3');
       const moved = path.join(library, 'moved.mp3');
       NodeId3.update(
-        { userDefinedText: [{ description: 'MusicBrainz Release Track Id', value: 'mb-1' }] },
+        {
+          userDefinedText: [
+            {
+              description: 'MusicBrainz Release Track Id',
+              value: 'a1b2c3d4-0000-4000-8000-000000000001'
+            }
+          ]
+        },
         file
       );
       await update();

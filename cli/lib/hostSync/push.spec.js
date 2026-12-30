@@ -58,6 +58,15 @@ describe('Host sync push', () => {
     });
   });
 
+  it('should send a MusicBrainz id hint only when it is one, not a Spotify id beets left', () => {
+    const mbid = 'dddfe41c-2cc1-478d-85da-b88bec2d858a';
+    change({ mbid });
+    change({ mbid: '7J8ZDAO1aEDxuWSYVWDi4n' });
+    const [real, spotify] = db.prepare('SELECT * FROM changes ORDER BY id').all();
+    expect(entryOf(real, 'charon').song).to.deep.equal({ hash: 'h1', mbid });
+    expect(entryOf(spotify, 'charon').song).to.deep.equal({ hash: 'h1' });
+  });
+
   describe('--init', () => {
     it('should mark the changes so far pushed without sending them, and write hosts/<host>.json', async () => {
       change();

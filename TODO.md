@@ -359,7 +359,7 @@ Reviewed: 2026-12-29
 
 ## 8. Downloads and import (`docs/04-spotify-pull.md`, `docs/06-spotify-sync-runbook.md`)
 
-- [~] **Spotify ids in the MusicBrainz UFID.** (p3) [bug] (added 2026-12-28) 306 files under `~/Music/Sorted` hold a
+- [x] **Spotify ids in the MusicBrainz UFID.** (p3) [bug] (added 2026-12-28) (done 2026-12-29 20:22) 306 files under `~/Music/Sorted` hold a
       Spotify track id (22 base62 characters, the same as their `TXXX:sp_track_id`) in the `UFID` frame owned by
       `http://musicbrainz.org`, where a MusicBrainz recording id (a UUID) belongs; 3 more hold something else that is
       not a UUID (found by sleeve, 2026-12-28; e.g. `Rated/Classical/Contemporary Instrumental/Artists/Michael Hedges/
@@ -372,6 +372,10 @@ Reviewed: 2026-12-29
       changes, and `recommend/library.js`; `artists/library.js` already keeps UUIDs only. Read only UUIDs as
       MusicBrainz ids, repair the files (drop the Spotify ids from the MusicBrainz frames; the Spotify ids are in
       `sp_*` already), and stop new beets imports writing them.
+      Done in 1.156.0: check `musicbrainz-ids`; `check --fix` puts the MusicBrainz id linked to each Spotify page
+      in its place (about a quarter of a sample of 20 is linked) or removes it; the database and host sync
+      keep UUIDs only. No cleanup after imports: musicman's have not autotagged since 2026-11-01 (`-A`), and
+      the check finds what a `beet import` run by hand leaves.
 - [x] **Import songs Spotify does not have from YouTube.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 03:38)
       `musicman youtube` (`docs/11-youtube.md`): picked in fzx's youtube module, tagged from YouTube, the
       video title and MusicBrainz, imported with beets into `Unrated/_Singles` and queued in MPD.

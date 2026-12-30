@@ -593,7 +593,7 @@ module.exports = {
     formats: ['default', 'json'],
     description: 'Report library problems: drift, duplicates, names, ratings, encoding',
     details:
-      'Checks: drift, unreadable, frames, names, standard, spotify-id, multi, case, rare, rating, encoding, duplicates, artwork, singles, exclusive.',
+      'Checks: drift, unreadable, frames, names, standard, spotify-id, musicbrainz-ids, multi, case, rare, rating, encoding, duplicates, artwork, singles, exclusive.',
     usage: [
       'musicman check [TARGET] [switches]',
       'musicman check --fix [--dry-run | --yes] [--trash-only]',
@@ -601,9 +601,9 @@ module.exports = {
     ],
     args: [['TARGET', 'A file or directory (default: the whole library)']],
     switchHelp: {
-      only: 'Run only these checks, comma-separated (drift, unreadable, frames, names, standard, spotify-id, multi, case, rare, rating, encoding, duplicates, artwork, singles, exclusive)',
+      only: 'Run only these checks, comma-separated (drift, unreadable, frames, names, standard, spotify-id, musicbrainz-ids, multi, case, rare, rating, encoding, duplicates, artwork, singles, exclusive)',
       format: 'Output format (default, json; default: default)',
-      fix: 'Repair field names, duplicated standard frames, leftover Spotify ids, multi values, case, drift, covers and singles albums, after asking',
+      fix: 'Repair field names, duplicated standard frames, leftover Spotify ids, Spotify ids in MusicBrainz fields, multi values, case, drift, covers and singles albums, after asking',
       'dry-run': 'With --fix or --pick, show the plan without changing anything',
       yes: 'With --fix, repair without asking first, also without a terminal',
       'trash-only': 'With --fix, repair only the duplicates that go to the trash',

@@ -6,6 +6,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman check` has a `musicbrainz-ids` check: files whose MusicBrainz fields (the MusicBrainz `UFID`,
+  `TXXX:MusicBrainz ... Id`) hold Spotify ids, which beets' `spotify` match source writes there (309 songs,
+  all from imports before musicman imported without autotagging). `check --fix` replaces each with the
+  MusicBrainz id linked to that Spotify page, asking MusicBrainz once a second, or removes it when none is
+  linked; the Spotify ids stay in the `sp_*` fields.
+
+### Fixed
+
+- A Spotify id in `MusicBrainz Release Track Id` is no longer taken as the song's MusicBrainz track id in the
+  database, and host sync no longer sends one as a song's MusicBrainz id.
+
 ## [1.155.0] - 2026-12-12
 
 ### Added

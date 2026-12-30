@@ -7,6 +7,8 @@ const { multiDescriptions } = require('./files.js');
 const { readTagBuffer } = require('./frames.js');
 const { rewriteTags } = require('../metadata/write.js');
 const { defaultCoverFrame, downloadCover, largerCover } = require('../metadata/cover.js');
+const { lookUpIds, repairIds, spotifyLookup, wrongIds } = require('../metadata/musicbrainzIds.js');
+const { jsonFetcher } = require('../recommend/sources.js');
 
 // checks check --fix repairs; the others need a decision per song and stay reports
 // an artwork finding check --fix embeds a cover for: a Spotify album image, or the default image; for a
@@ -21,6 +23,7 @@ const fixableChecks = [
   'names',
   'standard',
   'spotify-id',
+  'musicbrainz-ids',
   'multi',
   'case',
   'artwork',
@@ -68,8 +71,9 @@ const cleanMulti = value =>
 /**
  * What check --fix repairs, from the findings of the checks run: names (the custom field spelling each
  * name group is renamed to: a configured tag id or a check.names spelling first, else the most used),
- * standard (custom fields to fold into the standard frame they duplicate), spotify-id, multi (field
- * descriptions to rewrite cleanly), and case (the casing each multi value is written in).
+ * standard (custom fields to fold into the standard frame they duplicate), spotify-id, musicbrainz-ids
+ * (the files whose MusicBrainz fields hold Spotify ids), multi (field descriptions to rewrite cleanly),
+ * and case (the casing each multi value is written in).
  */
 const fixContext = (results, config) => {
   const found = name => _.get(_.find(results, { name }), 'findings', []);
@@ -94,6 +98,7 @@ const fixContext = (results, config) => {
     nameTargets,
     standardKeys: new Set(_.map(found('standard'), ({ frame }) => nameKey(frame))),
     spotifyId: found('spotify-id').length > 0,
+    musicbrainzIds: new Set(_.map(found('musicbrainz-ids'), 'file')),
     multi: found('multi').length > 0 ? new Set(_.keys(multiDescriptions(config))) : new Set(),
     caseTargets
   };
@@ -253,6 +258,7 @@ const planFixes = async ({
       _.compact(_.map(select.all(frame), ({ song_id: id }) => checked.get(id)))
     ),
     ..._.map(_.get(_.find(results, { name: 'multi' }), 'findings', []), 'file'),
+    ...[...(context.musicbrainzIds || [])],
     ..._.map(_.filter(artworkFindings, fixableCover), 'file'),
     ..._.map(_.get(_.find(results, { name: 'singles' }), 'findings', []), 'file')
   ]).sort();
@@ -276,7 +282,17 @@ const planFixes = async ({
   const skipped = [];
   for (let i = 0; i < candidates.length; i += 1) {
     const file = candidates[i];
-    const planned = fixRaw(readRaw(path.join(baseDirectory, file)), context);
+    const raw = readRaw(path.join(baseDirectory, file));
+    const planned = fixRaw(raw, context);
+    if (context.musicbrainzIds && context.musicbrainzIds.has(file)) {
+      const wrong = wrongIds(raw);
+      if (wrong.length > 0) {
+        planned.changes.push({
+          check: 'musicbrainz-ids',
+          text: `Spotify ids in ${_.uniq(_.map(wrong, ({ frame }) => frame.replace(/^TXXX\./, ''))).join(', ')}: the MusicBrainz ids linked to them, else removed`
+        });
+      }
+    }
     if (covers[file]) {
       planned.changes.push({
         check: 'artwork',
@@ -326,19 +342,29 @@ const planFixes = async ({
  * Spotify image (downloaded once per URL with fetchImpl), the default image for 'default', or for a
  * broken or low resolution cover ({ folder, image, area }) the larger of the folder's cover image and
  * the Spotify image, for a low resolution one only when larger than it (area); a file neither gives a
- * usable image for fails, keeping its tag as it is.
- * Resolves to { written, failed } with absolute paths written and [{ file, error }].
+ * usable image for fails, keeping its tag as it is. The Spotify ids in the MusicBrainz fields of the
+ * files in plan.context.musicbrainzIds are replaced by the MusicBrainz ids lookup (spotifyLookup, asking
+ * MusicBrainz with fetchImpl) finds linked to them, or removed.
+ * Resolves to { written, failed, musicbrainz: { replaced, removed } } with absolute paths written and
+ * [{ file, error }].
  */
 const applyFixes = async ({
   config,
   plan,
   write = rewriteTags,
   fetchImpl = fetch,
+  readRaw = readTagRaw,
+  lookup = null,
   onProgress = _.noop
 }) => {
   const baseDirectory = path.resolve(config.mpd.baseDirectory);
   const written = [];
   const failed = [];
+  const musicbrainz = { replaced: 0, removed: 0 };
+  const idFiles = _.get(plan, 'context.musicbrainzIds') || new Set();
+  // MusicBrainz asks for one request a second
+  const askMusicBrainz =
+    lookup || spotifyLookup({ json: jsonFetcher({ fetchImpl, spacing: 1100 }) });
   // songs of one album share its cover, downloaded once
   const images = new Map();
   const cover = url => {
@@ -366,14 +392,27 @@ const applyFixes = async ({
         );
       }
       const album = _.get(plan, ['albums', plan.files[i].file]);
+      // the MusicBrainz ids are looked up before the write, which takes the new tags at once
+      const found = idFiles.has(plan.files[i].file)
+        ? await lookUpIds(readRaw(file), askMusicBrainz)
+        : null;
+      let repaired = null;
       const result = write(file, raw => {
-        const fixed = fixRaw(raw, plan.context).raw;
+        let fixed = fixRaw(raw, plan.context).raw;
+        if (found) {
+          repaired = repairIds(fixed, found);
+          fixed = repaired.raw;
+        }
         return { ...fixed, ...(apic ? { APIC: apic } : {}), ...(album ? { TALB: album } : {}) };
       });
       if (result instanceof Error) {
         failed.push({ file: plan.files[i].file, error: result.message });
       } else {
         written.push(file);
+        if (repaired) {
+          musicbrainz.replaced += repaired.replaced;
+          musicbrainz.removed += repaired.removed;
+        }
       }
     } catch (err) {
       failed.push({ file: plan.files[i].file, error: err.message });
@@ -383,7 +422,7 @@ const applyFixes = async ({
       await new Promise(resolve => setImmediate(resolve));
     }
   }
-  return { written, failed };
+  return { written, failed, musicbrainz };
 };
 
 module.exports = {

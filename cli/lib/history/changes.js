@@ -2,6 +2,7 @@ const _ = require('lodash');
 const os = require('os');
 const path = require('path');
 
+const { mbidOrNull } = require('../metadata/musicbrainzIds.js');
 const { parseMetadata } = require('../metadata/read.js');
 const { trackIdName } = require('../spotify/fields.js');
 
@@ -74,7 +75,12 @@ const songIdentity = (db, { relativePath = null, songId = null }) => {
     )
     .get(`TXXX.${trackIdName}`, songId || relativePath);
   return row
-    ? { hash: row.audio_hash, mbid: row.mb_track_id, spotify: row.spotify, path: row.path }
+    ? {
+        hash: row.audio_hash,
+        mbid: mbidOrNull(row.mb_track_id),
+        spotify: row.spotify,
+        path: row.path
+      }
     : { hash: null, mbid: null, spotify: null, path: relativePath };
 };
 

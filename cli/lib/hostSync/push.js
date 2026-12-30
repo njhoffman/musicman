@@ -1,6 +1,7 @@
 const _ = require('lodash');
 
 const { getMeta, setMeta } = require('../db/database.js');
+const { mbidOrNull } = require('../metadata/musicbrainzIds.js');
 
 /**
  * Host sync, the pushing half (docs/10-host-sync.md): this computer's changes (the changes table, its
@@ -30,7 +31,8 @@ const entryOf = (row, host) =>
       host,
       at: row.at,
       song: _.omitBy(
-        { hash: row.song_hash, mbid: row.song_mbid, spotify: row.song_spotify },
+        // changes recorded before 1.156.0 can hold a Spotify id as the MusicBrainz id
+        { hash: row.song_hash, mbid: mbidOrNull(row.song_mbid), spotify: row.song_spotify },
         _.isNil
       ),
       kind: row.kind,

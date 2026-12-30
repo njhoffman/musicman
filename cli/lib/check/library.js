@@ -6,6 +6,7 @@ const { nameKey } = require('../db/tags.js');
 const { beetsLayouts, isSingle } = require('../beets/layout.js');
 const { folderCover } = require('../menu/cover.js');
 const { coverState, defaultCover, embeddedCover, imageInfo } = require('../metadata/cover.js');
+const { isIdDescription, wrongIds } = require('../metadata/musicbrainzIds.js');
 const {
   duplicateGroups,
   inSinglesFolder,
@@ -167,6 +168,56 @@ const spotifyId = ({ db }) =>
       .all(leftoverSpotifyFrame),
     ({ path: file }) => ({ file, detail: leftoverSpotifyFrame })
   );
+
+// a UFID row of song_tags (JSON of the node-id3 frame) as the frame, null when it does not parse
+const ufidFrame = value => {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Files whose MusicBrainz fields (the MusicBrainz UFID, TXXX MusicBrainz ... Id) hold something other
+ * than MusicBrainz ids: the Spotify ids beets' spotify match source wrote there. detail names the fields.
+ */
+const musicbrainzIds = ({ db }) => {
+  const rows = db
+    .prepare(
+      `SELECT songs.path, t.frame_id, t.value FROM song_tags t
+       JOIN check_scope s ON s.id = t.song_id JOIN songs ON songs.id = t.song_id
+       WHERE t.value <> '' AND (t.frame_id = 'UFID' OR t.frame_id LIKE 'TXXX.musicbrainz%id')
+       ORDER BY songs.path`
+    )
+    .all();
+  const byFile = _.groupBy(rows, 'path');
+  return _.compact(
+    _.map(_.keys(byFile), file => {
+      const raw = _.reduce(
+        byFile[file],
+        (tags, { frame_id: frame, value }) => {
+          if (frame === 'UFID') {
+            const parsed = ufidFrame(value);
+            return parsed ? { ...tags, UFID: [...(tags.UFID || []), parsed] } : tags;
+          }
+          const description = frame.slice(5);
+          return isIdDescription(description)
+            ? { ...tags, TXXX: [...(tags.TXXX || []), { description, value }] }
+            : tags;
+        },
+        {}
+      );
+      const wrong = wrongIds(raw);
+      return wrong.length > 0
+        ? {
+            file,
+            detail: _.uniq(_.map(wrong, ({ frame }) => frame.replace(/^TXXX\./, ''))).join(', ')
+          }
+        : null;
+    })
+  );
+};
 
 // values of the multi value fields that differ only in case across the library (mood:mellow, Mellow)
 const caseVariants = ({ db, config }) => {
@@ -631,6 +682,7 @@ module.exports = {
   encoding,
   leftoverSpotifyFrame,
   looksGarbled,
+  musicbrainzIds,
   nameKey,
   nameTarget,
   names,

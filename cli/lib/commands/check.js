@@ -77,13 +77,18 @@ const runTagFix = async ({ db, config, target, results, switches, confirm, quiet
     logger.info('Nothing changed');
     return { plan, written: [], failed: [] };
   }
-  const { written, failed } = await applyFixes({
+  const { written, failed, musicbrainz } = await applyFixes({
     config,
     plan,
     onProgress: phaseProgress('Writing', 'files')
   });
   logger.progressDone();
   _.each(failed, ({ file, error }) => logger.warn(`FAILED  ${file}: ${error}`));
+  if (musicbrainz && musicbrainz.replaced + musicbrainz.removed > 0) {
+    logger.info(
+      `MusicBrainz fields: ${plural(musicbrainz.replaced, 'Spotify id')} replaced by the MusicBrainz id linked to it, ${plural(musicbrainz.removed, 'field')} removed`
+    );
+  }
   if (written.length > 0) {
     await updateDatabase(db, { config, files: written, record: false });
   }

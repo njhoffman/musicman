@@ -48,6 +48,13 @@ const checks = [
     run: library.spotifyId
   },
   {
+    name: 'musicbrainz-ids',
+    source: 'db',
+    unit: 'file',
+    description: 'MusicBrainz fields holding Spotify ids (beets matches on Spotify)',
+    run: library.musicbrainzIds
+  },
+  {
     name: 'multi',
     source: 'files',
     unit: 'value',

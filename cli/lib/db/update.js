@@ -8,6 +8,7 @@ const escape = (...args) => require('glob').escape(...args);
 const { excludedAudio, excludedPaths, setExcludedAudio } = require('./exclusions.js');
 
 const { audioHash: hashAudio } = require('../metadata/audioHash.js');
+const { mbidOrNull } = require('../metadata/musicbrainzIds.js');
 const { readMetadataFull, parseMetadata } = require('../metadata/read.js');
 const { isPopulated } = require('../metadata/tags.js');
 const { relinkHistory } = require('../history/relink.js');
@@ -305,10 +306,13 @@ const updateDatabase = async (
 
   const writeSong = ({ file, rawTags, hash }) => {
     const rows = frameRows(rawTags, multiFrames);
-    const mbTrackId = _.get(
-      _.find(rows, ([frameId]) => frameId === mbTrackIdFrame),
-      1,
-      null
+    // a MusicBrainz id only: beets' Spotify matches put Spotify ids in the field
+    const mbTrackId = mbidOrNull(
+      _.get(
+        _.find(rows, ([frameId]) => frameId === mbTrackIdFrame),
+        1,
+        null
+      )
     );
     const { rating } = parseMetadata(rawTags, config);
     const values = [

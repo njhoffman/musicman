@@ -20,6 +20,7 @@ something. The command exits 1 when any did, so it can run from cron or a hook.
 | `names`      | database | custom field names that differ only by case or punctuation, the most used one suggested        |
 | `standard`   | database | custom fields that duplicate a standard frame (`TXXX.Comment` for `COMM`)                      |
 | `spotify-id` | database | leftover `TXXX.spotify_track_id` frames (the id now lives in `sp_track_id`)                    |
+| `musicbrainz-ids` | database | MusicBrainz fields (the MusicBrainz `UFID`, `TXXX.MusicBrainz ... Id`) holding Spotify ids, which beets' `spotify` match source writes there (a `beet import` with autotagging; musicman's own imports skip it) |
 | `multi`      | files    | multi value fields with empty items (`Lounge,Study,`), spaces around items, or repeats         |
 | `case`       | database | values of a multi value field that differ only in case across the library                      |
 | `rating`     | database | ratings off the half step scale (2.8), and rating frames that cannot be read                   |
@@ -80,6 +81,7 @@ understand, and the database is updated after. The run is archived like other ch
 | `names`      | renames each spelling to one: a configured tag id or a `check.names` entry, else the most used    |
 | `standard`   | removes the custom field when the standard frame has the same text; fills an empty standard frame |
 | `spotify-id` | removes `TXXX.spotify_track_id` from files that have `sp_track_id`                                |
+| `musicbrainz-ids` | replaces each Spotify id with the MusicBrainz id linked to that Spotify page (MusicBrainz' `/ws/2/url`, one request a second: the recording for a track in `UFID`, the release, the artists, and the track on that release), or removes it when MusicBrainz links none; the Spotify ids stay in the `sp_*` fields |
 | `multi`      | writes the field without empty or padded items, each item once                                    |
 | `case`       | writes each value in its most used casing                                                         |
 | `artwork`    | embeds the Spotify album cover (`sp_album_image`, downloaded once per album) as the front cover, also over the default image of a matched single; an unmatched single without a cover gets the default image; a broken cover is replaced by the folder's cover image (`cover.jpg`, `folder.jpg`, ...) or the Spotify album image, whichever has more pixels (the folder's when they tie or the download fails); a low resolution cover the same way, only when the replacement is larger. A song in an album folder gets the Spotify image most of the folder's songs are matched to, so one matched to a single or a compilation keeps the album's cover |

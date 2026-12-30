@@ -347,6 +347,94 @@ describe('check --fix', () => {
       expect(stored('testFile01.mp3', 'TXXX.sp_track_id')).to.equal('new');
     });
 
+    describe('musicbrainz-ids', () => {
+      const spotifyTrack = '7J8ZDAO1aEDxuWSYVWDi4n';
+      const spotifyAlbum = '1rE0gQZ9AWm8dPZeH5kYQS';
+      const recording = 'dddfe41c-2cc1-478d-85da-b88bec2d858a';
+      const mbTrackId = () => {
+        const db = openDatabase(dbPath);
+        try {
+          return db.prepare('SELECT mb_track_id FROM songs WHERE path = ?').get('testFile01.mp3')
+            .mb_track_id;
+        } finally {
+          db.close();
+        }
+      };
+
+      beforeEach(async () => {
+        NodeId3.update(
+          {
+            UFID: [
+              { ownerIdentifier: 'http://musicbrainz.org', identifier: Buffer.from(spotifyTrack) }
+            ],
+            userDefinedText: txxx([
+              ['MusicBrainz Release Track Id', spotifyTrack],
+              ['MusicBrainz Album Id', spotifyAlbum]
+            ])
+          },
+          file('testFile01.mp3')
+        );
+        const db = openDatabase(dbPath);
+        await updateDatabase(db, { config, target: library });
+        db.close();
+      });
+
+      it('should keep a Spotify id out of the database as the MusicBrainz track id', () => {
+        expect(mbTrackId()).to.equal(null);
+      });
+
+      it('should report the files, plan the repair, and write the MusicBrainz ids found', async () => {
+        const dry = await checkCommand({
+          target: library,
+          options: { switches: { only: 'musicbrainz-ids', fix: true, dryRun: true } },
+          config,
+          openDb: () => openDatabase(dbPath),
+          confirm: async () => true
+        });
+        const [found] = dry.results;
+        expect(found.findings).to.deep.equal([
+          {
+            file: 'testFile01.mp3',
+            detail: 'UFID, MusicBrainz Release Track Id, MusicBrainz Album Id'
+          }
+        ]);
+        expect(
+          dry.fixed.plan.files.map(({ file: name, changes }) => [name, texts(changes)])
+        ).to.deep.equal([
+          [
+            'testFile01.mp3',
+            [
+              'Spotify ids in UFID, MusicBrainz Release Track Id, MusicBrainz Album Id: the MusicBrainz ids linked to them, else removed'
+            ]
+          ]
+        ]);
+        const asked = [];
+        const lookup = async (kind, id) => {
+          asked.push(`${kind}:${id}`);
+          return kind === 'recording' && id === spotifyTrack ? recording : null;
+        };
+        const { written, failed, musicbrainz } = await applyFixes({
+          config,
+          plan: dry.fixed.plan,
+          lookup
+        });
+        expect(failed).to.be.empty;
+        expect(written).to.deep.equal([file('testFile01.mp3')]);
+        expect(musicbrainz).to.deep.equal({ replaced: 1, removed: 2 });
+        expect(asked).to.deep.equal([
+          `release:${spotifyAlbum}`,
+          `recording:${spotifyTrack}`,
+          `track:${spotifyTrack}`
+        ]);
+        const raw = NodeId3.read(file('testFile01.mp3')).raw;
+        expect([].concat(raw.UFID)[0].identifier.toString()).to.equal(recording);
+        expect(custom('testFile01.mp3')).to.not.have.any.keys(
+          'MusicBrainz Release Track Id',
+          'MusicBrainz Album Id'
+        );
+      });
+    });
+
     it('should record the repairs of a run, so musicman undo puts the frames back', async () => {
       const db = openDatabase(dbPath);
       try {
