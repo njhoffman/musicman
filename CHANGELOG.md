@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- `musicman sync --push` first pulls the other computers' changes on a computer started for host sync, so it
+  never writes Liked Songs and playlists without their ratings; it refuses to push when that pull fails, and
+  `--force` pushes anyway. A dry run only shows what the pull would apply.
+
 ## [1.157.0] - 2026-12-29
 
 ### Added

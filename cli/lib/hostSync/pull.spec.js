@@ -10,7 +10,7 @@ const { syncTagDefinitions } = require('../db/tags.js');
 const { updateDatabase } = require('../db/update.js');
 const { beginJournal, endJournal } = require('../history/journal.js');
 const { parseMetadata } = require('../metadata/read.js');
-const { runHosts } = require('./command.js');
+const { pullFirst, runHosts } = require('./command.js');
 const { applyPull, planPull, pulledKey, readEntries, songAssignments } = require('./pull.js');
 const { memoryStore } = require('./store.js');
 const { initHost } = require('./push.js');
@@ -324,6 +324,30 @@ describe('Host sync pull', () => {
     afterEach(() => {
       endJournal();
       fs.rmSync(library, { recursive: true, force: true });
+    });
+
+    it('should pull before a Spotify push on a started computer, and do nothing on another', async () => {
+      const printed = [];
+      const pulled = await pullFirst({
+        config: libraryConfig,
+        openDb: () => openDatabase(dbPath),
+        store: memoryStore(),
+        now,
+        print: line => printed.push(line)
+      });
+      expect(pulled.read).to.equal(0);
+      expect(printed).to.deep.equal(['Nothing new from the other hosts']);
+      const fresh = path.join(library, 'fresh.sqlite');
+      openDatabase(fresh).close();
+      expect(
+        await pullFirst({
+          config: libraryConfig,
+          openDb: () => openDatabase(fresh),
+          store: memoryStore(),
+          print: line => printed.push(line)
+        })
+      ).to.equal(null);
+      expect(printed).to.have.length(1);
     });
 
     it("should apply minerva's changes to the file, not push them back, and read them once", async () => {

@@ -511,16 +511,37 @@ describe('Sync Command', () => {
       };
     });
 
-    const push = (switches, confirm) =>
+    const push = (switches, confirm, hostPull) =>
       syncFunc({
         options: { switches: { push: true, ...switches } },
         config,
         env,
         file,
         fetchImpl,
-        confirm
+        confirm,
+        ...(hostPull ? { hostPull } : {})
       });
     const writes = () => requests.filter(([method]) => method !== 'GET');
+
+    it('should pull the other computers changes first, and refuse to push when that fails', async () => {
+      const pulls = [];
+      await push(
+        { dryRun: true },
+        async () => true,
+        async args => pulls.push(args.dryRun)
+      );
+      expect(pulls).to.deep.equal([true]);
+      const failing = async () => {
+        throw new Error('the bucket did not answer');
+      };
+      const refused = await push({}, async () => true, failing);
+      expect(refused).to.equal(false);
+      expect(writes()).to.be.empty;
+      process.exitCode = 0;
+      const forced = await push({ force: true }, async () => true, failing);
+      expect(forced.plan[0].add.map(song => song.trackId)).to.deep.equal(['track-a']);
+      expect(writes()).to.deep.equal([['PUT', 'https://api.spotify.com/v1/me/tracks']]);
+    });
 
     it('should save Liked Songs and playlists, then add songs to Liked Songs after confirming', async () => {
       const result = await push({}, async () => true);

@@ -3,8 +3,8 @@
 Status: written 2026-11-14; being built (TODO.md section 15). Built so far: the audio hash
 (`songs.audio_hash`, step 1) and the change log (the `changes` table, step 2), 2026-11-15; the bucket and
 its credentials, 2026-11-21; `sync --hosts` with `--init`, push and `--status`, 2026-12-12; pull, apply,
-conflicts and a pull's `--dry-run`, 2026-12-29. Not yet: imports through S3 (`add-song`, `delete`), the notify
-daemon running it, `sync --push` pulling first.
+conflicts and a pull's `--dry-run`, and `sync --push` pulling first, 2026-12-29. Not yet: imports through S3
+(`add-song`, `delete`), the notify daemon running it.
 
 Two computers keep a full copy of the library and both play, rate, tag, review matches, and import:
 **charon** (laptop, leaves the house) and **minerva** (desktop, stays home). Host sync keeps them the same.
@@ -148,8 +148,8 @@ Clocks: both hosts run NTP; entries more than a minute in the future are applied
 ### Spotify
 
 `sync --push` writes Liked Songs and playlists from the library, so a host must not push before it has the
-other host's changes. `sync --push` runs a host pull first when `hostSync` is configured, and refuses (with
-`--force` to override) when the pull fails.
+other host's changes. On a computer started for host sync (`--init`), `sync --push` runs a host pull first
+(with `--dry-run`, only shows what it would apply), and refuses when the pull fails; `--force` pushes anyway.
 
 ## Setting up minerva
 

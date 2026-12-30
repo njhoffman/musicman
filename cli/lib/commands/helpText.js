@@ -176,7 +176,7 @@ module.exports = {
       'musicman sync --match [--refresh] [--recheck] [--verbose]',
       'musicman sync --review [--accept | --reject]',
       'musicman sync --reject PATH | FILTER ... [--fzf] [--dry-run | --yes]',
-      'musicman sync --push [--prune] [--dry-run | --yes]',
+      'musicman sync --push [--prune] [--force] [--dry-run | --yes]',
       'musicman sync --pull [--keep-local=PATH] [--dry-run | --yes]',
       'musicman sync --export [--confirm]',
       'musicman sync --import [--yes]',
@@ -211,7 +211,7 @@ module.exports = {
       yes: 'Answer yes to the question of --push, --pull, --import or --features',
       backup: 'Mirror the library files to backup.directory after confirming',
       force:
-        'With --backup, also update files held back because the backup copy has frames the library lacks',
+        'With --backup, also update files held back because the backup copy has frames the library lacks; with --push, push when the host sync pull before it fails',
       hosts: 'Apply the changes the other computers pushed, then push the ones made here',
       status: 'With --hosts, show where this computer and each host in the bucket are',
       init: 'With --hosts, start this computer: its changes so far stay here, not pushed',

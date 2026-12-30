@@ -1564,6 +1564,7 @@ const syncCommand = async ({
   pick,
   runBeet,
   find = (...args) => require('./search.js').findSongs(...args),
+  hostPull = (...args) => require('../hostSync/command.js').pullFirst(...args),
   env = process.env,
   file = tokenPath(env)
 }) => {
@@ -1651,6 +1652,21 @@ const syncCommand = async ({
     }
     if (switches.confirm && !switches.export) {
       throw new Error('--confirm goes with --export: sync --export --confirm');
+    }
+    // a push writes playlists from the ratings, so it waits for the other computers' changes first;
+    // --force pushes when that pull fails
+    if (switches.push) {
+      try {
+        await hostPull({ config, openDb: openLibrary, dryRun: Boolean(switches.dryRun) });
+      } catch (err) {
+        if (!switches.force) {
+          throw new Error(
+            `The host sync pull before the push failed (${err.message}); sync --push --force pushes without it`,
+            { cause: err }
+          );
+        }
+        logger.warn(`The host sync pull failed (${err.message}); pushing anyway (--force)`);
+      }
     }
     const status = await showStatus({ credentials, file, fetchImpl, env, config });
     if (!status.loggedIn) {

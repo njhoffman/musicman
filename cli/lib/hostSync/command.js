@@ -3,7 +3,7 @@ const _ = require('lodash');
 const { hostName } = require('../history/changes.js');
 const logger = require('../utils/logger.js');
 const { bucketStore } = require('./store.js');
-const { hostStatus, initHost, pushChanges, requireInit } = require('./push.js');
+const { hostStatus, initHost, initKey, pushChanges, requireInit } = require('./push.js');
 const { countPending, pullChanges, pulledKey } = require('./pull.js');
 const { getMeta } = require('../db/database.js');
 
@@ -218,4 +218,47 @@ const runHosts = async ({
   }
 };
 
-module.exports = { configuredStore, editWrite, pullLines, runHosts, statusLines };
+/**
+ * The host pull before a Spotify push (sync --push), so a computer never writes Liked Songs and playlists
+ * without the other computers' ratings: on a computer started for host sync it pulls and applies (only
+ * shows, with dryRun) and resolves to the pull; on one not started it does nothing and resolves to null.
+ * A failure rejects: sync --push then refuses unless --force.
+ */
+const pullFirst = async ({
+  config,
+  openDb,
+  dryRun = false,
+  store = null,
+  now = new Date(),
+  print = line => logger.info(line),
+  writeSong = editWrite(config),
+  afterWrite = afterEdit(config)
+}) => {
+  const host = hostName(config);
+  const db = openDb(config);
+  let pulled;
+  try {
+    if (!getMeta(db, initKey)) {
+      return null;
+    }
+    requireInit(db, host);
+    pulled = await pullChanges({
+      db,
+      store: store || configuredStore(config),
+      config,
+      host,
+      writeSong,
+      now,
+      dryRun
+    });
+  } finally {
+    db.close();
+  }
+  _.each(pullLines(pulled, dryRun), line => print(line));
+  if (pulled.files.length > 0) {
+    await afterWrite(pulled.files);
+  }
+  return pulled;
+};
+
+module.exports = { configuredStore, editWrite, pullFirst, pullLines, runHosts, statusLines };
