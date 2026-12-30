@@ -43,11 +43,23 @@ const main = async args => {
   const lookup = spotifyLookup({ json: jsonFetcher({ spacing: 1100 }) });
   const found = [];
   const missing = [];
+  const unasked = [];
   for (const [i, item] of removed.entries()) {
     if (!fs.existsSync(item.file)) {
       missing.push(item.file);
     } else {
-      const result = await relookFile(item, { readRaw, lookup });
+      // a busy MusicBrainz (503) is waited out once; a file it still does not answer for is left for the next run
+      let result = null;
+      try {
+        result = await relookFile(item, { readRaw, lookup }).catch(async err => {
+          logger.warn(`${err.message}; asking again in a minute`);
+          await new Promise(resolve => setTimeout(resolve, 60000));
+          return relookFile(item, { readRaw, lookup });
+        });
+      } catch (err) {
+        unasked.push(item.file);
+        logger.warn(`not asked (${err.message}): ${item.file}`);
+      }
       if (result) {
         found.push(result);
         logger.info(
@@ -63,6 +75,11 @@ const main = async args => {
   }
   _.each(missing, file => logger.warn(`not found (moved since?): ${file}`));
   logger.info(`${found.length} of ${removed.length} files have MusicBrainz ids linked now`);
+  if (unasked.length > 0) {
+    logger.warn(
+      `${unasked.length} files not asked: MusicBrainz was busy (run the script again for them)`
+    );
+  }
   if (!write || found.length === 0) {
     if (!write) {
       logger.info('Dry run: --write writes them');
