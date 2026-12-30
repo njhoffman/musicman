@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.161.1] - 2026-12-29
+
 ### Fixed
 
 - The notify daemon no longer ends when the library cannot be opened for the weekly digest (a newer schema, a
@@ -2888,7 +2890,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.161.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.161.1...HEAD
+[1.161.1]: https://github.com/njhoffman/musicman/compare/v1.161.0...v1.161.1
 [1.161.0]: https://github.com/njhoffman/musicman/compare/v1.160.1...v1.161.0
 [1.160.1]: https://github.com/njhoffman/musicman/compare/v1.160.0...v1.160.1
 [1.160.0]: https://github.com/njhoffman/musicman/compare/v1.159.0...v1.160.0
