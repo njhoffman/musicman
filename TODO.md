@@ -6,7 +6,7 @@ open/done counts and pick items. Every item has a priority, `(p1)` high, `(p2)` 
 category: bug, feature, refactor, docs, test, chore, or perf. `(due YYYY-MM-DD)` adds a date and an OVERDUE
 flag. Feature specs live in `docs/`.
 
-Reviewed: 2026-12-12
+Reviewed: 2026-12-29
 
 ## 3. Library data
 
@@ -238,7 +238,7 @@ Reviewed: 2026-12-12
       artist from MusicBrainz's link to its Spotify page, not a name search. Done: `musicman artists` (pictures,
       fetch, ban, unban, add), docs/16-artist-pictures.md, the contract section. sleeve's and backdrop's parts
       go in their TODOs.
-- [ ] **fanart.tv as a source of artist pictures.** (p3) [feature] (added 2026-12-12) more pictures per artist and
+- [~] **fanart.tv as a source of artist pictures.** (p3) [feature] (added 2026-12-12) more pictures per artist and
       1920x1080 backgrounds, by MusicBrainz id. Needs a project API key (registered by the user at fanart.tv, kept in
       `~/.config/musicman/fanart.env` like the Last.fm one); a personal key shows newer pictures sooner. A source
       in `cli/lib/artists/sources.js` beside TheAudioDB, left out without a key; `artist fetch --refresh` then
@@ -359,14 +359,19 @@ Reviewed: 2026-12-12
 
 ## 8. Downloads and import (`docs/04-spotify-pull.md`, `docs/06-spotify-sync-runbook.md`)
 
-- [ ] **Spotify ids in the MusicBrainz UFID.** (p3) [bug] (added 2026-12-28) 306 files under `~/Music/Sorted` hold a
+- [~] **Spotify ids in the MusicBrainz UFID.** (p3) [bug] (added 2026-12-28) 306 files under `~/Music/Sorted` hold a
       Spotify track id (22 base62 characters, the same as their `TXXX:sp_track_id`) in the `UFID` frame owned by
       `http://musicbrainz.org`, where a MusicBrainz recording id (a UUID) belongs; 3 more hold something else that is
       not a UUID (found by sleeve, 2026-12-28; e.g. `Rated/Classical/Contemporary Instrumental/Artists/Michael Hedges/
-      album/1981 - Breakfast In The Field/01 - Layover.mp3`). The likely writer is `cli/lib/discography/download.js`
-      (`UFID` from `track.recordingId`), when `recordingId` is filled from Spotify rather than MusicBrainz. Write the
-      UFID only for a UUID, and repair the files: drop the frame, or put the real recording id there when MusicBrainz
-      has one. sleeve 0.108.0 now ignores a UFID that is not a UUID, so nothing reads the bad ones meanwhile.
+      album/1981 - Breakfast In The Field/01 - Layover.mp3`). sleeve 0.108.0 now ignores a UFID that is not a UUID.
+      Review 2026-12-29: the writer is beets, not `discography/download.js` (which takes `recording.id` from
+      MusicBrainz): beets' `spotify` metadata source stores Spotify ids in its MusicBrainz fields, so the same
+      songs also hold them in `TXXX:MusicBrainz Release Track Id` (309), `Album Id` and `Album Artist Id` (304) and
+      `Artist Id` (291), beside real UUIDs in `Release Group Id` and `Work Id` from an earlier match. musicman
+      reads them as MusicBrainz ids: `songs.mb_track_id` (309 rows), the `song.mbid` hint of 128 host sync
+      changes, and `recommend/library.js`; `artists/library.js` already keeps UUIDs only. Read only UUIDs as
+      MusicBrainz ids, repair the files (drop the Spotify ids from the MusicBrainz frames; the Spotify ids are in
+      `sp_*` already), and stop new beets imports writing them.
 - [x] **Import songs Spotify does not have from YouTube.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 03:38)
       `musicman youtube` (`docs/11-youtube.md`): picked in fzx's youtube module, tagged from YouTube, the
       video title and MusicBrainz, imported with beets into `Unrated/_Singles` and queued in MPD.
@@ -551,7 +556,7 @@ Reviewed: 2026-12-12
       (needs a watcher), or queue the next tracks from the notify daemon. Done: the daemon queues the next
       track as the last listed one starts, then moves playback to the playlist there (`notify/shuffleHandoff.js`).
       It follows Spotify through MPRIS, so only while the desktop app runs (also when it mirrors the phone).
-- [~] **See a shuffle continue past its list.** (p3) [test] (added 2026-11-03) the daemon's handoff (queue the next track, then move to
+- [ ] **See a shuffle continue past its list.** (p3) [test] (added 2026-11-03) the daemon's handoff (queue the next track, then move to
       the playlist) has run only in specs. Set `shuffle.listSize` to 3 or so (1.77.0), shuffle, and listen past
       the third track, once with the desktop app and once on the phone with the app closed
       (`journalctl --user -u musicman-notify` logs a failure).
@@ -749,9 +754,9 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [ ] **Imports travel through S3.** (p2) [feature] (added 2026-11-14) import uploads each new song's audio as
       `audio/<hash>.mp3` and writes an `add` entry; applying one downloads and imports it like `sync --import`.
       `hostSync.audio: lan` instead leaves it to `--fetch <host>` over the LAN.
-- [ ] **`sync --push` pulls first.** (p2) [feature] (added 2026-11-14) with `hostSync` set, a Spotify push runs a host pull
+- [~] **`sync --push` pulls first.** (p2) [feature] (added 2026-11-14) with `hostSync` set, a Spotify push runs a host pull
       first and refuses when it fails (`--force`), so a host never pushes playlists without the other's ratings.
-- [ ] **Daemon runs host sync.** (p3) [feature] (added 2026-11-14) the notify daemon runs `sync --hosts` at start and every
+- [~] **Daemon runs host sync.** (p3) [feature] (added 2026-11-14) the notify daemon runs `sync --hosts` at start and every
       `hostSync.interval`, and `musicman db` shows unpushed entries and the last pull.
 - [x] **Compact the change log once every host has an entry.** (p3) [perf] (added 2026-11-15) (done 2026-12-11 15:55) `changes` is never pruned; the
       background analyze alone adds about 10 entries per song (some 70,000 for the library). Once push and
@@ -762,7 +767,99 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       build (matches and history come along), `sync --hosts --init` on both; then rate a song on each and
       check both hosts end up with both ratings.
 
-## 16. Deep scan (2026-12-11)
+## Completed
+
+### 18. Completion data (2026-12-12) (completed 2026-12-12)
+
+- [x] **Completion data, the help-format v1 addendum.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 06:39) The
+  "Completion data" rule now in `~/.claude/CLAUDE.md`'s --help format (settled with the fzf-tab
+  session on 2026-12-12; fzf-tab's list and preview show it):
+  - Every item `musicman`'s zsh completion offers has a description and something to preview:
+    subcommands their line-1 summary and their help, switches their Switches entry, and literal
+    values (fields, tags, modes, names from the tool's data) a one-line summary in the list and a
+    page of their own, `musicman help TOPIC`: help-format v1 (line 1 `musicman TOPIC - summary`, Usage,
+    Description, Examples), fast and side-effect free, an unknown topic exits non-zero.
+  - The data lives in the same spec as the help, man page and completions; a test fails when an
+    item lacks its summary or its page.
+  - Subcommands and switches in separate completion groups (zsh tags), never one mixed group.
+  - Where `musicman` has fields: the forms exact and the same everywhere, `FIELD:VALUE` filters
+    (`~FIELD:VALUE` excludes), `FIELD=VALUE`, `FIELD=+VALUE` and `FIELD=-VALUE` assign.
+  - Every Examples entry a whole command starting with `musicman`, copyable as typed (quoted values
+    quoted), its explanation line under it at indent 6: fzf-tab's examples group (shell 0.232.0)
+    offers them as completions filtered by the words typed, the explanation as the description.
+  Done in 1.150.0: fields (cli/lib/fields/catalog.js, `musicman help FIELD`, described filter and
+  assignment rows). Left: other literal values (recommend labels, smart playlist names, sources
+  such as `liked`), the subcommand/switch group split, and the examples checked against it.
+
+### 17. Deep scan (2026-12-12) (completed 2026-12-12)
+
+- [x] **Triage the unrated songs from the menu.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:50) 1154 songs have no rating. A menu
+      mode (or `musicman triage [FILTER ...]`) plays them one at a time from the chorus (`es_` sections, else
+      30%), with the rating, like, genre and ignore buttons; a press rates and moves to the next, and the
+      header counts what is left. Grouping hints (`TXXX.playlist_grouping`) preselect the genre.
+- [x] **Undo the last menu press.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:45) every press is its own run (docs/07-menu.md),
+      so a key (`z`; `u` is shuffle) can run `undo latest` for presses made in this menu session, with a notice naming what it
+      put back. Pairs with the instant rating and tag buttons.
+- [x] **Play a named playlist from the command line.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:41) the menu's playlist button
+      (1.144.0) has no CLI twin: `musicman player playlist NAME` (MPD or Spotify, completed from both lists,
+      `--fzf` to pick) through the same `playlistService`.
+- [x] **Undo for the other Spotify writes.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:54) `smart push`, `save --spotify`, `charts
+      --spotify`, `recommend save`/`add`/`rm` leave no undoable run (README says so for smart push). Journal
+      them through `recordSpotify` like push, so `undo` can reverse a wrong playlist write.
+      Found: `recommend save` already recorded its adds, and `recommend add`/`rm` only change the local
+      list; `player add --to` did not record and does now.
+- [x] **Dependabot alerts.** (p2) [chore] (added 2026-12-12) (done 2026-12-12 00:58) GitHub reports 26 vulnerable dependencies on master (1
+      critical, 7 high, 15 moderate, 3 low). Check which are reachable (runtime vs dev, the ui server), update
+      or override them, and run the full suite.
+      Found: 22 of the 26 were from the lockfile GitHub had before the 2026-12-12 push; the other 4 (glob,
+      minimatch) came through mocha and c8 only, and are overridden in pnpm-workspace.yaml.
+- [x] **`--dry-run` on the remaining writing commands.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:06) `save`, `playlist -w`,
+      `history --put-back`, `smart save` and `rm`, `charts --spotify`, `db --compact` and `--readmit`.
+- [x] **`--format json` on the remaining listings.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:10) `undo --list`, `recommend list`,
+      `discography` (and `--suggest`), `charts`, `db` stats and `--excluded`, `scrobble status`, `player
+      queue` and `player status` (status bars and scripts read these). Give each its `formats` in helpText.
+- [x] **Complete the remaining operands.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:15) `db --restore NAME` (backup names),
+      `history --put-back ID` (change ids of the song), `sync --keep-local PATH` (library paths), `charts
+      COUNTRY` (country codes).
+- [x] **Pick a run to undo in fzf.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:16) `undo --fzf`: the runs `logs --fzf` shows, the
+      picked one planned and undone after the usual confirmation, instead of copying an id.
+- [x] **Remove and rename recommend labels.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:25) `recommend rm LABEL` and `recommend
+      rename OLD NEW`: labels can be listed, played and saved, so Recommended only grows.
+- [x] **Changes across the library.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:28) `history` covers one file; `history --since 7d
+      [FILTER ...] [--field rating]` would list the values changed in a period (from the change log), e.g.
+      what was rated this week.
+- [x] **Rediscover forgotten favourites.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:33) a `shuffle` source `forgotten` (and a
+      smart preset): songs rated 4.5 or more that no scrobble has played in N months (`scrobble.forgotten`,
+      default 6), so the shuffle playlist leans on what has not been heard lately.
+- [x] **Energy arc order.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:39) `--order arc` for smart playlists and shuffle: songs
+      ordered by Essentia energy and bpm to rise to a peak at two thirds and fall again (warm-up, peak,
+      cool-down), instead of random or by field.
+- [x] **Watch the video of the playing song.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:43) 3419 songs have `video_url`: a menu
+      button and `musicman player video` open it in mpv, muted and seeked to the song's position.
+- [x] **A weekly digest.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:47) `musicman report [--since 7d]`: songs rated and imported,
+      tags changed, most played (scrobbles), Spotify changes pulled and pushed, and what waits (unrated,
+      review, manifest); optional as a notification from the daemon on Mondays.
+- [x] **The digest as a Monday notification.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 04:29) the musicman-notify daemon sends a
+      short `musicman report` (rated, imported, waiting) as a notification once a week (`report.notify`, off by
+      default), the rest a click away (`musicman report` in a terminal).
+- [x] **Ungrouped rated singles were taken for album tracks by `sync --pull`.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04)
+      beets files them under `Unrated/_Singles`, which `isSingle` did not match, so a genre playlist add was
+      kept off and pruned again. Fixed in `cli/lib/sync/membership.js`.
+- [x] **`--keep-local` let playlist tag changes through.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) a `context:Study`
+      add to a kept path still wrote the tag; now it is a KEEP like the rest.
+- [x] **A move of another release could be dropped by sync.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 00:04) of several
+      copies of a recording, the lowest id stood for it even outside `sync.scope`; an in-scope copy comes first.
+- [x] **Undo of Spotify changes cached its snapshot before its rows.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) a
+      failure part way through left the cache claiming Spotify's snapshot with the old tracks, so a retry
+      added tracks twice. Each request is now recorded as it goes.
+- [x] **The playlist button cleared MPD's queue for a playlist that was gone.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 00:04)
+      it now checks the playlist with `listplaylist` before pausing Spotify and clearing the queue.
+- [x] **Menu notices with `&` were dropped by dunst.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 00:04) notices are
+      escaped for markup (`[Electronica] Ambient & Instrumental`).
+- [x] **`--format` completed values commands reject.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) helpText `formats`
+      per command feeds zsh, bash and a spec; smart completes tsv.
+
+### 16. Deep scan (2026-12-11) (completed 2026-12-11)
 
 - [x] **A `sync.playlists` entry taken out empties its playlist on `sync --push --prune`.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:12)
       `syncPlan` (`cli/lib/sync/plan.js:94`) makes a target of every `spotify_playlists` row, so a playlist
@@ -977,98 +1074,6 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       are gone (1.131.2), but `node lib/cli.js` from the working tree still opens and migrates it. Have
       `openDatabase` refuse to migrate an existing database from a git checkout, unless it is in the
       temporary folder.
-
-## 17. Deep scan (2026-12-12)
-
-- [x] **Triage the unrated songs from the menu.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:50) 1154 songs have no rating. A menu
-      mode (or `musicman triage [FILTER ...]`) plays them one at a time from the chorus (`es_` sections, else
-      30%), with the rating, like, genre and ignore buttons; a press rates and moves to the next, and the
-      header counts what is left. Grouping hints (`TXXX.playlist_grouping`) preselect the genre.
-- [x] **Undo the last menu press.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:45) every press is its own run (docs/07-menu.md),
-      so a key (`z`; `u` is shuffle) can run `undo latest` for presses made in this menu session, with a notice naming what it
-      put back. Pairs with the instant rating and tag buttons.
-- [x] **Play a named playlist from the command line.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:41) the menu's playlist button
-      (1.144.0) has no CLI twin: `musicman player playlist NAME` (MPD or Spotify, completed from both lists,
-      `--fzf` to pick) through the same `playlistService`.
-- [x] **Undo for the other Spotify writes.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:54) `smart push`, `save --spotify`, `charts
-      --spotify`, `recommend save`/`add`/`rm` leave no undoable run (README says so for smart push). Journal
-      them through `recordSpotify` like push, so `undo` can reverse a wrong playlist write.
-      Found: `recommend save` already recorded its adds, and `recommend add`/`rm` only change the local
-      list; `player add --to` did not record and does now.
-- [x] **Dependabot alerts.** (p2) [chore] (added 2026-12-12) (done 2026-12-12 00:58) GitHub reports 26 vulnerable dependencies on master (1
-      critical, 7 high, 15 moderate, 3 low). Check which are reachable (runtime vs dev, the ui server), update
-      or override them, and run the full suite.
-      Found: 22 of the 26 were from the lockfile GitHub had before the 2026-12-12 push; the other 4 (glob,
-      minimatch) came through mocha and c8 only, and are overridden in pnpm-workspace.yaml.
-- [x] **`--dry-run` on the remaining writing commands.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:06) `save`, `playlist -w`,
-      `history --put-back`, `smart save` and `rm`, `charts --spotify`, `db --compact` and `--readmit`.
-- [x] **`--format json` on the remaining listings.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:10) `undo --list`, `recommend list`,
-      `discography` (and `--suggest`), `charts`, `db` stats and `--excluded`, `scrobble status`, `player
-      queue` and `player status` (status bars and scripts read these). Give each its `formats` in helpText.
-- [x] **Complete the remaining operands.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:15) `db --restore NAME` (backup names),
-      `history --put-back ID` (change ids of the song), `sync --keep-local PATH` (library paths), `charts
-      COUNTRY` (country codes).
-- [x] **Pick a run to undo in fzf.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:16) `undo --fzf`: the runs `logs --fzf` shows, the
-      picked one planned and undone after the usual confirmation, instead of copying an id.
-- [x] **Remove and rename recommend labels.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:25) `recommend rm LABEL` and `recommend
-      rename OLD NEW`: labels can be listed, played and saved, so Recommended only grows.
-- [x] **Changes across the library.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:28) `history` covers one file; `history --since 7d
-      [FILTER ...] [--field rating]` would list the values changed in a period (from the change log), e.g.
-      what was rated this week.
-- [x] **Rediscover forgotten favourites.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:33) a `shuffle` source `forgotten` (and a
-      smart preset): songs rated 4.5 or more that no scrobble has played in N months (`scrobble.forgotten`,
-      default 6), so the shuffle playlist leans on what has not been heard lately.
-- [x] **Energy arc order.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:39) `--order arc` for smart playlists and shuffle: songs
-      ordered by Essentia energy and bpm to rise to a peak at two thirds and fall again (warm-up, peak,
-      cool-down), instead of random or by field.
-- [x] **Watch the video of the playing song.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:43) 3419 songs have `video_url`: a menu
-      button and `musicman player video` open it in mpv, muted and seeked to the song's position.
-- [x] **A weekly digest.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 01:47) `musicman report [--since 7d]`: songs rated and imported,
-      tags changed, most played (scrobbles), Spotify changes pulled and pushed, and what waits (unrated,
-      review, manifest); optional as a notification from the daemon on Mondays.
-- [x] **The digest as a Monday notification.** (p3) [feature] (added 2026-12-12) (done 2026-12-12 04:29) the musicman-notify daemon sends a
-      short `musicman report` (rated, imported, waiting) as a notification once a week (`report.notify`, off by
-      default), the rest a click away (`musicman report` in a terminal).
-- [x] **Ungrouped rated singles were taken for album tracks by `sync --pull`.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04)
-      beets files them under `Unrated/_Singles`, which `isSingle` did not match, so a genre playlist add was
-      kept off and pruned again. Fixed in `cli/lib/sync/membership.js`.
-- [x] **`--keep-local` let playlist tag changes through.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) a `context:Study`
-      add to a kept path still wrote the tag; now it is a KEEP like the rest.
-- [x] **A move of another release could be dropped by sync.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 00:04) of several
-      copies of a recording, the lowest id stood for it even outside `sync.scope`; an in-scope copy comes first.
-- [x] **Undo of Spotify changes cached its snapshot before its rows.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) a
-      failure part way through left the cache claiming Spotify's snapshot with the old tracks, so a retry
-      added tracks twice. Each request is now recorded as it goes.
-- [x] **The playlist button cleared MPD's queue for a playlist that was gone.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 00:04)
-      it now checks the playlist with `listplaylist` before pausing Spotify and clearing the queue.
-- [x] **Menu notices with `&` were dropped by dunst.** (p3) [bug] (added 2026-12-12) (done 2026-12-12 00:04) notices are
-      escaped for markup (`[Electronica] Ambient & Instrumental`).
-- [x] **`--format` completed values commands reject.** (p2) [bug] (added 2026-12-12) (done 2026-12-12 00:04) helpText `formats`
-      per command feeds zsh, bash and a spec; smart completes tsv.
-
-## Completed
-
-### 18. Completion data (2026-12-12) (completed 2026-12-12)
-
-- [x] **Completion data, the help-format v1 addendum.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 06:39) The
-  "Completion data" rule now in `~/.claude/CLAUDE.md`'s --help format (settled with the fzf-tab
-  session on 2026-12-12; fzf-tab's list and preview show it):
-  - Every item `musicman`'s zsh completion offers has a description and something to preview:
-    subcommands their line-1 summary and their help, switches their Switches entry, and literal
-    values (fields, tags, modes, names from the tool's data) a one-line summary in the list and a
-    page of their own, `musicman help TOPIC`: help-format v1 (line 1 `musicman TOPIC - summary`, Usage,
-    Description, Examples), fast and side-effect free, an unknown topic exits non-zero.
-  - The data lives in the same spec as the help, man page and completions; a test fails when an
-    item lacks its summary or its page.
-  - Subcommands and switches in separate completion groups (zsh tags), never one mixed group.
-  - Where `musicman` has fields: the forms exact and the same everywhere, `FIELD:VALUE` filters
-    (`~FIELD:VALUE` excludes), `FIELD=VALUE`, `FIELD=+VALUE` and `FIELD=-VALUE` assign.
-  - Every Examples entry a whole command starting with `musicman`, copyable as typed (quoted values
-    quoted), its explanation line under it at indent 6: fzf-tab's examples group (shell 0.232.0)
-    offers them as completions filtered by the words typed, the explanation as the description.
-  Done in 1.150.0: fields (cli/lib/fields/catalog.js, `musicman help FIELD`, described filter and
-  assignment rows). Left: other literal values (recommend labels, smart playlist names, sources
-  such as `liked`), the subcommand/switch group split, and the examples checked against it.
 
 ### 1. Bugs (completed 2026-11-03)
 
