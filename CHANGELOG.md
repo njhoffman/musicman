@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.165.1] - 2026-12-30
+
 ### Fixed
 
 - MusicBrainz look-ups send a user agent with a contact part (`MUSICMAN_CONTACT`, else a generic address):
@@ -3006,7 +3008,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.165.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.165.1...HEAD
+[1.165.1]: https://github.com/njhoffman/musicman/compare/v1.165.0...v1.165.1
 [1.165.0]: https://github.com/njhoffman/musicman/compare/v1.164.0...v1.165.0
 [1.164.0]: https://github.com/njhoffman/musicman/compare/v1.163.0...v1.164.0
 [1.163.0]: https://github.com/njhoffman/musicman/compare/v1.162.1...v1.163.0
