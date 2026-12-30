@@ -19,7 +19,7 @@ Reviewed: 2026-12-29
       --suggest-moods`, so songs the background analyze adds later get none, and new hand-given moods teach
       nothing until it runs again. Run it after each idle analyze run that analysed songs (seconds to plan; it
       writes only the songs whose suggestion changes), or from the daemon once a day.
-- [~] **Suggest the finer calm moods.** (p3) [feature] (added 2026-12-04) Placid, Dreamy and Chill never win a vote: Essentia's five
+- [ ] **Suggest the finer calm moods.** (p3) [feature] (added 2026-12-04) Placid, Dreamy and Chill never win a vote: Essentia's five
       mood scores and danceability place them with Mellow (2026-12-04). Try more numbers in `featureFields`
       (`cli/lib/analyze/moods.js`): BPM, key mode, `es_styles` (Ambient, Downtempo), or the embeddings' own
       classifiers; measure with the leave-one-out check in the module doc before keeping any. BPM (scaled,
@@ -27,7 +27,12 @@ Reviewed: 2026-12-29
       suggestions but only 65% were right (90% now). Essentia's arousal/valence or acoustic/electronic
       models would need a new full analyze. The MTG-Jamendo mood/theme labels (`es_moodtheme_scores`,
       1.105.0) did no better on 190 songs: Placid 0.73, Dreamy 0.66, Chill 0.79 ROC-AUC against 0.76, 0.64,
-      0.72 for the five mood scores.
+      0.72 for the five mood scores. Measured again on 2026-12-30 (leave-one-out, 1,600 songs with moods): adding
+      style scores (Ambient, Downtempo, Chillout, Dream Pop, New Age, ...), mood/theme scores (x0.5 to x4) or the
+      key's mode never makes the calm moods win a vote (Mellow has 985 songs). A rule of their own (suggest the mood
+      when a share of the 15 nearest have it) reaches 60-64% right for Placid at 14% of its songs, and at most 18%
+      for Dreamy and Chill: the present numbers do not tell them apart. Left: Essentia's arousal/valence models,
+      which need a full analyze.
 - [x] **A busy MusicBrainz counts as "nothing linked".** (p2) [bug] (added 2026-12-29) (done 2026-12-29 22:54) `jsonFetcher`
       (`recommend/sources.js:70-78`) returns any error body with an `error` field as an answer once its two retries
       are spent, so a 503 rate limit looks like a 404: `spotifyLookup` (`metadata/musicbrainzIds.js`) then removes a

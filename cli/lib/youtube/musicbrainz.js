@@ -9,8 +9,13 @@ const _ = require('lodash');
 
 const searchUrl = 'https://musicbrainz.org/ws/2/recording';
 
-// a generic client name: nothing of who runs it or where it lives goes to other services
-const userAgent = 'music-library-client/1.0';
+// a generic client name: nothing of who runs it or where it lives goes to other services, unless
+// MUSICMAN_CONTACT gives a contact (an email or a page) to send. MusicBrainz throttles (503, 403) a client
+// that does not name itself as Name/version ( contact ), so a contact part is always there: the given one,
+// else a generic address
+const userAgentOf = (env = process.env) =>
+  `music-library-client/1.0 ( ${_.trim(env.MUSICMAN_CONTACT || '') || 'https://github.com'} )`;
+const userAgent = userAgentOf();
 
 // a name for comparing: lower case, letters and digits only, without a parenthesized part
 const comparable = text =>
@@ -96,4 +101,4 @@ const lookupRelease = async (
   return pickRelease(body.recordings || [], { artist, title, duration });
 };
 
-module.exports = { comparable, lookupRelease, pickRelease, userAgent };
+module.exports = { comparable, lookupRelease, pickRelease, userAgent, userAgentOf };

@@ -1,7 +1,7 @@
 const { expect } = require('chai');
 const sinon = require('sinon');
 
-const { comparable, lookupRelease, pickRelease } = require('./musicbrainz.js');
+const { comparable, lookupRelease, pickRelease, userAgentOf } = require('./musicbrainz.js');
 
 describe('MusicBrainz release lookup', () => {
   const release = (title, date, type = 'Album', secondary = [], status = 'Official') => ({
@@ -62,7 +62,12 @@ describe('MusicBrainz release lookup', () => {
     // a server that does not answer gives up the look-up
     expect(signal).to.be.an.instanceof(AbortSignal);
     expect(decodeURIComponent(url)).to.include('recording:"Fade Into You" AND artist:"Mazzy Star"');
-    expect(headers['User-Agent']).to.equal('music-library-client/1.0');
+    // MusicBrainz throttles a client without a contact part
+    expect(headers['User-Agent']).to.match(/^music-library-client\/1\.0 \( \S+ \)$/);
+    expect(userAgentOf({})).to.equal('music-library-client/1.0 ( https://github.com )');
+    expect(userAgentOf({ MUSICMAN_CONTACT: ' me@example.org ' })).to.equal(
+      'music-library-client/1.0 ( me@example.org )'
+    );
 
     expect(await lookupRelease({ artist: '', title: 'x' }, { fetchImpl })).to.equal(null);
     const failing = sinon.stub().resolves({ ok: false, status: 500 });

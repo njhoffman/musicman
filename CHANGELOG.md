@@ -17,6 +17,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- MusicBrainz look-ups send a user agent with a contact part (`MUSICMAN_CONTACT`, else a generic address):
+  MusicBrainz throttled every request of a client that does not name itself (503, 403), which made the 1.156.0
+  repair take "busy" for "nothing linked", and failed youtube, discography and recommendation look-ups.
 - A run's trash folder is deleted when the history drops the run: the copies stayed for ever, unreachable.
 - A duplicate `check --fix` trashes is moved before beets forgets it, and moved back when beets fails: a failed
   move left the file in the library unknown to beets.
