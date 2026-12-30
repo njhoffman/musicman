@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.161.0] - 2026-12-29
+
 ### Fixed
 
 - `musicman view`, `edit` and `playlist` refuse a word they would drop: a path that does not exist (a mistyped
@@ -2874,7 +2876,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.160.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.161.0...HEAD
+[1.161.0]: https://github.com/njhoffman/musicman/compare/v1.160.1...v1.161.0
 [1.160.1]: https://github.com/njhoffman/musicman/compare/v1.160.0...v1.160.1
 [1.160.0]: https://github.com/njhoffman/musicman/compare/v1.159.0...v1.160.0
 [1.159.0]: https://github.com/njhoffman/musicman/compare/v1.158.0...v1.159.0
