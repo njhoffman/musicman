@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.162.1] - 2026-12-29
+
 ### Fixed
 
 - Without playerctl installed, the notify daemon says so once instead of starting it again every 5 seconds
@@ -2936,7 +2938,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.162.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.162.1...HEAD
+[1.162.1]: https://github.com/njhoffman/musicman/compare/v1.162.0...v1.162.1
 [1.162.0]: https://github.com/njhoffman/musicman/compare/v1.161.1...v1.162.0
 [1.161.1]: https://github.com/njhoffman/musicman/compare/v1.161.0...v1.161.1
 [1.161.0]: https://github.com/njhoffman/musicman/compare/v1.160.1...v1.161.0
