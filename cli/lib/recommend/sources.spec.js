@@ -1,7 +1,7 @@
 const { expect } = require('chai');
 
 const { openDatabase } = require('../db/database.js');
-const { createSources, lastfmKey, lastfmSource } = require('./sources.js');
+const { createSources, jsonFetcher, lastfmKey, lastfmSource } = require('./sources.js');
 
 describe('Recommend sources', () => {
   let db;
@@ -103,6 +103,34 @@ describe('Recommend sources', () => {
     expect(found.map(({ source }) => source)).to.deep.equal(Array(5).fill('ListenBrainz'));
     expect(warnings).to.deep.equal(['Deezer answered 400; Deezer is left out']);
     expect(urls.filter(url => /deezer/.test(url.hostname))).to.have.length(3);
+  });
+
+  it('should throw for a service still busy after its retries, also with an error body', async () => {
+    const replies = [];
+    const json = jsonFetcher({
+      fetchImpl: async () => {
+        replies.push(1);
+        return answer({ error: 'Your requests are exceeding the allowable rate limit' }, 503);
+      },
+      sleep: async () => {},
+      spacing: 0,
+      retries: 2
+    });
+    let error;
+    await json('https://musicbrainz.org/ws/2/url', 'MusicBrainz').catch(err => {
+      error = err;
+    });
+    expect(error.message).to.equal('MusicBrainz answered 503');
+    expect(replies).to.have.length(3);
+    // an address it does not know is an answer: nothing there
+    const notFound = jsonFetcher({
+      fetchImpl: async () => answer({ error: 'Not Found' }, 404),
+      sleep: async () => {},
+      spacing: 0
+    });
+    expect(await notFound('https://musicbrainz.org/ws/2/url', 'MusicBrainz')).to.deep.equal({
+      error: 'Not Found'
+    });
   });
 
   describe('Last.fm', () => {

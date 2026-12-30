@@ -78,4 +78,27 @@ const weeklyDigest = async ({ config, db, now = new Date(), send = sendNotice })
   return text;
 };
 
-module.exports = { digestNotice, dueSince, sendNotice, weekDue, weeklyDigest };
+/**
+ * The daemon's hourly look at the digest: the library opened (openDb, null when there is none), the digest
+ * sent when due, and anything that fails on the way, opening included (a newer schema, a busy database),
+ * only warned about, so it never ends the daemon. Resolves to true when it ran, false when it failed.
+ */
+const digestSafely = async ({ config, openDb, digest = weeklyDigest, warn }) => {
+  let db = null;
+  try {
+    db = openDb();
+    if (db) {
+      await digest({ config, db });
+    }
+    return true;
+  } catch (err) {
+    warn(`Weekly digest: ${err.message}`);
+    return false;
+  } finally {
+    if (db) {
+      db.close();
+    }
+  }
+};
+
+module.exports = { digestNotice, digestSafely, dueSince, sendNotice, weekDue, weeklyDigest };

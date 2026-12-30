@@ -37,7 +37,10 @@ const lastfmKey = (env = process.env, read = fs.readFileSync) => {
   }
 };
 
-// a function fetching JSON, its requests at least spacing ms apart, retried when the service is busy
+// a function fetching JSON, its requests at least spacing ms apart, retried when the service is busy; an
+// answer that is an error with a body ({ error }: MusicBrainz' 404 for an address it does not know, Last.fm's
+// codes) is returned for the caller to read, but a service still busy after the retries (429, 5xx) throws,
+// whatever its body, so it is never taken for an answer that nothing is there
 const jsonFetcher = ({
   fetchImpl = fetch,
   sleep = wait,
@@ -72,7 +75,7 @@ const jsonFetcher = ({
         continue;
       }
       const body = await res.json().catch(() => null);
-      if (!res.ok && !_.get(body, 'error')) {
+      if (res.status === 429 || res.status >= 500 || (!res.ok && !_.get(body, 'error'))) {
         throw new Error(`${name} answered ${res.status}`);
       }
       return body;

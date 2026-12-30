@@ -28,14 +28,18 @@ Reviewed: 2026-12-29
       models would need a new full analyze. The MTG-Jamendo mood/theme labels (`es_moodtheme_scores`,
       1.105.0) did no better on 190 songs: Placid 0.73, Dreamy 0.66, Chill 0.79 ROC-AUC against 0.76, 0.64,
       0.72 for the five mood scores.
-- [ ] **A busy MusicBrainz counts as "nothing linked".** (p2) [bug] (added 2026-12-29) `jsonFetcher`
+- [x] **A busy MusicBrainz counts as "nothing linked".** (p2) [bug] (added 2026-12-29) (done 2026-12-29 22:54) `jsonFetcher`
       (`recommend/sources.js:70-78`) returns any error body with an `error` field as an answer once its two retries
       are spent, so a 503 rate limit looks like a 404: `spotifyLookup` (`metadata/musicbrainzIds.js`) then removes a
       Spotify id it could have replaced, and caches that for the run; `musicBrainzBySpotify` marks an artist `none`,
       not `failed`, so it is not asked again. Accept an error body only on a 404, throw on 429/5xx, do not cache
       rejections. Then look again at the ids the 1.156.0 repair removed (runs `20261229-202326-check` and
       `20261229-205025-check` hold their values) for ones MusicBrainz does link.
-- [ ] **check musicbrainz-ids would delete MusicBrainz Disc Ids.** (p2) [bug] (added 2026-12-29) `isIdDescription`
+- [ ] **Look again at the MusicBrainz ids the 1.156.0 repair removed.** (p3) [chore] (added 2026-12-29) a busy
+      MusicBrainz (503) counted as "nothing linked" then, so some Spotify ids may have been removed where MusicBrainz
+      links a real id. The runs `20261229-202326-check` and `20261229-205025-check` hold every removed value
+      (`tag_changes`); ask MusicBrainz again for those and write the ids it links.
+- [x] **check musicbrainz-ids would delete MusicBrainz Disc Ids.** (p2) [bug] (added 2026-12-29) (done 2026-12-29 22:54) `isIdDescription`
       (`/^musicbrainz[ _].*id$/i`) matches `MusicBrainz Disc Id`, whose value (28 characters from Picard) is not a
       UUID, so `repairIds` would remove it; the library holds none today (2026-12-29). Check only fields that hold
       UUIDs (an allow-list), or flag only parts matching the Spotify id pattern; a spec case for Disc Id.
@@ -583,7 +587,7 @@ Reviewed: 2026-12-29
 - [x] **Import songs Spotify does not have from YouTube.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 03:38)
       `musicman youtube` (`docs/11-youtube.md`): picked in fzx's youtube module, tagged from YouTube, the
       video title and MusicBrainz, imported with beets into `Unrated/_Singles` and queued in MPD.
-- [~] **Find the videos of all songs.** (p2) [chore] (added 2026-12-09) run `musicman youtube --videos` without terms (the
+- [ ] **Find the videos of all songs.** (p2) [chore] (added 2026-12-09) run `musicman youtube --videos` without terms (the
       whole library, 7,441 songs, a few hours; run it again to go on after a stop), then
       `musicman youtube --videos --review` for the unsure ones. The dry run of 50 songs on 2026-12-09 found 24, left
       10 to review and 16 without a video; a few saved ones will be unofficial uploads. The written files are
@@ -1085,31 +1089,31 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       (`pull.js:276-296`, `:328`), so the other host's change is never applied and the hosts stay different. Keep them
       pending with reason `failed`, count it in `--status`; an Error with `written: true` counts as applied. Test the
       failure paths (`pull.spec.js` checks only the report).
-- [ ] **Host sync sends the fields analyze and Spotify sync fill in.** (p2) [bug] (added 2026-12-29) `es_*`, `sp_*`,
+- [~] **Host sync sends the fields analyze and Spotify sync fill in.** (p2) [bug] (added 2026-12-29) `es_*`, `sp_*`,
       `rb_*`, `mx_*`, `video_url` are library tags, so push sends their rows and `writableFields` (`pull.js:120`)
       applies them: one background analyze on charon (about 10 entries a song) makes minerva rewrite every mp3, update
       the db and run the beets sort. `compactChanges` (`history/changes.js:148-166`) meanwhile deletes those rows
       after 14 days whether pushed or not, and a host without a field (no `features.fields`) keeps them `unsupported`
       for ever. Decide one policy: leave `isFilledField` fields out of push and pull (each host fills its own), or
       compact only pushed rows.
-- [ ] **Host sync scans the whole changes table for each entry.** (p2) [perf] (added 2026-12-29) `SELECT 1 FROM
+- [~] **Host sync scans the whole changes table for each entry.** (p2) [perf] (added 2026-12-29) `SELECT 1 FROM
       changes WHERE origin = ?` (`pull.js:151`) has no index on `origin`, and `newerHere`'s `(song_hash = ? OR
       song_path = ?)` (`:127`) cannot use `changes_song_hash` (no `song_path` index): two full scans of 162k+ rows per
       entry. Add `changes_origin` (partial, origin not null) and a `song_path` index or a UNION, or load the applied
       origins once per pull.
-- [ ] **Host sync has no lock across processes.** (p2) [bug] (added 2026-12-29) The daemon guards only its own runs
+- [~] **Host sync has no lock across processes.** (p2) [bug] (added 2026-12-29) The daemon guards only its own runs
       (`notify/hostSync.js:73-100`). A manual `sync --hosts` or `sync --push` (pullFirst) at the same time can push
       the same first id twice, the later `put` holding fewer rows, so an entry never reaches the bucket
       (`push.js:141-150`); and two processes can apply the same entries to the same file and run beets on it. Every
       publish restarts the daemon, killing a run mid `afterEdit`, and the new daemon starts one at once. Take a lock
       (flock, or skip when `runningRuns` shows a sync), delay the first tick a minute or two, and consider
       `KillMode=mixed`.
-- [ ] **Host sync entries without an audio hash can never be applied.** (p2) [bug] (added 2026-12-29) `songIdentity`
+- [~] **Host sync entries without an audio hash can never be applied.** (p2) [bug] (added 2026-12-29) `songIdentity`
       gives `hash: null` for a song not in the database yet or not hashed (rating a fresh download before `db
       --update`); `entryOf` drops the path, so it goes out as `song: {}` and waits as `unknown-song` on the other host
       for ever (`history/changes.js:66-85`, `push.js:27-45`). Fill a missing hash and ids from `songs` by `song_path`
       at push time; hold back rows still without one and show them in `--status`.
-- [ ] **The daemon's host sync pushes out the user's sync reports and undo history.** (p2) [bug] (added 2026-12-29)
+- [~] **The daemon's host sync pushes out the user's sync reports and undo history.** (p2) [bug] (added 2026-12-29)
       Every tick is an archived `sync` run (`commands/sync.js:1742`), 96 a day, even when nothing moved: `pruneRuns`
       keeps 200 `sync` runs, so reports of `sync --push`, `--pull` and `--import` go after about two days, each tick
       calls `autoBackup`, and pulls that apply count against `history.keep` (50), pushing the user's own edits out of
@@ -1133,7 +1137,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       (`common/config/validator.js`). Add `max: 1440` and clamp in `intervalOf`.
 
 ## 19. Notify daemon (`musicman-notify`, `cli/lib/notify-daemon.js`)
-- [ ] **The weekly digest can crash the daemon.** (p2) [bug] (added 2026-12-29) `digestWeek` opens the library before
+- [x] **The weekly digest can crash the daemon.** (p2) [bug] (added 2026-12-29) (done 2026-12-29 22:54) `digestWeek` opens the library before
       its `try` (`notify-daemon.js:189-191`); `openLibrary` throws on a changed field definition, a newer schema or
       SQLITE_BUSY, the rejection is unhandled, and the handler exits 1: with `report.notify` on, the service
       crash-loops at start and notifications, scrobbling and host sync all stop. Open inside the `try`, or catch both

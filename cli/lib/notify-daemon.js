@@ -185,20 +185,14 @@ const main = () => {
 
   // the week's digest (musicman report) on Monday morning, with report.notify on; checked every hour
   if (_.get(config, 'report.notify')) {
-    const { weeklyDigest } = require('./report/weekly.js');
-    const digestWeek = async () => {
-      const db = libraryDb(config, openLibrary)();
-      if (!db) {
-        return;
-      }
-      try {
-        await weeklyDigest({ config, db });
-      } catch (err) {
-        logger.warn(`Weekly digest: ${err.message}`);
-      } finally {
-        db.close();
-      }
-    };
+    const { digestSafely } = require('./report/weekly.js');
+    // opening the library can throw too (a newer schema): a rejection here would end the daemon
+    const digestWeek = () =>
+      digestSafely({
+        config,
+        openDb: libraryDb(config, openLibrary),
+        warn: message => logger.warn(message)
+      });
     digestWeek();
     setInterval(digestWeek, 60 * 60 * 1000).unref();
   }

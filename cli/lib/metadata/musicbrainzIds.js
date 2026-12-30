@@ -13,6 +13,10 @@ const spotifyIdPattern = /^[0-9A-Za-z]{22}$/;
 
 const isMbid = value => uuid.test(_.trim(`${value || ''}`));
 
+// a value beets' spotify source left where a MusicBrainz id belongs; other values that are no UUID (a
+// MusicBrainz Disc Id, 28 characters from Picard) are no repair's business
+const isSpotifyId = value => spotifyIdPattern.test(_.trim(`${value || ''}`));
+
 // a MusicBrainz id, or null for anything else (a Spotify id beets put there)
 const mbidOrNull = value => (isMbid(value) ? _.toLower(_.trim(value)) : null);
 
@@ -56,7 +60,7 @@ const ufidText = frame => {
 const isMusicBrainzUfid = frame => /musicbrainz/i.test(_.get(frame, 'ownerIdentifier', ''));
 
 /**
- * The MusicBrainz fields of raw node-id3 tags that hold something other than MusicBrainz ids:
+ * The MusicBrainz fields of raw node-id3 tags that hold Spotify ids where MusicBrainz ids belong:
  * [{ frame, value, kind }], frame 'UFID' or 'TXXX.<description>'. An empty UFID is left alone (check
  * frames reports those).
  */
@@ -65,12 +69,12 @@ const wrongIds = raw => {
   const fromUfid = _.compact(
     _.map(ufids, frame => {
       const value = ufidText(frame);
-      return value && !isMbid(value) ? { frame: 'UFID', value, kind: 'recording' } : null;
+      return isSpotifyId(value) ? { frame: 'UFID', value, kind: 'recording' } : null;
     })
   );
   const fromText = _.compact(
     _.map([].concat(_.get(raw, 'TXXX') || []), ({ description, value }) =>
-      isIdDescription(description) && _.some(partsOf(value), part => !isMbid(part))
+      isIdDescription(description) && _.some(partsOf(value), isSpotifyId)
         ? { frame: `TXXX.${description}`, value: `${value}`, kind: kindOf(`TXXX.${description}`) }
         : null
     )
@@ -90,15 +94,16 @@ const repairIds = (raw, found = () => null) => {
   const changes = [];
   let replaced = 0;
   let removed = 0;
+  // a Spotify id becomes the MusicBrainz id found, or nothing; any other part stays as it is
   const mbidFor = (kind, part) =>
-    isMbid(part) ? _.toLower(part) : spotifyIdPattern.test(part) ? found(kind, part) : null;
+    isSpotifyId(part) ? found(kind, part) : isMbid(part) ? _.toLower(part) : part;
 
   if (tags.UFID) {
     const frames = [].concat(tags.UFID);
     const kept = _.compact(
       _.map(frames, frame => {
         const value = ufidText(frame);
-        if (!isMusicBrainzUfid(frame) || !value || isMbid(value)) {
+        if (!isMusicBrainzUfid(frame) || !isSpotifyId(value)) {
           return frame;
         }
         const mbid = mbidFor('recording', value);
@@ -126,7 +131,7 @@ const repairIds = (raw, found = () => null) => {
     const entries = _.compact(
       _.map([].concat(tags.TXXX), entry => {
         const parts = partsOf(entry.value);
-        if (!isIdDescription(entry.description) || _.every(parts, isMbid)) {
+        if (!isIdDescription(entry.description) || !_.some(parts, isSpotifyId)) {
           return entry;
         }
         const kind = kindOf(`TXXX.${entry.description}`);
@@ -166,9 +171,16 @@ const spotifyPath = { recording: 'track', release: 'album', artist: 'artist' };
  */
 const spotifyLookup = ({ json }) => {
   const answers = new Map();
+  // a failed question is forgotten, so the next file asks again
   const once = (key, ask) => {
     if (!answers.has(key)) {
-      answers.set(key, ask());
+      answers.set(
+        key,
+        ask().catch(err => {
+          answers.delete(key);
+          throw err;
+        })
+      );
     }
     return answers.get(key);
   };

@@ -93,6 +93,30 @@ describe('MusicBrainz ids', () => {
     expect(raw.UFID).to.have.length(1);
   });
 
+  it('should leave MusicBrainz fields that hold no Spotify id alone, a Disc Id among them', () => {
+    const discId = 'Wn8eRBtfLDfM0qjYPdxrz.2sVVg-';
+    const raw = {
+      UFID: [ufid('not-an-id-of-any-kind')],
+      TXXX: [
+        txxx('MusicBrainz Disc Id', discId),
+        txxx('MusicBrainz TRM Id', 'f9809ab1-2b0f-4d78-8862-fb425ade8ab9'),
+        txxx('MusicBrainz Artist Id', `${spotifyArtist}/${discId}`)
+      ]
+    };
+    expect(wrongIds(raw)).to.deep.equal([
+      { frame: 'TXXX.MusicBrainz Artist Id', value: `${spotifyArtist}/${discId}`, kind: 'artist' }
+    ]);
+    const { raw: repaired, removed, replaced } = repairIds(raw, () => artist);
+    expect(repaired.UFID).to.deep.equal(raw.UFID);
+    // the Spotify part replaced, the other part kept
+    expect(repaired.TXXX).to.deep.equal([
+      txxx('MusicBrainz Disc Id', discId),
+      txxx('MusicBrainz TRM Id', 'f9809ab1-2b0f-4d78-8862-fb425ade8ab9'),
+      txxx('MusicBrainz Artist Id', `${artist}/${discId}`)
+    ]);
+    expect([replaced, removed]).to.deep.equal([1, 0]);
+  });
+
   it('should put the MusicBrainz ids found in place of the Spotify ids', () => {
     const ids = {
       [`recording:${spotifyTrack}`]: recording,
@@ -154,6 +178,26 @@ describe('MusicBrainz ids', () => {
       expect(await lookup('artist', 'not an id')).to.equal(null);
       expect(asked).to.have.length(4);
       expect(asked[0]).to.include('inc=recording-rels').and.include('fmt=json');
+    });
+
+    it('should ask again after a question that failed', async () => {
+      let calls = 0;
+      const lookup = spotifyLookup({
+        json: async () => {
+          calls += 1;
+          if (calls === 1) {
+            throw new Error('MusicBrainz answered 503');
+          }
+          return answers[`artist/${spotifyArtist}`];
+        }
+      });
+      let error;
+      await lookup('artist', spotifyArtist).catch(err => {
+        error = err;
+      });
+      expect(error.message).to.equal('MusicBrainz answered 503');
+      expect(await lookup('artist', spotifyArtist)).to.equal(artist);
+      expect(calls).to.equal(2);
     });
 
     it('should find the track on the release that holds the recording', async () => {

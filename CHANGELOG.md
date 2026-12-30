@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- The notify daemon no longer ends when the library cannot be opened for the weekly digest (a newer schema, a
+  busy database): it warns and tries again the next hour. With `report.notify` on, that crashed it at every
+  start.
+- `check musicbrainz-ids` takes only Spotify ids for wrong MusicBrainz ids: other values that are no UUID, a
+  MusicBrainz Disc Id from Picard among them, are left alone where `check --fix` would have removed them.
+- A MusicBrainz, ListenBrainz, Deezer or Last.fm answer of 429 or 5xx after its retries is a failure, never an
+  answer that nothing is there: `check --fix` removed Spotify ids in MusicBrainz fields it could have replaced,
+  and `musicman artists` marked an artist as having no MusicBrainz id, while MusicBrainz was only busy. A failed
+  MusicBrainz question is asked again for the next file.
+
 ## [1.161.0] - 2026-12-29
 
 ### Fixed

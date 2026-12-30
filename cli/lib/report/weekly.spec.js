@@ -1,7 +1,8 @@
+const _ = require('lodash');
 const { expect } = require('chai');
 
 const { openDatabase, getMeta } = require('../db/database.js');
-const { digestNotice, dueSince, weekDue, weeklyDigest } = require('./weekly.js');
+const { digestNotice, digestSafely, dueSince, weekDue, weeklyDigest } = require('./weekly.js');
 
 describe('The weekly digest', () => {
   // local times: 2026-12-14 is a Monday
@@ -52,5 +53,47 @@ describe('The weekly digest', () => {
     } finally {
       db.close();
     }
+  });
+
+  describe('digestSafely', () => {
+    it('should warn about a library that cannot be opened, never throw', async () => {
+      const warned = [];
+      const ran = await digestSafely({
+        config: {},
+        openDb: () => {
+          throw new Error('the database schema is newer than this build');
+        },
+        warn: message => warned.push(message)
+      });
+      expect(ran).to.equal(false);
+      expect(warned).to.deep.equal(['Weekly digest: the database schema is newer than this build']);
+    });
+
+    it('should send the digest and close the library, also after a failure', async () => {
+      let closed = 0;
+      const db = { close: () => (closed += 1) };
+      const sent = [];
+      expect(
+        await digestSafely({
+          config: {},
+          openDb: () => db,
+          digest: args => sent.push(args),
+          warn: _.noop
+        })
+      ).to.equal(true);
+      expect(sent[0].db).to.equal(db);
+      expect(
+        await digestSafely({
+          config: {},
+          openDb: () => db,
+          digest: async () => {
+            throw new Error('notify-send failed');
+          },
+          warn: _.noop
+        })
+      ).to.equal(false);
+      expect(closed).to.equal(2);
+      expect(await digestSafely({ config: {}, openDb: () => null, warn: _.noop })).to.equal(true);
+    });
   });
 });
