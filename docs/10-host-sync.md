@@ -2,8 +2,9 @@
 
 Status: written 2026-11-14; being built (TODO.md section 15). Built so far: the audio hash
 (`songs.audio_hash`, step 1) and the change log (the `changes` table, step 2), 2026-11-15; the bucket and
-its credentials, 2026-11-21; `sync --hosts` with `--init`, push and `--status`, 2026-12-12. Not yet: pull,
-apply, conflicts, `--dry-run` of a pull, imports through S3.
+its credentials, 2026-11-21; `sync --hosts` with `--init`, push and `--status`, 2026-12-12; pull, apply,
+conflicts and a pull's `--dry-run`, 2026-12-29. Not yet: imports through S3 (`add-song`, `delete`), the notify
+daemon running it, `sync --push` pulling first.
 
 Two computers keep a full copy of the library and both play, rate, tag, review matches, and import:
 **charon** (laptop, leaves the house) and **minerva** (desktop, stays home). Host sync keeps them the same.
@@ -111,7 +112,10 @@ is fixed by a later one, and an old version is restored with the owner's credent
 
 `musicman sync --hosts` (also run by the notify daemon at start and every `hostSync.interval`, 15 minutes):
 
-1. **Pull** the other hosts' new batches (after the last id in `hosts/<me>.json`).
+1. **Pull** the other hosts' new batches: where each was read up to is kept in the database (meta
+   `hostSync.pulled`: the last batch key and entry counter per host) and copied to `hosts/<me>.json`. The
+   last batch read is read again, since a push that failed before marking its entries sends that batch
+   again with more in it; entries already read are skipped.
 2. **Apply** each entry in time order through the normal edit path (tags written to the file, the database
    updated, the change recorded for undo as a run named `sync --hosts`), so beets files songs the same way on
    both hosts. `add` downloads the audio and imports it the way `sync --import` does.
@@ -128,8 +132,16 @@ Both hosts changed the same thing since they last synced:
 - Multi value fields: adds and removes merge (a `+Upbeat` on charon and a `+Study` on minerva give both); an
   add and a remove of the same value: the newest wins.
 - Matches: the newest decision wins; a song reviewed on both is listed.
-- An entry for a song this host does not have (not imported yet, deleted here): kept pending and retried
-  after the next `add`; `--status` lists them.
+- An entry for a song this host does not have (not imported yet, deleted here), or of a field it cannot
+  write (one that is not a library field or the rating, such as `title`): kept in `host_sync_pending` and
+  tried again on every run; `--status` counts them.
+
+As built: a song is found by its audio hash, else by the MusicBrainz track id or the Spotify id when exactly
+one song has it. An entry loses when a change made here (not one applied from another host) is newer: a
+`set` of the same field, an `add` or `remove` of the same value of the field (case aside), or a `match` of the
+song. Each song's entries are written to its file at once; the changes they make are recorded with the id
+of the entry each came from (`changes.origin`), so they are never pushed back and are not applied twice.
+Losers and failed writes are listed in the run's output (`musicman logs`).
 
 Clocks: both hosts run NTP; entries more than a minute in the future are applied but flagged.
 
@@ -158,10 +170,11 @@ missing until `sync --hosts --fetch charon` copies it over the LAN. Switching la
 ## Commands and config
 
 ```
-musicman sync --hosts             push (built); pull and apply first (next)
-musicman sync --hosts --status    this host's start, last push and changes waiting; each host in the bucket
+musicman sync --hosts             pull and apply the other hosts' changes, then push this host's
+musicman sync --hosts --status    this host's start, last push, changes waiting to go, how far it read
+                                  each other host, entries waiting to apply; each host in the bucket
 musicman sync --hosts --init      first run on a host: its changes so far stay local
-musicman sync --hosts --dry-run   what a push would send (a pull's changes, next)
+musicman sync --hosts --dry-run   what a pull would apply, lose or keep waiting, and what a push would send
 ```
 
 `--init` marks every change made so far as pushed without sending it: both hosts start from the same

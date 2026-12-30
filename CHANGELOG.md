@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman sync --hosts` pulls: it reads the changes the other computers pushed since it last read, and
+  applies them in time order through the edit path (tags written, the database updated, beets sorting songs
+  made ready, all recorded for `musicman undo` in the `sync --hosts` run), then pushes this computer's own.
+  A change loses to a newer one made here to the same field, the same value of a multi value field, or the
+  song's Spotify match, and is listed. Changes for songs this computer does not have, or of fields it cannot
+  write, wait and are tried on every run. Applied changes are never pushed back. `--dry-run` shows what a
+  pull would apply; `--status` shows how far each host was read and what waits (`docs/10-host-sync.md`).
+
 ## [1.156.0] - 2026-12-29
 
 ### Added

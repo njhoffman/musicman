@@ -32,6 +32,7 @@ describe('Database', () => {
         'excluded_songs',
         'file_changes',
         'history_runs',
+        'host_sync_pending',
         'match_changes',
         'meta',
         'musixmatch',

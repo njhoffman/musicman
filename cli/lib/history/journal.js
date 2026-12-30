@@ -130,6 +130,30 @@ const safely = (what, fn) => {
   }
 };
 
+// the origin of a change log entry the active run records: null for this computer's own changes
+const originOf = entry => {
+  const origin = active && active.origin;
+  return (_.isFunction(origin) ? origin(entry) : origin) || null;
+};
+
+/**
+ * Runs fn with the changes the active run records marked as applying another computer's entries
+ * (host sync's pull): origin is the id of that entry, or a function of a change ({ kind, field, value })
+ * giving it (null for one that is this computer's own). Returns what fn returned.
+ */
+const withOrigin = (origin, fn) => {
+  if (!active) {
+    return fn();
+  }
+  const before = active.origin;
+  active.origin = origin;
+  try {
+    return fn();
+  } finally {
+    active.origin = before;
+  }
+};
+
 /**
  * Runs write (a tag write of file) and records the frames it changed for the active run: each frame's
  * value before, and a hash of its value after, so undo can tell whether the file changed since. Returns
@@ -170,12 +194,20 @@ const journaledWrite = (file, write) => {
       const entries = fieldChanges(beforeRaw, afterRaw, active.config);
       if (entries.length > 0) {
         const db = journalDb();
-        recordChanges(db, {
-          config: active.config,
-          song: songIdentity(db, { relativePath: libraryPath(active.config, file) }),
-          entries,
-          runId: active.id
-        });
+        const song = songIdentity(db, { relativePath: libraryPath(active.config, file) });
+        // entries applied from another computer's log are recorded with the id of the entry each came
+        // from (withOrigin), so they are not pushed back
+        _.each(
+          _.groupBy(entries, entry => originOf(entry)),
+          (group, origin) =>
+            recordChanges(db, {
+              config: active.config,
+              song,
+              entries: group,
+              runId: active.id,
+              origin: origin === 'null' ? null : origin
+            })
+        );
       }
     });
   }
@@ -251,11 +283,13 @@ const journaledMatch = (db, songId, change) => {
       )
       .run(active.id, songId, song ? song.path : null, serialize(before), hashValue(after));
     if (active.config && matchDecision(before) !== matchDecision(after)) {
+      const entry = { kind: 'match', value: matchDecision(after), previous: matchDecision(before) };
       recordChanges(journalDb(), {
         config: active.config,
         song: songIdentity(db, { songId }),
-        entries: [{ kind: 'match', value: matchDecision(after), previous: matchDecision(before) }],
-        runId: active.id
+        entries: [entry],
+        runId: active.id,
+        origin: originOf(entry)
       });
     }
   });
@@ -335,6 +369,7 @@ const endJournal = () => {
 const activeRun = () => (active ? active.id : null);
 
 module.exports = {
+  withOrigin,
   activeRun,
   beginJournal,
   changedFrames,

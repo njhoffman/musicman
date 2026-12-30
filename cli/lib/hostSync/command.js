@@ -3,7 +3,9 @@ const _ = require('lodash');
 const { hostName } = require('../history/changes.js');
 const logger = require('../utils/logger.js');
 const { bucketStore } = require('./store.js');
-const { hostStatus, initHost, pushChanges } = require('./push.js');
+const { hostStatus, initHost, pushChanges, requireInit } = require('./push.js');
+const { countPending, pullChanges, pulledKey } = require('./pull.js');
+const { getMeta } = require('../db/database.js');
 
 const defaultBucket = 'musicman-sync';
 const defaultProfile = 'musicman-sync';
@@ -32,6 +34,86 @@ const ago = (iso, now) => {
   return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
 };
 
+/**
+ * musicman edit's write of one song, synchronous: the assignments (field: value, or +value / -value
+ * items of a multi value field) merged into the file's fields as it is now, only those written.
+ * Returns the Error of a failed write, else null.
+ */
+const editWrite = config => (file, assignments) => {
+  // required here: the edit path loads the metadata modules, which a status does not need
+  const NodeId3 = require('node-id3');
+  const { readTagBuffer } = require('../check/frames.js');
+  const { parseMetadata } = require('../metadata/read.js');
+  const { assignedFields, saveMetadata } = require('../commands/common.js');
+  const raw = _.get(NodeId3.read(readTagBuffer(file) || file), 'raw', {});
+  const [failed] = saveMetadata(
+    [assignedFields(assignments)([file, parseMetadata(raw, config)])],
+    config
+  );
+  return failed ? failed.error : null;
+};
+
+// after the writes of a pull: the database brought up to date for those files, then beets files away
+// the songs a rating and a grouping made ready to leave Unrated, as after musicman edit
+const afterEdit = config => async files => {
+  const { sortEditedFiles, updateLibraryFiles } = require('../commands/common.js');
+  await updateLibraryFiles({ files, options: {}, config });
+  await sortEditedFiles({ files, options: {}, config });
+};
+
+const songName = (song, entry) => (song && song.path) || _.get(entry, 'song.hash') || entry.id;
+
+const changeText = entry =>
+  entry.kind === 'match'
+    ? 'Spotify match'
+    : entry.kind === 'set'
+      ? `${entry.field}=${_.isNil(entry.value) ? '' : entry.value}`
+      : `${entry.field}=${entry.kind === 'add' ? '+' : '-'}${entry.value}`;
+
+// the lines of a pull: a summary, and each change lost to a newer one made here
+const pullLines = (result, dryRun) => {
+  const { plan } = result;
+  const waiting = _.countBy(plan.pending, 'reason');
+  const toApply = plan.apply.length;
+  if (result.read === 0 && toApply === 0 && plan.lost.length === 0) {
+    return [
+      `Nothing new from the other hosts${
+        plan.pending.length ? `; ${count(plan.pending.length, 'change')} still waiting` : ''
+      }`
+    ];
+  }
+  const hosts = _.uniq(
+    _.map(
+      [
+        ..._.map(plan.apply, 'entry'),
+        ..._.map(plan.lost, 'entry'),
+        ..._.map(plan.pending, 'entry')
+      ],
+      'host'
+    )
+  );
+  const parts = _.compact([
+    dryRun
+      ? `${toApply} to apply`
+      : `${result.applied} applied${result.failed.length ? `, ${result.failed.length} files failed` : ''}`,
+    plan.lost.length ? `${plan.lost.length} lost to newer changes here` : null,
+    waiting['unknown-song'] ? `${waiting['unknown-song']} waiting for songs not here` : null,
+    waiting.unsupported ? `${waiting.unsupported} of fields not written here` : null,
+    plan.skewed ? `${plan.skewed} dated in the future (a clock is off)` : null
+  ]);
+  return [
+    `${dryRun ? 'Would pull' : 'Pulled'} ${count(result.read, 'change')}${
+      hosts.length ? ` from ${hosts.join(', ')}` : ''
+    }: ${parts.join(', ')}`,
+    ..._.map(
+      plan.lost,
+      ({ entry, song, newer }) =>
+        `  lost: ${songName(song, entry)} ${changeText(entry)} from ${entry.host} (changed here ${newer})`
+    ),
+    ..._.map(result.failed || [], ({ file, error }) => `  failed: ${file}: ${error}`)
+  ];
+};
+
 // the lines of sync --hosts --status
 const statusLines = (status, now) => {
   const lines = [
@@ -44,7 +126,23 @@ const statusLines = (status, now) => {
       status.lastPush
         ? `${ago(status.lastPush.at, now)}, ${count(status.lastPush.entries, 'change')}`
         : 'never'
-    }; waiting to go: ${count(status.unpushed, 'change')}`
+    }; waiting to go: ${count(status.unpushed, 'change')}`,
+    ..._.map(
+      _.toPairs(status.pulled || {}),
+      ([host, { through }]) => `  read from ${host}: up to change ${through}`
+    ),
+    ..._.compact([
+      status.pending && _.sum(_.values(status.pending))
+        ? `  waiting to apply: ${_.compact([
+            status.pending['unknown-song']
+              ? `${status.pending['unknown-song']} for songs not here`
+              : null,
+            status.pending.unsupported
+              ? `${status.pending.unsupported} of fields not written here`
+              : null
+          ]).join(', ')}`
+        : null
+    ])
   ];
   if (status.hosts.length === 0) {
     return [...lines, 'The bucket has no hosts yet'];
@@ -63,9 +161,11 @@ const statusLines = (status, now) => {
 };
 
 /**
- * musicman sync --hosts: pushes this computer's changes to the shared bucket (pulling and applying the
- * other hosts' comes next); --init starts this computer, --status shows where each host is, --dry-run
- * counts without sending. store and now are for tests. Resolves to what the step reports.
+ * musicman sync --hosts: pulls the other computers' changes and applies them here, then pushes this
+ * computer's changes to the shared bucket; --init starts this computer, --status shows where each host
+ * is, --dry-run shows what a pull would apply and counts what a push would send, changing nothing.
+ * store, now, writeSong (the synchronous write of one song's assignments) and afterWrite (run with the
+ * files a pull wrote) are for tests. Resolves to what the steps report.
  */
 const runHosts = async ({
   config,
@@ -74,7 +174,9 @@ const runHosts = async ({
   version,
   store = configuredStore(config),
   now = new Date(),
-  print = line => logger.info(line)
+  print = line => logger.info(line),
+  writeSong = editWrite(config),
+  afterWrite = afterEdit(config)
 }) => {
   const host = hostName(config);
   const db = openDb(config);
@@ -90,9 +192,19 @@ const runHosts = async ({
       return result;
     }
     if (switches.status) {
-      const status = await hostStatus({ db, store, host });
+      const status = {
+        ...(await hostStatus({ db, store, host })),
+        pulled: getMeta(db, pulledKey) || {},
+        pending: countPending(db)
+      };
       _.each(statusLines(status, now), line => print(line));
       return status;
+    }
+    requireInit(db, host);
+    const pulled = await pullChanges({ db, store, config, host, writeSong, now, dryRun });
+    _.each(pullLines(pulled, dryRun), line => print(line));
+    if (pulled.files.length > 0) {
+      await afterWrite(pulled.files);
     }
     const result = await pushChanges({ db, store, host, version, now, dryRun });
     print(
@@ -100,10 +212,10 @@ const runHosts = async ({
         ? 'No changes to push'
         : `${dryRun ? 'Would push' : 'Pushed'} ${count(result.entries, 'change')} in ${count(result.batches, 'batch', 'batches')} to ${store.bucket}`
     );
-    return result;
+    return { ...result, pulled };
   } finally {
     db.close();
   }
 };
 
-module.exports = { configuredStore, runHosts, statusLines };
+module.exports = { configuredStore, editWrite, pullLines, runHosts, statusLines };

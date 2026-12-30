@@ -332,5 +332,19 @@ module.exports = [
       p.kind AS kind, p.source AS source, p.file AS file, p.width AS width, p.height AS height
     FROM artist_pictures p JOIN artists a ON a.id = p.artist_id
     WHERE p.banned = 0;
+  `,
+  // host sync's pull (docs/10-host-sync.md): another computer's entries this one could not apply yet, for
+  // a song it does not have (reason unknown-song) or of a kind it cannot apply (unsupported), tried again
+  // on each sync --hosts; entry is the entry as the log holds it
+  `
+  CREATE TABLE host_sync_pending (
+    entry_id TEXT PRIMARY KEY,
+    host TEXT NOT NULL,
+    at TEXT NOT NULL,
+    entry TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    added_at TEXT NOT NULL,
+    tried_at TEXT
+  );
   `
 ];

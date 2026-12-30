@@ -64,6 +64,8 @@ const hostRecord = (db, { host, version, now }) => ({
   build: version || null,
   init: getMeta(db, initKey),
   lastPush: getMeta(db, lastPushKey),
+  // how far it has read each other host's log (pull.js)
+  pulled: getMeta(db, 'hostSync.pulled') || {},
   updatedAt: now.toISOString()
 });
 
@@ -192,5 +194,6 @@ module.exports = {
   initHost,
   initKey,
   lastPushKey,
-  pushChanges
+  pushChanges,
+  requireInit
 };

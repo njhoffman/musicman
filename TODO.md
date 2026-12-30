@@ -744,7 +744,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       scoped to it, a `musicman-sync` profile on both hosts.
       Done 2026-11-21 on charon (paid plan): bucket `musicman-sync` in us-east-2, IAM user `musicman-sync`;
       minerva's profile is copied with "Set up minerva".
-- [~] **`sync --hosts`: pull, apply, push.** (p2) [feature] (added 2026-11-14) the `log/<host>/` batches and `hosts/<host>.json`
+- [x] **`sync --hosts`: pull, apply, push.** (p2) [feature] (added 2026-11-14) (done 2026-12-29 20:30) the `log/<host>/` batches and `hosts/<host>.json`
       position (doc "S3 layout"), applying entries through the edit path as a `sync --hosts` run, conflicts as
       in the doc (newest wins per field, multi value adds and removes merge, pending entries for unknown
       songs), `--status`, `--dry-run`, `--init`; the `hostSync` config block.
@@ -755,6 +755,8 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       Part 1 done 2026-12-12: `--init`, push, `--status` and a push's `--dry-run` (`cli/lib/hostSync/`),
       tried against the real bucket with `--status` only. Left: pull, apply through the edit path as a
       `sync --hosts` run, conflicts, pending entries for unknown songs, a pull's `--dry-run`.
+      Part 2 done in 1.157.0 (`cli/lib/hostSync/pull.js`, migration: `host_sync_pending`), with fakes, a temp
+      database and a real mp3; not tried live, which needs minerva set up and `--init` on both hosts.
 - [ ] **Imports travel through S3.** (p2) [feature] (added 2026-11-14) import uploads each new song's audio as
       `audio/<hash>.mp3` and writes an `add` entry; applying one downloads and imports it like `sync --import`.
       `hostSync.audio: lan` instead leaves it to `--fetch <host>` over the LAN.

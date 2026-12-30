@@ -212,8 +212,7 @@ module.exports = {
       backup: 'Mirror the library files to backup.directory after confirming',
       force:
         'With --backup, also update files held back because the backup copy has frames the library lacks',
-      hosts:
-        'Push the changes made here to the bucket the other computers read (pulling theirs comes next)',
+      hosts: 'Apply the changes the other computers pushed, then push the ones made here',
       status: 'With --hosts, show where this computer and each host in the bucket are',
       init: 'With --hosts, start this computer: its changes so far stay here, not pushed',
       'dry-run':

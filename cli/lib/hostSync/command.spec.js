@@ -49,13 +49,20 @@ describe('sync --hosts', () => {
     expect((await run({ init: true }, store)).printed).to.deep.equal([
       'Started host sync as charon: 1 earlier change stays here, not pushed'
     ]);
-    expect((await run({}, store)).printed).to.deep.equal(['No changes to push']);
+    expect((await run({}, store)).printed).to.deep.equal([
+      'Nothing new from the other hosts',
+      'No changes to push'
+    ]);
     addChange();
     addChange();
     expect((await run({ dryRun: true }, store)).printed).to.deep.equal([
+      'Nothing new from the other hosts',
       'Would push 2 changes in 1 batch to memory'
     ]);
-    expect((await run({}, store)).printed).to.deep.equal(['Pushed 2 changes in 1 batch to memory']);
+    expect((await run({}, store)).printed).to.deep.equal([
+      'Nothing new from the other hosts',
+      'Pushed 2 changes in 1 batch to memory'
+    ]);
     const { printed } = await run({ status: true }, store);
     expect(printed).to.deep.equal([
       'This computer: charon, started 2026-12-12',
