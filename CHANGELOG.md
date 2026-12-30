@@ -6,6 +6,24 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Without playerctl installed, the notify daemon says so once instead of starting it again every 5 seconds
+  with an error each time.
+- The song playing when the notify daemon starts (every publish restarts it) is credited with what played of it
+  before, so a restart late in a song no longer loses its Last.fm play.
+- The notify daemon notices an MPD connection that died without a word (suspend, a network change), through TCP
+  keepalive, and closes the old connection before it opens another; notifications and scrobbling stopped until a
+  restart.
+- The weekly digest is recorded as sent only once its notice was shown: one that failed at login, before the
+  notification server was up, is tried again the next hour instead of lost for the week.
+- `musicman.log` is moved to `musicman.log.1` past 10 MB, and the notify daemon writes on to the new file when it
+  was moved; it grew without limit.
+- A look at MPD asks for its status and its song in one command list on one connection: at a song change the
+  two answers could be of different songs (the wrong length for a scrobble, the wrong time left in the bar).
+- `hostSync.interval` is at most 1440 minutes: past about 35,000 the timer overflowed and ran host sync every
+  millisecond.
+
 ## [1.162.0] - 2026-12-29
 
 ### Changed

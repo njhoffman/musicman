@@ -155,14 +155,65 @@ const configure = output => {
   settings = { ...settings, ..._.pick(output, ['padding', 'verbosity', 'stream']) };
 };
 
-const openLogFile = (slot, { name, level = 'debug' } = {}) => {
+// the main log is moved to <name>.1 (the one there before dropped) past this size, by the run that finds it
+// so; every run and the notify daemon append to it
+const defaultLogBytes = 10 * 1024 * 1024;
+// how many lines a long run (the notify daemon) writes between looks at its log file
+const logCheckLines = 200;
+
+const rotateLog = (name, maxBytes) => {
+  try {
+    if (fs.statSync(name).size > maxBytes) {
+      fs.renameSync(name, `${name}.1`);
+    }
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      throw err;
+    }
+  }
+};
+
+const openLogFile = (slot, { name, level = 'debug', maxBytes = null } = {}) => {
   if (logFiles[slot]) {
     fs.closeSync(logFiles[slot].fd);
     logFiles[slot] = null;
   }
   if (name) {
     fs.mkdirSync(path.dirname(name), { recursive: true });
-    logFiles[slot] = { fd: fs.openSync(name, 'a'), level: levelIndex(level) };
+    if (maxBytes) {
+      rotateLog(name, maxBytes);
+    }
+    logFiles[slot] = {
+      fd: fs.openSync(name, 'a'),
+      level: levelIndex(level),
+      name,
+      maxBytes,
+      options: { name, level, maxBytes },
+      lines: 0
+    };
+  }
+};
+
+/**
+ * A log written for a long time (the notify daemon's) opened again when it grew past its size, or was
+ * moved or removed meanwhile (by another run's rotation, or logrotate): its descriptor would otherwise
+ * write on to a file no one reads.
+ */
+const checkLogFile = slot => {
+  const file = logFiles[slot];
+  if (!file || !file.maxBytes) {
+    return;
+  }
+  file.lines += 1;
+  if (file.lines < logCheckLines) {
+    return;
+  }
+  file.lines = 0;
+  // null when moved or removed
+  const current = fs.statSync(file.name, { throwIfNoEntry: false }) || null;
+  const own = fs.fstatSync(file.fd);
+  if (!current || current.ino !== own.ino || own.size > file.maxBytes) {
+    openLogFile(slot, file.options);
   }
 };
 
@@ -170,7 +221,8 @@ const openLogFile = (slot, { name, level = 'debug' } = {}) => {
  * Appends log messages up to level (a logLevels name) to file, without colors and with a timestamp and
  * level. Called with no file to stop writing.
  */
-const configureLogFile = options => openLogFile('main', options);
+const configureLogFile = options =>
+  openLogFile('main', options && { maxBytes: defaultLogBytes, ...options });
 
 // same as configureLogFile for the log archived with the current run, written alongside the main log
 const configureRunLog = options => openLogFile('run', options);
@@ -225,6 +277,7 @@ const writeLogFile = (logLevel, message) => {
     .toUpperCase()
     .padEnd(5)} ${stripAnsi(text)}\n`;
   files.forEach(file => fs.writeSync(file.fd, line));
+  checkLogFile('main');
 };
 
 // log file only, for detail that would flood the terminal (e.g. every file of a library update)

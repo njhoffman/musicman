@@ -17,9 +17,13 @@ const defaultIntervalMinutes = 15;
 // a run that takes longer than this is stopped; the next one goes on from where it stopped
 const runTimeoutMs = 20 * 60 * 1000;
 
+// the longest interval: setInterval takes at most 2^31-1 ms (about 24.8 days) and fires every
+// millisecond past it
+const maxIntervalMinutes = 1440;
+
 const intervalOf = config => {
   const minutes = _.get(config, 'hostSync.interval');
-  return _.isNil(minutes) ? defaultIntervalMinutes : Number(minutes);
+  return _.isNil(minutes) ? defaultIntervalMinutes : Math.min(Number(minutes), maxIntervalMinutes);
 };
 
 // whether this computer was started for host sync: its database has the start

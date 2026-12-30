@@ -58,6 +58,19 @@ describe('scrobbler', () => {
     expect(submitted()).to.have.length(1);
   });
 
+  it('should credit the song playing at the start with what played of it before', async () => {
+    // started (a daemon restart) at 3:00 of a 200 second song: 20 more seconds make half
+    await after(0, { track: { ...song, position: 80 } });
+    expect(timers[0].ms).to.equal(20500);
+    await after(21);
+    expect(submitted()).to.have.length(1);
+    expect(submitted()[0].startedAt).to.equal(start / 1000 - 80);
+    // a later song counts from where it was first seen, a seek ahead included
+    await after(0, { track: { ...song, file: '/b.mp3', title: 'B', position: 150 } });
+    await after(60, { track: { ...song, file: '/c.mp3', title: 'C', position: 0 } });
+    expect(submitted()).to.have.length(1);
+  });
+
   it('should not count the time it was paused', async () => {
     await after(0);
     await after(50, { state: 'paused' });

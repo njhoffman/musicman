@@ -29,7 +29,11 @@ describe('Menu players', () => {
         socket: { destroy: () => {} },
         sendCommand: (command, callback) => {
           sent.push(command);
-          callback(null, replies[command.split(' ')[0]] || '');
+          // a command list is answered with the replies of its commands, one after the other
+          const words = command.startsWith('command_list_begin\n')
+            ? command.split('\n').slice(1, -1)
+            : [command];
+          callback(null, words.map(word => replies[word.split(' ')[0]] || '').join(''));
         }
       });
       return { sent, connect };
@@ -93,7 +97,7 @@ describe('Menu players', () => {
     });
 
     it('should report the playing song with its file under mpd.baseDirectory', async () => {
-      const { connect } = fakeConnect({
+      const { connect, sent } = fakeConnect({
         status: 'state: play\nvolume: 40\nelapsed: 12.5\nduration: 200.1\n',
         currentsong:
           'file: Rated/a.mp3\nTitle: Riders: on the Storm\nArtist: The Doors\nAlbum: L.A. Woman\n'
@@ -114,6 +118,8 @@ describe('Menu players', () => {
           duration: 200.1
         }
       });
+      // one command list: the time and the song of the same moment
+      expect(sent).to.deep.equal(['command_list_begin\nstatus\ncurrentsong\ncommand_list_end']);
     });
 
     it('should report random, repeat, single and the queue position like Spotify modes', async () => {

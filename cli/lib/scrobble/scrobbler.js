@@ -73,6 +73,9 @@ const createScrobbler = ({
   clearTimer = clearTimeout
 }) => {
   const current = {};
+  // the players whose first song since the start was seen: the song playing when the daemon (re)started,
+  // on every publish, is credited with what played of it before, so a restart late in it does not lose it
+  const credited = new Set();
   let flushing = null;
   let retry = null;
 
@@ -154,9 +157,13 @@ const createScrobbler = ({
       ) {
         return;
       }
+      const before = credited.has(source)
+        ? 0
+        : Math.min(Math.max(track.position || 0, 0), track.duration);
+      credited.add(source);
       song = {
         key,
-        heard: 0,
+        heard: before,
         counted: false,
         song: {
           artist: track.artist,

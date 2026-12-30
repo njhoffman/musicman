@@ -2,7 +2,14 @@ const _ = require('lodash');
 const { expect } = require('chai');
 
 const { openDatabase, getMeta } = require('../db/database.js');
-const { digestNotice, digestSafely, dueSince, weekDue, weeklyDigest } = require('./weekly.js');
+const {
+  digestNotice,
+  digestSafely,
+  dueSince,
+  sendNotice,
+  weekDue,
+  weeklyDigest
+} = require('./weekly.js');
 
 describe('The weekly digest', () => {
   // local times: 2026-12-14 is a Monday
@@ -50,6 +57,33 @@ describe('The weekly digest', () => {
       expect(sent).to.have.length(1);
       await weeklyDigest({ config, db, now: at('2026-12-21T09:00:00'), send });
       expect(sent).to.have.length(2);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('should keep the week due when the notice was not shown', async () => {
+    const db = openDatabase(':memory:');
+    const config = { report: { notify: true }, sync: {} };
+    const monday = at('2026-12-14T08:00:00');
+    try {
+      const failing = (cfg, text) =>
+        sendNotice(cfg, text, {
+          exec: (bin, args, done) => done(new Error('Cannot autolaunch D-Bus'))
+        });
+      await weeklyDigest({ config, db, now: monday, send: failing }).then(
+        () => expect.fail('should reject'),
+        err => expect(err.message).to.equal('the notice was not shown: Cannot autolaunch D-Bus')
+      );
+      expect(getMeta(db, 'report.notified')).to.equal(null);
+      const sent = [];
+      await weeklyDigest({
+        config,
+        db,
+        now: at('2026-12-14T09:00:00'),
+        send: async (cfg, text) => sent.push(text)
+      });
+      expect(sent).to.have.length(1);
     } finally {
       db.close();
     }

@@ -51,18 +51,20 @@ const digestNotice = report => {
     .join('\n');
 };
 
+// rejects when the notice could not be shown (no notification server yet at login), so the week stays due
 const sendNotice = (config, text, { exec = execFile } = {}) =>
-  new Promise(resolve =>
+  new Promise((resolve, reject) =>
     exec(
       _.get(config, 'daemon.bin') || 'notify-send',
       ['-u', 'normal', '-a', 'musicman', '--', 'musicman: the week', text],
-      () => resolve()
+      err => (err ? reject(new Error(`the notice was not shown: ${err.message}`)) : resolve())
     )
   );
 
 /**
  * Sends the week's digest (the seven days before now) as a notification when report.notify is on and it
- * is due (weekDue), and records the week in the database's meta. Resolves to the text sent, or null.
+ * is due (weekDue), and records the week in the database's meta once the notice is shown: a notice that
+ * failed is tried again the next hour. Resolves to the text sent, or null.
  */
 const weeklyDigest = async ({ config, db, now = new Date(), send = sendNotice }) => {
   if (!_.get(config, 'report.notify')) {

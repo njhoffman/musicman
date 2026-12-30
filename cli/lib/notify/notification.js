@@ -360,6 +360,10 @@ const watchMpd = async (
             client.socket.on('close', resolve);
           }
         });
+        // the old socket, after an error, is closed before the next one is opened
+        if (client.socket && !client.socket.destroyed) {
+          client.socket.destroy();
+        }
         if (!stopped) {
           logger.warn('MPD connection closed, reconnecting');
         }
@@ -397,6 +401,8 @@ const watchSpotify = (
   let stopped = false;
   let child = null;
   let timer = null;
+  // playerctl not installed: said once, not started again every few seconds
+  let missing = false;
   const start = () => {
     child = spawn(
       'playerctl',
@@ -420,6 +426,7 @@ const watchSpotify = (
       }
     });
     child.on('error', err => {
+      missing = err.code === 'ENOENT';
       logger.error(
         err.code === 'ENOENT'
           ? 'playerctl is not installed, Spotify songs are not notified'
@@ -427,8 +434,8 @@ const watchSpotify = (
       );
     });
     child.on('close', () => {
-      // started again however it ended, also by a signal (code null)
-      if (stopped) {
+      // started again however it ended, also by a signal (code null), unless it is not installed
+      if (stopped || missing) {
         return;
       }
       setTimeout(() => !stopped && start(), restart);

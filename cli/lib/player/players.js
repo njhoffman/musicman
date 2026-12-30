@@ -170,8 +170,13 @@ const mpdPlayer = (
       let status;
       let song;
       try {
-        status = await send('status');
-        song = status.state === 'stop' ? {} : await send('currentsong');
+        // both in one command list on one connection, so the time and the song are of the same moment
+        // (asked apart, a song change between them gave one song's time with the next one's file); the
+        // replies share only duration, the song's own in both
+        status = await send(
+          ['command_list_begin', 'status', 'currentsong', 'command_list_end'].join('\n')
+        );
+        song = status.state === 'stop' ? {} : status;
       } catch (err) {
         return { state: null, error: err.message };
       }

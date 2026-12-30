@@ -220,6 +220,23 @@ describe('Logger', () => {
       expect(lines()[1]).to.match(/ DEBUG red text$/);
     });
 
+    it('should move a log past its size to .1 when opened, and open it again when moved meanwhile', () => {
+      fs.mkdirSync(path.dirname(logFile), { recursive: true });
+      fs.writeFileSync(logFile, 'x'.repeat(2000));
+      logger.configureLogFile({ name: logFile, level: 'info', maxBytes: 1000 });
+      expect(fs.readFileSync(`${logFile}.1`, 'utf8')).to.have.length(2000);
+      logger.info('fresh');
+      expect(lines()).to.have.length(1);
+      // another run moved it: a long run writes to the new file within a few hundred lines
+      fs.renameSync(logFile, `${logFile}.1`);
+      for (let i = 0; i < 200; i += 1) {
+        logger.info(`line ${i}`);
+      }
+      logger.info('after');
+      expect(lines()[lines().length - 1]).to.match(/ INFO {2}after$/);
+      expect(lines().length).to.be.below(5);
+    });
+
     it('should write file only messages without logging to the console', () => {
       logger.configureLogFile({ name: logFile, level: 'debug' });
       expect(logger.logToFile('debug', 'added song.mp3')).to.be.undefined;

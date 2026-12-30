@@ -411,7 +411,9 @@ Reviewed: 2026-12-29
       always takes failed ones, so every `artists fetch` asks all sources again, at TheAudioDB's 2.1 s a request, for
       ever. A 404 on one picture skips that picture; or back off by `checked_at` and a failure count.
 
-## 7. Spotify sync (`docs/03-spotify-id.md`, `docs/05-spotify-push.md`)
+## 7. Spotify sync
+
+Docs: `docs/03-spotify-id.md`, `docs/05-spotify-push.md`.
 
 - [x] **A push does not record what it added or removed.** (p2) [bug] (done 2026-12-04 04:33) after `sync --push` the cache refresh
       (`refreshCache` in `cli/lib/sync/cache.js`) found the pushed playlists unchanged (Spotify answers the
@@ -565,7 +567,9 @@ Reviewed: 2026-12-29
 - [x] **Push snapshots are never deleted.** (p3) [chore] (added 2026-12-11) (done 2026-12-11 12:58) 138 MB in `.musicman/spotify`,
       9.5 MB per push, copied by `sync --backup`. Compress them, or keep those of the runs in the history.
 
-## 8. Downloads and import (`docs/04-spotify-pull.md`, `docs/06-spotify-sync-runbook.md`)
+## 8. Downloads and import
+
+Docs: `docs/04-spotify-pull.md`, `docs/06-spotify-sync-runbook.md`.
 
 - [x] **Spotify ids in the MusicBrainz UFID.** (p3) [bug] (added 2026-12-28) (done 2026-12-29 20:22) 306 files under `~/Music/Sorted` hold a
       Spotify track id (22 base62 characters, the same as their `TXXX:sp_track_id`) in the `UFID` frame owned by
@@ -667,7 +671,9 @@ Reviewed: 2026-12-29
       `youtube bruce springsteen` looks up the video `springsteen` and drops the rest
       (`cli/lib/youtube/links.js:6`). Take bare ids only when every term is an id or url.
 
-## 9. Playback, menu, and shuffle (`docs/07-menu.md`, README "Spotify shuffle")
+## 9. Playback, menu, and shuffle
+
+Docs: `docs/07-menu.md`, README "Spotify shuffle".
 
 - [x] **Tags submenu: a pinned key rofi already binds.** (p1) [bug] (added 2026-12-08) (done 2026-12-09 20:58) A pinned button is bound as
       `Alt+<key>`, and rofi already binds `Alt+b` and `Alt+f` (and the Alt keys listed in docs/07-menu.md "rofi
@@ -1031,7 +1037,9 @@ Reviewed: 2026-12-29
       and `daemon:install` run from `cli/` only; `view`, `stats`, `playlist`, `--recursive`, `--include`,
       `--exclude` and `--write` are in no doc.
 
-## 15. Host sync (`docs/10-host-sync.md`)
+## 15. Host sync
+
+Docs: `docs/10-host-sync.md`.
 
 Charon and minerva both keep the full library; a change log in S3 keeps them the same. In build order.
 
@@ -1132,37 +1140,40 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       (`pull.js:135`) folds ASCII only, while `songAssignments` and `mergeAssignments` use `_.toLower`: a newer local
       `mood=+Energique` with an accent does not beat an older remote remove of it. Compare in JS, or store a folded
       value.
-- [ ] **A large `hostSync.interval` runs host sync every millisecond.** (p3) [bug] (added 2026-12-29) Above 35791
+- [x] **A large `hostSync.interval` runs host sync every millisecond.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:14) Above 35791
       minutes `setInterval` overflows and fires every 1 ms (`notify/hostSync.js:66`); the validator sets no maximum
       (`common/config/validator.js`). Add `max: 1440` and clamp in `intervalOf`.
 
-## 19. Notify daemon (`musicman-notify`, `cli/lib/notify-daemon.js`)
+## 19. Notify daemon
+
+The `musicman-notify` service: `cli/lib/notify-daemon.js`, `cli/lib/notify/`.
+
 - [x] **The weekly digest can crash the daemon.** (p2) [bug] (added 2026-12-29) (done 2026-12-29 22:54) `digestWeek` opens the library before
       its `try` (`notify-daemon.js:189-191`); `openLibrary` throws on a changed field definition, a newer schema or
       SQLITE_BUSY, the rejection is unhandled, and the handler exits 1: with `report.notify` on, the service
       crash-loops at start and notifications, scrobbling and host sync all stop. Open inside the `try`, or catch both
       calls.
-- [ ] **Without playerctl the daemon restarts it every 5 seconds.** (p3) [bug] (added 2026-12-29) On ENOENT
+- [x] **Without playerctl the daemon restarts it every 5 seconds.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:14) On ENOENT
       `notify/notification.js:422-435` logs an error and `close` restarts it after 5 s for ever (17,000 lines a day).
       Stop after ENOENT, or back off and log once.
-- [ ] **A daemon restart can lose the scrobble of the song playing.** (p3) [bug] (added 2026-12-29) After a restart
+- [x] **A daemon restart can lose the scrobble of the song playing.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:14) After a restart
       (every publish) the song playing counts from that moment (`scrobble/scrobbler.js:142-169`): restarted at 3:00 of
       a 4:00 song, it never reaches half. Credit `min(position, needed)` on the first look, or save the play in
       progress on SIGTERM.
-- [ ] **The MPD idle watcher misses a silently dropped connection.** (p3) [bug] (added 2026-12-29) No TCP keepalive
+- [x] **The MPD idle watcher misses a silently dropped connection.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:14) No TCP keepalive
       (`common/mpd/MpdClient.js:26-40`): a half-open connection to a remote MPD (suspend, network change) never
       closes, and notifications, scrobbling, `backWhenDone` and `oneAtATime` stop until a restart while the polling
       bar hides it; after an `error` the old socket is not destroyed (`notify/notification.js:348-375`).
       `setKeepAlive(true, 30000)`, destroy the socket, optionally a periodic ping.
-- [ ] **The weekly digest is marked sent when its notice failed.** (p3) [bug] (added 2026-12-29)
+- [x] **The weekly digest is marked sent when its notice failed.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:14)
       `report/weekly.js:55-62` ignores the `notify-send` error and `:80-81` sets `report.notified` anyway: on a Monday
       login before the notification server is up, that week's digest is lost. Set the meta only on success; maybe
       `After=graphical-session.target` in the unit.
-- [ ] **`musicman.log` grows without limit.** (p3) [chore] (added 2026-12-29) Every run and the daemon append to it
+- [x] **`musicman.log` grows without limit.** (p3) [chore] (added 2026-12-29) (done 2026-12-29 23:14) Every run and the daemon append to it
       at debug level (39.7 MB, `utils/logger.js:158-167`), and the daemon keeps its descriptor, so an outside
       logrotate leaves it writing to a deleted file. Rotate past a size, reopen in the daemon when the file was moved,
       maybe info level for the daemon.
-- [ ] **One MPD state read is two connections that can disagree.** (p3) [perf] (added 2026-12-29)
+- [x] **One MPD state read is two connections that can disagree.** (p3) [perf] (added 2026-12-29) (done 2026-12-29 23:14)
       `player/players.js:169-175` sends `status` then `currentsong`, each on a new connection: about 8 connections per
       MPD event in the daemon, and at a track change `elapsed`/`duration` can be one song's and `file` the next's
       (wrong scrobble length, bar time). Send both as one command list.
@@ -1259,7 +1270,9 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **`library.tagId` is not used.** (p3) [chore] (done 2026-10-31 23:35) removed; musicman stays on ID3v2.3 (beets `id3v23: true`,
       node-id3). Revisit v2.4 only together with beets `id3v23: false` and a v2.4-capable writer.
 
-### 6. Database (`docs/02-database.md`) (completed 2026-11-15)
+### 6. Database (completed 2026-11-15)
+
+Docs: `docs/02-database.md`.
 
 - [x] **Back up before a schema migration.** (p2) [feature] (done 2026-11-03 17:24) opening the database migrates it, and the interval of
       the automatic backups can skip right over a migration: on 2026-11-03 the newest copy (2026-11-02 01:12) is
@@ -1406,7 +1419,9 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [x] **Remove the untracked repo copy of `.musicmanrc.yml`.** (p3) [chore] (done 2026-11-01 01:09) it was identical to
       `~/.musicmanrc.yml`, which dotbare tracks; deleted 2026-11-01 and ignored in `.gitignore`.
 
-### 14. Management page (`musicman ui`, `cli/lib/ui/`) (completed 2026-11-03)
+### 14. Management page (completed 2026-11-03)
+
+`musicman ui`: `cli/lib/ui/`.
 
 - [x] **Cross-site requests can change the library.** (p1) [bug] (done 2026-11-01 04:54) `checkOrigin` in `cli/lib/ui/server.js`: the
       Host must be 127.0.0.1 or localhost at the server's port, and POSTs must be JSON from the page's origin.

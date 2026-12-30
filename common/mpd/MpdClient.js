@@ -27,6 +27,9 @@ class MpdClient extends BaseClient {
       client.emit('connect');
     });
     client.socket.setEncoding('utf8');
+    // a connection that died without a word (suspend, a network change) is noticed: the notify daemon's
+    // idle connection otherwise waits on it for ever
+    client.socket.setKeepAlive(true, 30000);
     client.socket.on('data', data => {
       client.receive(data);
     });

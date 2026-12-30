@@ -674,6 +674,19 @@ describe('Notify Daemon', () => {
       await new Promise(resolve => setTimeout(resolve, 10));
       expect(children).to.have.length(3);
     });
+
+    it('should not start playerctl again when it is not installed', async () => {
+      const { children, spawn } = fakeSpawn();
+      const stop = watchSpotify(() => {}, { spawn, settle: 5, restart: 1 });
+      children[0].emit(
+        'error',
+        Object.assign(new Error('spawn playerctl ENOENT'), { code: 'ENOENT' })
+      );
+      children[0].emit('close', -2);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(children).to.have.length(1);
+      stop();
+    });
   });
 
   describe('watchMpd', () => {
@@ -718,6 +731,27 @@ describe('Notify Daemon', () => {
       expect(changes).to.equal(3);
       await stop();
       expect(attempts).to.equal(3);
+    });
+
+    it('should close the socket of a connection that failed before opening another', async () => {
+      const clients = [];
+      const connect = async () => {
+        const client = fakeClient();
+        client.socket.destroyed = false;
+        client.socket.destroy = () => {
+          client.socket.destroyed = true;
+          client.socket.emit('close');
+        };
+        clients.push(client);
+        return client;
+      };
+      const stop = await watchMpd({ host: 'h', port: 1 }, () => {}, { connect, waits: [1] });
+      await new Promise(resolve => setTimeout(resolve, 5));
+      clients[0].emit('error', new Error('ACK [5@0] {} unknown command'));
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(clients[0].socket.destroyed).to.equal(true);
+      expect(clients.length).to.be.at.least(2);
+      await stop();
     });
   });
 

@@ -18,6 +18,8 @@ describe('notify daemon host sync', () => {
     expect(intervalOf({})).to.equal(15);
     expect(intervalOf({ hostSync: { interval: 5 } })).to.equal(5);
     expect(intervalOf({ hostSync: { interval: 0 } })).to.equal(0);
+    // past a day it would overflow setInterval, which then fires every millisecond
+    expect(intervalOf({ hostSync: { interval: 100000 } })).to.equal(1440);
   });
 
   it('should be off with an interval of 0', () => {
