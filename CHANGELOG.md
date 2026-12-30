@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.162.0] - 2026-12-29
+
 ### Changed
 
 - Host sync sends only the changes made by hand (ratings, moods, context, grouping, Spotify matches): the fields
@@ -2916,7 +2918,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.161.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.162.0...HEAD
+[1.162.0]: https://github.com/njhoffman/musicman/compare/v1.161.1...v1.162.0
 [1.161.1]: https://github.com/njhoffman/musicman/compare/v1.161.0...v1.161.1
 [1.161.0]: https://github.com/njhoffman/musicman/compare/v1.160.1...v1.161.0
 [1.160.1]: https://github.com/njhoffman/musicman/compare/v1.160.0...v1.160.1
