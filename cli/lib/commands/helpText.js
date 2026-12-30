@@ -117,13 +117,14 @@ module.exports = {
     formats: ['default', 'json'],
     description: 'Show, update, back up, compact or restore the library database',
     details:
-      'Without switches it shows the stats of the database. --excluded and --readmit list and let back in the duplicate copies check took out of the library.',
+      "Without switches it shows the stats of the database and the trash. --excluded and --readmit list and let back in the duplicate copies check took out of the library. A run's trash folder goes when the history drops the run; --prune-trash removes those it left before.",
     usage: [
       'musicman db [switches]',
       'musicman db --update [TARGET] [--force]',
       'musicman db --restore [NAME] [--yes]',
       'musicman db --compact [--dry-run]',
-      'musicman db --readmit [PATH] [--dry-run]'
+      'musicman db --readmit [PATH] [--dry-run]',
+      'musicman db --prune-trash [--dry-run]'
     ],
     args: [
       ['TARGET', 'With --update, a file or directory (default: the whole library)'],
@@ -141,7 +142,9 @@ module.exports = {
         'List the backups, or replace the database with the one named (the current one is saved first)',
       yes: 'With --restore, replace the database without asking',
       force: 'With --update, also remove the songs that are gone when they are most of the library',
-      'dry-run': 'With --compact or --readmit, show what would change',
+      'prune-trash':
+        'Remove the trash folders of runs no longer kept, whose copies cannot be restored',
+      'dry-run': 'With --compact, --readmit or --prune-trash, show what would change',
       format: 'Of the counts or --excluded, the output format (default, json; default: default)'
     },
     examples: [

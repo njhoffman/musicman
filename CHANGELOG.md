@@ -6,6 +6,23 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman db` shows the trash (the copies `check --fix` took out of the library), and `db --prune-trash` removes
+  the folders of runs the history no longer holds, which undo cannot restore (`--dry-run` lists them).
+- `cli/scripts/mbid-relook.js RUN_ID ... [--write]` asks MusicBrainz again for the ids `check --fix` runs
+  removed and writes back those it links (an archived run that `musicman undo` reverses).
+
+### Fixed
+
+- A run's trash folder is deleted when the history drops the run: the copies stayed for ever, unreachable.
+- A duplicate `check --fix` trashes is moved before beets forgets it, and moved back when beets fails: a failed
+  move left the file in the library unknown to beets.
+- An Essentia worker that holds a file over 15 minutes is stopped and the file counted as a crash (left out after
+  three): a hung worker kept `analyze --idle` and its lock for ever.
+- `musicman sort` and the menu's sorting import with the config of `sync --import` (`sync.importLyrics: false`
+  fetches no lyrics) and a log: a file beets skipped, or left where it was, is failed instead of sorted.
+
 ## [1.164.0] - 2026-12-29
 
 ### Added

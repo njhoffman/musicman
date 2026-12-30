@@ -1,4 +1,6 @@
 const _ = require('lodash');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 const { mapLimit } = require('../utils/promise.js');
@@ -91,28 +93,59 @@ const applyGroupingHint = (file, grouping) => {
   }
 };
 
+// why beets left an imported file where it was: the reason its log gives, else that it is still there
+const leftBehind = (file, logFile) => {
+  // required here: sync/import.js requires this module
+  const { parseBeetsLog } = require('../sync/import.js');
+  const log = fs.existsSync(logFile) ? parseBeetsLog(fs.readFileSync(logFile, 'utf8')) : {};
+  return _.some(log.skip, { file })
+    ? 'beets skipped it (a duplicate, or a file it cannot read)'
+    : 'beets left it where it was';
+};
+
 /**
  * Has beets move each candidate to its sorted folder: beet update -m re-reads the tags of songs beets
- * has and moves them, beet import -s -q -A imports the others as singletons without changing their tags.
- * A candidate fromHint first gets its hinted grouping written to TIT1 (writeGrouping).
+ * has and moves them, beet import -s -q -A imports the others as singletons without changing their tags,
+ * with the import config of sync --import (config: sync.importLyrics) and a log, so a file beets skipped,
+ * or left where it was, is failed. A candidate fromHint first gets its hinted grouping written to TIT1
+ * (writeGrouping).
  */
 const sortSongs = async (
   candidates,
-  { beetsConfig, runBeet = execBeet, writeGrouping = applyGroupingHint, onSong = _.noop } = {}
+  {
+    config = null,
+    beetsConfig = _.get(config, 'sync.beetsConfig'),
+    runBeet = execBeet,
+    writeGrouping = applyGroupingHint,
+    onSong = _.noop,
+    exists = fs.existsSync
+  } = {}
 ) => {
   const configArgs = beetsConfig ? ['-c', beetsConfig] : [];
+  const importArgs =
+    config && _.get(config, 'sync.downloadDirectory')
+      ? require('../sync/import.js').importConfigArgs(config)
+      : configArgs;
+  const logFile = path.join(
+    _.get(config, 'sync.downloadDirectory') || os.tmpdir(),
+    'beets-sort.log'
+  );
   const results = await mapLimit(
     candidates,
     async candidate => {
-      const args =
-        candidate.action === 'move'
-          ? [...configArgs, 'update', '-m', `path:${candidate.file}`]
-          : [...configArgs, 'import', '-s', '-q', '-A', candidate.file];
+      const importing = candidate.action !== 'move';
+      const args = importing
+        ? [...importArgs, 'import', '-s', '-q', '-A', '-l', logFile, candidate.file]
+        : [...configArgs, 'update', '-m', `path:${candidate.file}`];
       try {
         if (candidate.fromHint) {
           writeGrouping(candidate.file, candidate.grouping);
         }
+        fs.rmSync(logFile, { force: true });
         await runBeet(args);
+        if (importing && exists(candidate.file)) {
+          throw new Error(leftBehind(candidate.file, logFile));
+        }
         onSong('sorted', candidate);
         return { ...candidate, status: 'sorted' };
       } catch (err) {
@@ -224,10 +257,7 @@ const sortReady = async ({
   const songIds = new Map(
     _.map(candidates, ({ path: songPath }) => [songPath, _.get(selectId.get(songPath), 'id', null)])
   );
-  const { results } = await sortSongs(candidates, {
-    beetsConfig: _.get(config, 'sync.beetsConfig'),
-    runBeet
-  });
+  const { results } = await sortSongs(candidates, { config, runBeet });
   await update(db, { config, target: config.mpd.baseDirectory });
   return _.map(results, ({ path: songPath, grouping, fromHint, status, error }) => ({
     from: songPath,

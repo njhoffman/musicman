@@ -187,13 +187,18 @@ const crashText = (code, signal) => {
   return `the analysis worker exited with code ${code} on it`;
 };
 
+// a file the worker holds longer than this is given up: the worker is stopped and the file counted as a crash
+// (failures.js leaves it out after a few), so a hung worker cannot hold analyze --idle and its lock for ever
+const defaultFileTimeoutMs = 15 * 60 * 1000;
+
 const runAnalysis = ({
   files,
   workers = 4,
   onResult,
   onLog = _.noop,
   spawnProcess = spawn,
-  command = ['uv', ['run', '--script', analyzeScript]]
+  command = ['uv', ['run', '--script', analyzeScript]],
+  fileTimeoutMs = defaultFileTimeoutMs
 }) => {
   const queue = [...files];
   const children = [];
@@ -206,6 +211,19 @@ const runAnalysis = ({
     let ready = false;
     // the file the worker has now, until its result arrives
     let current = null;
+    // the time limit of the file it has, from when the models are loaded
+    let timer = null;
+    let timedOut = false;
+    const watch = () => {
+      clearTimeout(timer);
+      timer =
+        ready && current
+          ? setTimeout(() => {
+              timedOut = true;
+              child.kill('SIGKILL');
+            }, fileTimeoutMs)
+          : null;
+    };
     // one file at a time, the next once its result arrives, so a fast worker takes more of them
     // a file is a path (every part) or { file, parts }, sent as path<TAB>part,part
     const feed = () => {
@@ -219,6 +237,7 @@ const runAnalysis = ({
         current = null;
         child.stdin.end();
       }
+      watch();
     };
     readline.createInterface({ input: child.stdout }).on('line', line => {
       let result;
@@ -229,6 +248,7 @@ const runAnalysis = ({
       }
       if (result.ready) {
         ready = true;
+        watch();
         return;
       }
       current = null;
@@ -253,12 +273,16 @@ const runAnalysis = ({
       });
       child.on('close', (code, signal) => {
         end();
+        clearTimeout(timer);
         const held = current;
         current = null;
         if (held && ready && !stopping) {
           const file = _.isString(held) ? held : held.file;
-          onLog(`analysis worker: ${crashText(code, signal)}: ${file}`);
-          onResult({ file, error: crashText(code, signal), crashed: true });
+          const error = timedOut
+            ? `the analysis worker took over ${Math.round(fileTimeoutMs / 60000)} minutes on it and was stopped`
+            : crashText(code, signal);
+          onLog(`analysis worker: ${error}: ${file}`);
+          onResult({ file, error, crashed: true });
           if (queue.length > 0) {
             startWorker().then(resolve);
             return;

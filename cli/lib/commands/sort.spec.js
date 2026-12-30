@@ -95,6 +95,8 @@ describe('Sort Command', () => {
       '-s',
       '-q',
       '-A',
+      '-l',
+      require('path').join(require('os').tmpdir(), 'beets-sort.log'),
       abs(unsorted)
     ]);
     expect(result).to.include({ sorted: 1, failed: 0 });

@@ -1,3 +1,4 @@
+const _ = require('lodash');
 const chalk = require('chalk').default;
 
 const logger = require('../utils/logger.js');
@@ -14,6 +15,20 @@ const section = (heading, pairs) =>
     .split('\n')
     .map(line => `  ${line}`)
     .join('\n')}\n`;
+
+// the copies check --fix took out, and those whose run the history dropped (undo cannot restore them)
+const trashText = trash => {
+  if (!trash || trash.folders.length === 0) {
+    return 'empty';
+  }
+  const gone = _.filter(trash.folders, 'gone');
+  const bytes = list => formatBytes(_.sumBy(list, 'bytes'));
+  return `${bytes(trash.folders)} in ${trash.folders.length} folders${
+    gone.length > 0
+      ? `; ${bytes(gone)} of runs no longer in the history (db --prune-trash removes them)`
+      : ''
+  }`;
+};
 
 const formatBytes = bytes => {
   if (bytes >= 1024 * 1024) {
@@ -84,9 +99,10 @@ const outputDbStats = stats => {
     ['tag definitions', `${stats.tagDefinitions}`],
     ['last update', lastUpdate ? `${lastUpdate.at} (${formatUpdateCounts(lastUpdate)})` : 'never'],
     ['last backup', lastBackup ? `${lastBackup.at} (${lastBackup.file})` : 'never'],
-    ['host sync', hostSyncText(stats.hostSync)]
+    ['host sync', hostSyncText(stats.hostSync)],
+    ['trash', trashText(stats.trash)]
   ];
   return consoleLog(section('Database', pairs));
 };
 
-module.exports = { formatProgress, hostSyncText, outputDbStats, outputUpdateSummary };
+module.exports = { formatProgress, hostSyncText, outputDbStats, outputUpdateSummary, trashText };

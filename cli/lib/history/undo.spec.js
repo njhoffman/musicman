@@ -233,7 +233,9 @@ describe('Undo History', () => {
       updateTags({ TIT2: id }, file('testFile01.mp3'));
       endJournal();
     });
-    expect(pruneHistory(db, 2)).to.equal(1);
+    const pruned = [];
+    expect(pruneHistory(db, 2, { onPruned: id => pruned.push(id) })).to.equal(1);
+    expect(pruned).to.deep.equal(['r1']);
     expect(_.map(listHistory(db), 'id')).to.deep.equal(['r3', 'r2']);
     expect(db.prepare('SELECT count(*) AS n FROM tag_changes').get().n).to.equal(2);
   });

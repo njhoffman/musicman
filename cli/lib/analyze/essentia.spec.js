@@ -357,6 +357,46 @@ describe('Essentia analysis', () => {
     expect(run.active()).to.equal(0);
   });
 
+  it('should stop a worker that holds a file too long, count the file as a crash and go on', async () => {
+    const spawned = [];
+    // the worker loads its models, then never answers hang.mp3
+    const spawnProcess = () => {
+      const child = new EventEmitter();
+      child.stdin = new PassThrough();
+      child.stdout = new PassThrough();
+      child.stderr = new PassThrough();
+      child.killed = null;
+      child.kill = signal => {
+        child.killed = signal;
+        setImmediate(() => child.emit('close', null, signal));
+      };
+      child.stdout.write(`${JSON.stringify({ ready: true })}\n`);
+      child.stdin.on('data', chunk =>
+        String(chunk)
+          .split('\n')
+          .filter(file => file && file !== 'hang.mp3')
+          .forEach(file => child.stdout.write(`${JSON.stringify(result(file))}\n`))
+      );
+      child.stdin.on('finish', () => setImmediate(() => child.emit('close', 0)));
+      spawned.push(child);
+      return child;
+    };
+    const results = [];
+    await runAnalysis({
+      files: ['hang.mp3', 'ok.mp3'],
+      workers: 1,
+      spawnProcess,
+      fileTimeoutMs: 30,
+      onResult: r => results.push(r)
+    }).done;
+    expect(spawned[0].killed).to.equal('SIGKILL');
+    expect(results[0]).to.deep.include({ file: 'hang.mp3', crashed: true });
+    expect(results[0].error).to.match(/took over 0 minutes on it and was stopped/);
+    // a new worker takes the rest
+    expect(spawned).to.have.length(2);
+    expect(results[1].file).to.equal('ok.mp3');
+  });
+
   describe('analyze', () => {
     const { func: analyze } = require('../commands/analyze.js');
     let root;

@@ -544,6 +544,27 @@ describe('Duplicates repair', () => {
       expect([...excludedTracks(db)]).to.deep.equal([['track1', copy]]);
     });
 
+    it('should keep a copy in the library and in beets when beets fails to forget it', async () => {
+      const failing = async args => {
+        beetCalls.push(args);
+        if (args[0] === 'remove') {
+          throw new Error('beet remove failed');
+        }
+        return `${args[2].slice(5)}\n`;
+      };
+      const result = await applyDuplicates({
+        db,
+        config,
+        groups: plan(),
+        runId: 'r1',
+        beet: failing
+      });
+      expect(result.failed).to.deep.equal([{ file: copy, error: 'beet remove failed' }]);
+      // moved back
+      expect(fs.existsSync(abs(copy))).to.be.true;
+      expect(fs.existsSync(trashPath(config, 'r1', copy))).to.be.false;
+    });
+
     it('should restore the tags of a trashed copy with its file', async () => {
       beginJournal({
         run: { id: 'r0', command: 'edit', args: ['edit'], startedAt: new Date() },

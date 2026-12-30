@@ -119,6 +119,8 @@ describe('Beets Sort', () => {
           runBeet: async () => {
             const raw = NodeId3.read(file).raw;
             seen.push([raw.TIT1, _.map([].concat(raw.TXXX || []), 'description')]);
+            // beets moves what it imports
+            fs.renameSync(file, `${file}.sorted`);
           }
         }
       );
@@ -282,9 +284,41 @@ describe('Beets Sort', () => {
         '-s',
         '-q',
         '-A',
+        '-l',
+        path.join(os.tmpdir(), 'beets-sort.log'),
         path.join('/music', 'Unrated/_Singles/b.mp3')
       ]
     ]);
+  });
+
+  it('should fail a song beets skipped or left where it was, with the import config', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-sort-'));
+    try {
+      const file = path.join(directory, 'b.mp3');
+      fs.writeFileSync(file, 'audio');
+      const config = {
+        sync: {
+          beetsConfig: path.join(directory, 'none.yaml'),
+          downloadDirectory: directory,
+          importLyrics: false
+        }
+      };
+      const calls = [];
+      const candidate = { file, path: 'Unrated/_Singles/b.mp3', grouping: 'X', action: 'import' };
+      const skipping = async args => {
+        calls.push(args);
+        fs.writeFileSync(args[args.indexOf('-l') + 1], `skip ${file}\n`);
+      };
+      let result = await sortSongs([candidate], { config, runBeet: skipping });
+      expect(result).to.include({ sorted: 0, failed: 1 });
+      expect(result.results[0].error).to.match(/^beets skipped it/);
+      // lyrics off: the overlay config, as sync --import has it
+      expect(calls[0].slice(0, 2)).to.deep.equal(['-c', path.join(directory, 'beets-import.yaml')]);
+      result = await sortSongs([candidate], { config, runBeet: async () => {} });
+      expect(result.results[0].error).to.equal('beets left it where it was');
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('should report beets failures per song and keep going', async () => {

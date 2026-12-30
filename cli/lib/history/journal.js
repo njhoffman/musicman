@@ -5,6 +5,7 @@ const NodeId3 = require('node-id3');
 const { openDatabase } = require('../db/database.js');
 const logger = require('../utils/logger.js');
 const { runningRuns } = require('../utils/runs.js');
+const { removeRunTrash, trashDirectory } = require('../check/trash.js');
 const {
   fieldChanges,
   libraryPath,
@@ -85,6 +86,11 @@ const beginJournal = ({ run, config, db }) => {
     startedAt: run.startedAt,
     dbPath: _.get(config, 'db.path'),
     backupDirectory: _.get(config, 'db.backupDirectory'),
+    // the trash folders of the runs pruned go with them
+    trash:
+      config && (_.get(config, 'db.backupDirectory') || _.get(config, 'mpd.baseDirectory'))
+        ? trashDirectory(config)
+        : null,
     db: db || null,
     ownDb: !db,
     // where the runs are archived, which tells the ones still going
@@ -328,7 +334,7 @@ const recordUndo = (undoneId, { complete = true } = {}) => {
  * counted apart, so they push out no other run. A run is as new as its last tag change, so one that took
  * hours is not old the moment it ends.
  */
-const pruneHistory = (db, keep = defaultKeep, { running = [] } = {}) => {
+const pruneHistory = (db, keep = defaultKeep, { running = [], onPruned = _.noop } = {}) => {
   const old = db
     .prepare(
       `WITH last AS (SELECT run_id, MAX(at) AS at FROM changes GROUP BY run_id),
@@ -348,7 +354,13 @@ const pruneHistory = (db, keep = defaultKeep, { running = [] } = {}) => {
   const remove = db.prepare('DELETE FROM history_runs WHERE id = ?');
   return _.sumBy(
     _.reject(old, ({ id }) => running.includes(id)),
-    ({ id }) => remove.run(id).changes
+    ({ id }) => {
+      const removed = remove.run(id).changes;
+      if (removed) {
+        onPruned(id);
+      }
+      return removed;
+    }
   );
 };
 
@@ -357,11 +369,16 @@ const endJournal = () => {
   if (!active) {
     return;
   }
-  const { id, db, ownDb, created, keep, directory } = active;
+  const { id, db, ownDb, created, keep, directory, trash } = active;
   if (db && created) {
     safely('the history pruning', () => {
       const others = directory ? _.map(runningRuns(directory), 'id') : [];
-      pruneHistory(db, keep, { running: [id, ...others] });
+      const pruned = [];
+      pruneHistory(db, keep, { running: [id, ...others], onPruned: run => pruned.push(run) });
+      // the copies of a run no undo can restore any more
+      if (trash) {
+        removeRunTrash(trash, pruned);
+      }
     });
   }
   if (db && ownDb) {

@@ -19,7 +19,7 @@ Reviewed: 2026-12-29
       --suggest-moods`, so songs the background analyze adds later get none, and new hand-given moods teach
       nothing until it runs again. Run it after each idle analyze run that analysed songs (seconds to plan; it
       writes only the songs whose suggestion changes), or from the daemon once a day.
-- [ ] **Suggest the finer calm moods.** (p3) [feature] (added 2026-12-04) Placid, Dreamy and Chill never win a vote: Essentia's five
+- [~] **Suggest the finer calm moods.** (p3) [feature] (added 2026-12-04) Placid, Dreamy and Chill never win a vote: Essentia's five
       mood scores and danceability place them with Mellow (2026-12-04). Try more numbers in `featureFields`
       (`cli/lib/analyze/moods.js`): BPM, key mode, `es_styles` (Ambient, Downtempo), or the embeddings' own
       classifiers; measure with the leave-one-out check in the module doc before keeping any. BPM (scaled,
@@ -35,7 +35,7 @@ Reviewed: 2026-12-29
       not `failed`, so it is not asked again. Accept an error body only on a 404, throw on 429/5xx, do not cache
       rejections. Then look again at the ids the 1.156.0 repair removed (runs `20261229-202326-check` and
       `20261229-205025-check` hold their values) for ones MusicBrainz does link.
-- [ ] **Look again at the MusicBrainz ids the 1.156.0 repair removed.** (p3) [chore] (added 2026-12-29) a busy
+- [~] **Look again at the MusicBrainz ids the 1.156.0 repair removed.** (p3) [chore] (added 2026-12-29) a busy
       MusicBrainz (503) counted as "nothing linked" then, so some Spotify ids may have been removed where MusicBrainz
       links a real id. The runs `20261229-202326-check` and `20261229-205025-check` hold every removed value
       (`tag_changes`); ask MusicBrainz again for those and write the ids it links.
@@ -43,19 +43,19 @@ Reviewed: 2026-12-29
       (`/^musicbrainz[ _].*id$/i`) matches `MusicBrainz Disc Id`, whose value (28 characters from Picard) is not a
       UUID, so `repairIds` would remove it; the library holds none today (2026-12-29). Check only fields that hold
       UUIDs (an allow-list), or flag only parts matching the Spotify id pattern; a spec case for Disc Id.
-- [ ] **check --fix's trashed duplicates are never deleted.** (p3) [bug] (added 2026-12-29) Copies go whole to
+- [x] **check --fix's trashed duplicates are never deleted.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:57) Copies go whole to
       `<db.backupDirectory>/trash/<runId>/` (`check/duplicates.js:398-405`); `pruneHistory` drops the run and its
       `file_changes`, so once pruned they can neither be restored nor found, and nothing deletes them. Delete
       `trash/<runId>` with its run, or `db --prune-trash`, and show the trash size in `db`.
-- [ ] **A hung Essentia worker blocks background analysis.** (p3) [bug] (added 2026-12-29) A worker stuck on a file
+- [x] **A hung Essentia worker blocks background analysis.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:57) A worker stuck on a file
       is never killed (`analyze/essentia.js:205-282`): `analyze --idle` stays alive holding `analyze.lock` and every
       later timer run says another analyze is running. A per-file timeout that kills the child and records the file as
       crashed, so `failures.js` skips it.
-- [ ] **Sorting through `beet import` ignores `sync.importLyrics` and the log.** (p3) [bug] (added 2026-12-29)
+- [x] **Sorting through `beet import` ignores `sync.importLyrics` and the log.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:57)
       `beets/sort.js:100-127` runs `beet import -s -q -A` without `importConfigArgs(config)` or `-l`, so lyrics are
       fetched with `importLyrics: false`, and a file beets quietly skips counts as sorted. Use the import config and a
       log; a file still there or skipped in the log is failed.
-- [ ] **A duplicate leaves beets before its file is moved.** (p3) [bug] (added 2026-12-29)
+- [x] **A duplicate leaves beets before its file is moved.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:57)
       `check/duplicates.js:598-611` runs `beet remove` and then the move; a failed move leaves the file in the library
       unknown to beets, with no undo record of the removal. Move first, then remove (moving back if that fails), or
       record the removal first.
@@ -212,7 +212,7 @@ Reviewed: 2026-12-29
 - [x] **A switch before the command word runs view.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:44) `parser/command.js:15-26` looks
       only at the first word: `musicman -o json sync` views the playing song. Take the first word that is not a switch
       or its value, or refuse a command name elsewhere.
-- [ ] **Plain errors print as Unhandled Rejection with a stack.** (p3) [chore] (added 2026-12-29) Errors thrown by
+- [~] **Plain errors print as Unhandled Rejection with a stack.** (p3) [chore] (added 2026-12-29) Errors thrown by
       view, edit, db, history, playlist, sort, undo, logs, stats, values, search, analyze and menu reach `cli.js`'s
       `unhandledRejection` handler (`cli.js:156-158`): `musicman edit rating=5` with MPD stopped prints "Unhandled
       Rejection Error: No target specified" and a stack. Catch in `run()`, print the message (stack at debug), exit 1.
@@ -398,15 +398,15 @@ Reviewed: 2026-12-29
 - [ ] **Generate artwork when none can be found.** (p3) [feature] (added 2026-11-01) for singles still without a cover, generate one
       (e.g. artist and title over a color derived from the grouping), clearly marked as generated so a real cover
       can replace it later.
-- [ ] **The cover cache is never pruned and keeps copies (1.6 GB).** (p3) [perf] (added 2026-12-29)
+- [~] **The cover cache is never pruned and keeps copies (1.6 GB).** (p3) [perf] (added 2026-12-29)
       `menu/cover.js:61-90` keys saved embedded art by `file:mtimeMs`, so every tag write saves another copy:
       `~/.cache/musicman/covers` holds 4864 files, 1.6 GB (2026-12-29). Key by a hash of the image bytes and prune by
       age or size, from the daemon once a day.
-- [ ] **Artist picture files stay on disk when their rows go.** (p3) [bug] (added 2026-12-29) `mergeArtist` and
+- [~] **Artist picture files stay on disk when their rows go.** (p3) [bug] (added 2026-12-29) `mergeArtist` and
       `setBanned` (`artists/store.js:84-90`, `:160-166`) never delete files, and a source that changes an image's URL
       leaves the old file after `--refresh`; nothing under `artists/` unlinks. Delete the files musicman downloaded
       (never the artist's own) on merge and ban, or a prune of files no row names.
-- [ ] **Artists whose lookup keeps failing are asked again on every fetch.** (p3) [bug] (added 2026-12-29) One stale
+- [~] **Artists whose lookup keeps failing are asked again on every fetch.** (p3) [bug] (added 2026-12-29) One stale
       image URL (a 404 in `download`) marks the artist `failed` (`artists/fetch.js:96-104`), and `artistsToCheck`
       always takes failed ones, so every `artists fetch` asks all sources again, at TheAudioDB's 2.1 s a request, for
       ever. A 404 on one picture skips that picture; or back off by `checked_at` and a failure count.
@@ -591,7 +591,7 @@ Docs: `docs/04-spotify-pull.md`, `docs/06-spotify-sync-runbook.md`.
 - [x] **Import songs Spotify does not have from YouTube.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 03:38)
       `musicman youtube` (`docs/11-youtube.md`): picked in fzx's youtube module, tagged from YouTube, the
       video title and MusicBrainz, imported with beets into `Unrated/_Singles` and queued in MPD.
-- [ ] **Find the videos of all songs.** (p2) [chore] (added 2026-12-09) the search is done: all 7,456 songs were
+- [~] **Find the videos of all songs.** (p2) [chore] (added 2026-12-09) the search is done: all 7,456 songs were
       searched (2026-12-11, the last 15 on 2026-12-29); 3,432 have a video, 2,607 have none. Left: pick from the
       1,417 unsure ones with `musicman youtube --videos --review` (fzf, one song at a time). A few saved ones will be unofficial
       uploads. The written files are copied again by the next `sync --backup`.
@@ -785,7 +785,7 @@ Docs: `docs/07-menu.md`, README "Spotify shuffle".
       (needs a watcher), or queue the next tracks from the notify daemon. Done: the daemon queues the next
       track as the last listed one starts, then moves playback to the playlist there (`notify/shuffleHandoff.js`).
       It follows Spotify through MPRIS, so only while the desktop app runs (also when it mirrors the phone).
-- [ ] **See a shuffle continue past its list.** (p3) [test] (added 2026-11-03) the daemon's handoff (queue the next track, then move to
+- [~] **See a shuffle continue past its list.** (p3) [test] (added 2026-11-03) the daemon's handoff (queue the next track, then move to
       the playlist) has run only in specs. Set `shuffle.listSize` to 3 or so (1.77.0), shuffle, and listen past
       the third track, once with the desktop app and once on the phone with the app closed
       (`journalctl --user -u musicman-notify` logs a failure).
@@ -1126,7 +1126,7 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       calls `autoBackup`, and pulls that apply count against `history.keep` (50), pushing the user's own edits out of
       `musicman undo`. Archive a hosts run only when it pulled or pushed something, or name it `sync-hosts` with its
       own keep, and count it apart in `pruneHistory` as menu presses are.
-- [ ] **Host sync's waiting entries never expire and cannot be listed.** (p3) [feature] (added 2026-12-29) Every pull
+- [~] **Host sync's waiting entries never expire and cannot be listed.** (p3) [feature] (added 2026-12-29) Every pull
       parses all `host_sync_pending` rows and looks each song up again (`pull.js:85-89`, `:284-292`); no limit on
       tries or age, `--status` only counts by reason, nothing drops them, and `ON CONFLICT` never updates the stored
       entry. A try or age limit to a given-up state, `--status --verbose` listing them, a way to drop them, and

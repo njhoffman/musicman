@@ -267,6 +267,12 @@ module.exports = {
     alias: '-G',
     func: () => ({ readmit: true })
   },
+  'prune-trash': {
+    description:
+      'With db, remove the trash folders of runs the history no longer holds (undo cannot restore them)',
+    alias: '-pt',
+    func: () => ({ pruneTrash: true })
+  },
   clean: {
     description:
       'With youtube, remove what failed and skipped downloads left in the download folder (with --dry-run, list it)',

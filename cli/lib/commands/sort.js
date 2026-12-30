@@ -77,7 +77,7 @@ const sortCommand = async ({ options, config, runBeet, confirm = confirmPrompt }
     }
 
     const result = await sortSongs(candidates, {
-      beetsConfig: config.sync.beetsConfig,
+      config,
       runBeet,
       onSong: (status, { path: songPath }, error) =>
         status === 'failed'

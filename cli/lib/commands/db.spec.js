@@ -156,6 +156,22 @@ describe('db command: excluded songs', () => {
     expect(archive({})).to.equal(false);
   });
 
+  it('should show the trash, and remove the folders of runs no longer in the history', async () => {
+    const trash = path.join(library, '.musicman', 'trash');
+    fs.mkdirSync(path.join(trash, '20261102-161304-check'), { recursive: true });
+    fs.writeFileSync(path.join(trash, '20261102-161304-check', 'a.mp3'), 'audio');
+    fs.mkdirSync(path.join(trash, 'Unrated'));
+    const { stats } = await run({});
+    expect(stats.trash.folders.map(({ name, gone }) => [name, gone])).to.deep.equal([
+      ['20261102-161304-check', true],
+      ['Unrated', false]
+    ]);
+    expect((await run({ pruneTrash: true, dryRun: true })).pruned).to.have.length(1);
+    expect(fs.existsSync(path.join(trash, '20261102-161304-check'))).to.equal(true);
+    await run({ pruneTrash: true });
+    expect(fs.readdirSync(trash)).to.deep.equal(['Unrated']);
+  });
+
   it('should refuse a path that is not excluded', async () => {
     const before = process.exitCode;
     const { readmitted } = await run({ readmit: true }, abs(kept));

@@ -8,6 +8,7 @@ const { execBeet } = require('../beets/sort.js');
 const { updateDatabase } = require('../db/update.js');
 const { excludeSong } = require('../db/exclusions.js');
 const { journaledMatch, recordFileMove } = require('../history/journal.js');
+const { trashDirectory } = require('./trash.js');
 const { rewriteTags } = require('../metadata/write.js');
 const { rejectReview, spotifyIdFrame } = require('../sync/match.js');
 
@@ -395,14 +396,7 @@ const resolveGroup = (group, keep) => {
 };
 
 // where a removed copy goes: <db.backupDirectory>/trash/<run>/<path in the library>
-const trashPath = (config, runId, songPath) =>
-  path.join(
-    _.get(config, 'db.backupDirectory') ||
-      path.join(path.resolve(config.mpd.baseDirectory), '.musicman'),
-    'trash',
-    runId,
-    songPath
-  );
+const trashPath = (config, runId, songPath) => path.join(trashDirectory(config), runId, songPath);
 
 // multi value fields (library.tags with multi) as TXXX descriptions
 const multiDescriptions = config =>
@@ -601,11 +595,18 @@ const applyDuplicates = async ({
         }
         const query = `path:${from}`;
         const inBeets = `${await beet(['ls', '-p', query])}`.trim().length > 0;
-        if (inBeets) {
-          await beet(['remove', '-f', query]);
-        }
+        // moved first: a move that fails leaves the copy in the library and in beets, as it was; beets
+        // forgets it after (by its old path), and a beets that fails has the file moved back
         fs.mkdirSync(path.dirname(to), { recursive: true });
         move(from, to);
+        if (inBeets) {
+          try {
+            await beet(['remove', '-f', query]);
+          } catch (err) {
+            move(to, from);
+            throw err;
+          }
+        }
         recordFileMove({ action: 'trash', file: from, to, beets: inBeets });
         // listed for its Spotify track, which sync removes in favor of the copy kept
         excludeSong(db, {

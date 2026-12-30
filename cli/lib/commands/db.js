@@ -15,6 +15,7 @@ const logger = require('../utils/logger.js');
 const { wantsJson, writeJson } = require('../output/formats.js');
 const { noteMissing } = require('../discography/summary.js');
 const { runningRuns, runsDirectory } = require('../utils/runs.js');
+const { trashFolders } = require('../check/trash.js');
 
 const fileSize = file => (fs.existsSync(file) ? fs.statSync(file).size : 0);
 
@@ -34,7 +35,7 @@ const hostSyncStats = db => {
   };
 };
 
-const getStats = (db, dbPath) => {
+const getStats = (db, dbPath, config = null) => {
   const count = sql => Object.values(db.prepare(sql).get())[0] || 0;
   return {
     path: dbPath,
@@ -48,8 +49,27 @@ const getStats = (db, dbPath) => {
     tagDefinitions: count('SELECT COUNT(*) FROM tags'),
     lastUpdate: getMeta(db, 'lastUpdate'),
     lastBackup: getMeta(db, 'lastBackup'),
-    hostSync: hostSyncStats(db)
+    hostSync: hostSyncStats(db),
+    trash: config ? { folders: _.map(trashFolders(config, db), f => _.omit(f, 'path')) } : null
   };
+};
+
+// db --prune-trash: removes the trash folders of runs the history no longer holds (with dryRun, lists them)
+const pruneTrash = (db, { config, running = [], dryRun = false }) => {
+  const gone = _.filter(trashFolders(config, db, { running }), 'gone');
+  if (gone.length === 0) {
+    logger.info('Every folder in the trash belongs to a run in the history');
+    return [];
+  }
+  _.each(gone, ({ name, bytes }) => logger.info(`  ${name}  ${Math.round(bytes / 1048576)} MB`));
+  const total = `${Math.round(_.sumBy(gone, 'bytes') / 1048576)} MB`;
+  if (dryRun) {
+    logger.info(`Dry run: would remove ${gone.length} trash folders, ${total}`);
+    return gone;
+  }
+  _.each(gone, ({ path: folder }) => fs.rmSync(folder, { recursive: true, force: true }));
+  logger.info(`Removed ${gone.length} trash folders, ${total}`);
+  return gone;
 };
 
 const logBackup = backup => {
@@ -266,7 +286,7 @@ const restore = async ({ config, name, yes, confirm, running }) => {
 
 // db: show database stats; db --update [target]: update the database from mp3 files
 // the switches that each make db do something else
-const dbActions = ['update', 'backup', 'compact', 'excluded', 'readmit', 'restore'];
+const dbActions = ['update', 'backup', 'compact', 'excluded', 'readmit', 'restore', 'prune-trash'];
 
 const dbCommand = async ({
   target,
@@ -278,7 +298,7 @@ const dbCommand = async ({
   out = process.stdout
 }) => {
   // one action a run: the others were dropped without a word
-  const actions = _.filter(dbActions, name => options.switches[name]);
+  const actions = _.filter(dbActions, name => options.switches[_.camelCase(name)]);
   if (actions.length > 1) {
     logger.error(
       `musicman db does one of ${_.map(dbActions, name => `--${name}`).join(', ')} at a time; got ${_.map(actions, name => `--${name}`).join(' and ')}`
@@ -305,14 +325,22 @@ const dbCommand = async ({
   const json = wantsJson(options.switches, 'db');
   if (
     json &&
-    _.some(['update', 'backup', 'compact', 'readmit', 'restore'], name => options.switches[name])
+    _.some(
+      ['update', 'backup', 'compact', 'readmit', 'restore', 'pruneTrash'],
+      name => options.switches[name]
+    )
   ) {
     logger.error('--format json goes with db alone or db --excluded');
     process.exitCode = 1;
     return false;
   }
-  if (options.switches.dryRun && !options.switches.compact && !options.switches.readmit) {
-    logger.error('--dry-run goes with --compact or --readmit');
+  if (
+    options.switches.dryRun &&
+    !options.switches.compact &&
+    !options.switches.readmit &&
+    !options.switches.pruneTrash
+  ) {
+    logger.error('--dry-run goes with --compact, --readmit or --prune-trash');
     process.exitCode = 1;
     return false;
   }
@@ -363,6 +391,15 @@ const dbCommand = async ({
       );
       return { compacted: removed, before, after };
     }
+    if (options.switches.pruneTrash) {
+      return {
+        pruned: pruneTrash(db, {
+          config,
+          running: _.map(running(), 'id'),
+          dryRun: Boolean(options.switches.dryRun)
+        })
+      };
+    }
     if (options.switches.readmit) {
       return {
         readmitted: await readmit(db, {
@@ -381,7 +418,7 @@ const dbCommand = async ({
       });
       return { summary, stats: getStats(db, config.db.path) };
     }
-    const stats = getStats(db, config.db.path);
+    const stats = getStats(db, config.db.path, config);
     if (json) {
       writeJson(stats, out);
       return { stats };
@@ -406,6 +443,7 @@ module.exports = {
     'excluded',
     'readmit',
     'restore',
+    'prune-trash',
     'yes',
     'force',
     'dry-run',
@@ -414,7 +452,7 @@ module.exports = {
   completes: ['paths', 'backups'],
   func: dbCommand,
   // compact removes history for good: its run (and its backup) is kept like the others that write
-  archive: ({ update, backup, compact, readmit: readmitting, dryRun }) =>
-    !dryRun && Boolean(update || backup || compact || readmitting),
+  archive: ({ update, backup, compact, readmit: readmitting, pruneTrash: pruning, dryRun }) =>
+    !dryRun && Boolean(update || backup || compact || readmitting || pruning),
   defaultTarget
 };
