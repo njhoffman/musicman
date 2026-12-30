@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.165.0] - 2026-12-30
+
 ### Added
 
 - `musicman db` shows the trash (the copies `check --fix` took out of the library), and `db --prune-trash` removes
@@ -2996,7 +2998,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.164.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.165.0...HEAD
+[1.165.0]: https://github.com/njhoffman/musicman/compare/v1.164.0...v1.165.0
 [1.164.0]: https://github.com/njhoffman/musicman/compare/v1.163.0...v1.164.0
 [1.163.0]: https://github.com/njhoffman/musicman/compare/v1.162.1...v1.163.0
 [1.162.1]: https://github.com/njhoffman/musicman/compare/v1.162.0...v1.162.1
