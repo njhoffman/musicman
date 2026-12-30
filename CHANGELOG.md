@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.160.0] - 2026-12-29
+
 ### Added
 
 - `musicman artists` takes pictures from fanart.tv too, with a key in `~/.config/musicman/fanart.env`
@@ -2844,7 +2846,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.159.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.160.0...HEAD
+[1.160.0]: https://github.com/njhoffman/musicman/compare/v1.159.0...v1.160.0
 [1.159.0]: https://github.com/njhoffman/musicman/compare/v1.158.0...v1.159.0
 [1.158.0]: https://github.com/njhoffman/musicman/compare/v1.157.0...v1.158.0
 [1.157.0]: https://github.com/njhoffman/musicman/compare/v1.156.0...v1.157.0
