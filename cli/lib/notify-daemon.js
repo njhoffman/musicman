@@ -197,6 +197,22 @@ const main = () => {
     setInterval(digestWeek, 60 * 60 * 1000).unref();
   }
 
+  // the cover cache kept under its size, once a day (checked every hour)
+  const pruneCache = () => {
+    try {
+      const pruned = require('./menu/cover.js').pruneCoversDaily();
+      if (pruned && pruned.removed > 0) {
+        logger.info(
+          `Cover cache: removed ${pruned.removed} images, ${Math.round(pruned.freed / 1048576)} MB`
+        );
+      }
+    } catch (err) {
+      logger.warn(`Cover cache not pruned: ${err.message}`);
+    }
+  };
+  pruneCache();
+  setInterval(pruneCache, 60 * 60 * 1000).unref();
+
   // host sync (sync --hosts) now and every hostSync.interval minutes, on a computer started for it
   require('./notify/hostSync.js').startHostSync({
     config,

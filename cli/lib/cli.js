@@ -45,6 +45,7 @@ const { beginJournal, endJournal } = require('./history/journal.js');
 const { autoBackup } = require('./db/index.js');
 const { publishPaths } = require('./utils/paths.js');
 const { survivePipes } = require('./utils/pipes.js');
+const { reportFailure } = require('./utils/errors.js');
 const { version } = require('../../package.json');
 
 // paths.json for other programs (sleeve); a failure to write it never stops musicman
@@ -155,7 +156,9 @@ const run = async givenArgs => {
   const { command, target, options } = parsed;
 
   if (!target) {
-    throw new Error('No target specified, see musicman --help');
+    throw new Error(
+      `musicman ${command.name} needs a file or folder, or a song playing in MPD (musicman ${command.name} --help)`
+    );
   }
 
   const run = archives(command, options.switches, config)
@@ -214,7 +217,8 @@ const run = async givenArgs => {
 
 survivePipes({ busy: () => changing });
 
-run(process.argv.slice(2));
+// a command that fails prints its message, not an unhandled rejection with a stack
+run(process.argv.slice(2)).catch(err => reportFailure(err));
 
 process.on('unhandledRejection', err => {
   logger.error(`Unhandled Rejection ${err.name}: ${err.message}\n`, err.stack);

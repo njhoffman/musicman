@@ -22,6 +22,7 @@ const {
   artistsToCheck,
   counts,
   nameKey,
+  pruneFiles,
   picturesOf,
   saveArtist,
   savePicture,
@@ -213,7 +214,7 @@ const artistCommand = async ({
         throw new Error(`--limit takes a number of artists, not '${switches.limit}'`);
       }
       const limit = _.isNil(switches.limit) ? Infinity : Number(switches.limit);
-      const all = artistsToCheck(db, { refresh: switches.refresh });
+      const all = artistsToCheck(db, { refresh: switches.refresh, now: now() });
       const todo = _.take(all, limit);
       const minutes = Math.ceil((todo.length * secondsPerArtist) / 60);
       if (switches.dryRun) {
@@ -250,6 +251,11 @@ const artistCommand = async ({
         }
       }
       logger.progressDone();
+      // the files of pictures no row names any more (merged artists, changed addresses)
+      const pruned = pruneFiles(db, directory);
+      if (pruned.length > 0) {
+        logger.info(`Removed ${plural(pruned.length, 'picture file')} no artist uses any more`);
+      }
       const left = all.length - todo.length;
       logger.info(
         `${plural(totals.added, 'new picture')}; ${totals.found} artists with pictures, ${totals.none} without, ${totals.failed} failed (asked again next time)${left > 0 ? `; ${left} left` : ''}`

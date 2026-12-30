@@ -12,7 +12,18 @@ const { beginJournal, endJournal } = require('../history/journal.js');
 const { parseMetadata } = require('../metadata/read.js');
 const { takeLock } = require('../analyze/idle.js');
 const { pullFirst, runHosts } = require('./command.js');
-const { applyPull, planPull, pulledKey, readEntries, songAssignments } = require('./pull.js');
+const {
+  applyPull,
+  expirePending,
+  fieldsHash,
+  forgetPending,
+  listPending,
+  pendingEntries,
+  planPull,
+  pulledKey,
+  readEntries,
+  songAssignments
+} = require('./pull.js');
 const { memoryStore } = require('./store.js');
 const { initHost } = require('./push.js');
 
@@ -334,6 +345,36 @@ describe('Host sync pull', () => {
       expect(result.files).to.deep.equal(['/music/b.mp3']);
       expect(result).to.include({ applied: 1, waiting: 1 });
       expect(pending()).to.deep.equal([{ entry_id: 'minerva-000000001', reason: 'failed' }]);
+    });
+
+    it('should give up an entry that waited too long, list it, and forget it', async () => {
+      const keep = (id, reason, addedAt) =>
+        db
+          .prepare(
+            `INSERT INTO host_sync_pending (entry_id, host, at, entry, reason, added_at, tried_at)
+             VALUES (?, 'minerva', '2026-12-01T00:00:00.000Z', ?, ?, ?, ?)`
+          )
+          .run(id, JSON.stringify({ ...entry(), id }), reason, addedAt, addedAt);
+      keep('minerva-1', 'unknown-song', '2026-11-01T00:00:00.000Z');
+      keep('minerva-2', 'unknown-song', '2026-12-25T00:00:00.000Z');
+      keep('minerva-3', 'unsupported', '2026-12-25T00:00:00.000Z');
+      expect(expirePending(db, { now: new Date('2026-12-30T00:00:00.000Z'), days: 30 })).to.equal(
+        1
+      );
+      expect(_.map(listPending(db), ({ entry: { id }, reason }) => [id, reason])).to.deep.equal([
+        ['minerva-1', 'given-up'],
+        ['minerva-2', 'unknown-song'],
+        ['minerva-3', 'unsupported']
+      ]);
+      // given up ones are not tried; unsupported ones only after this computer's fields change
+      expect(_.map(pendingEntries(db), 'id')).to.deep.equal(['minerva-2', 'minerva-3']);
+      expect(_.map(pendingEntries(db, { retryUnsupported: false }), 'id')).to.deep.equal([
+        'minerva-2'
+      ]);
+      expect(fieldsHash(config)).to.equal(fieldsHash(_.cloneDeep(config)));
+      expect(fieldsHash(config)).to.not.equal(fieldsHash({ library: { tags: [] } }));
+      expect(forgetPending(db)).to.equal(1);
+      expect(forgetPending(db, { all: true })).to.equal(2);
     });
 
     it('should take a write that throws (a file gone) as failed, and a write marked written as done', async () => {

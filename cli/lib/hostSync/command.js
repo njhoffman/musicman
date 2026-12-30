@@ -4,7 +4,7 @@ const { hostName } = require('../history/changes.js');
 const logger = require('../utils/logger.js');
 const { bucketStore } = require('./store.js');
 const { hostStatus, initHost, initKey, pushChanges, requireInit } = require('./push.js');
-const { countPending, pullChanges, pulledKey } = require('./pull.js');
+const { countPending, forgetPending, listPending, pullChanges, pulledKey } = require('./pull.js');
 const { getMeta } = require('../db/database.js');
 
 const defaultBucket = 'musicman-sync';
@@ -118,6 +118,27 @@ const pullLines = (result, dryRun) => {
   ];
 };
 
+// a waiting change, for --status --verbose: when, from where, what, for which song, why it waits
+const waitingSong = (song = {}) =>
+  song.path ||
+  (song.spotify && `spotify:${song.spotify}`) ||
+  song.mbid ||
+  (song.hash && `audio ${song.hash.slice(0, 10)}`) ||
+  '?';
+const pendingLines = rows =>
+  rows.length === 0
+    ? ['No changes waiting']
+    : [
+        'Waiting changes:',
+        ..._.map(
+          rows,
+          ({ entry, reason, addedAt }) =>
+            `  ${`${entry.at}`.slice(0, 10)} ${entry.host}: ${entry.field || entry.kind} ${
+              _.isNil(entry.value) ? '' : `= ${_.truncate(`${entry.value}`, { length: 40 })} `
+            }(${waitingSong(entry.song)}) ${reason}, waiting since ${`${addedAt}`.slice(0, 10)}`
+        )
+      ];
+
 // the lines of sync --hosts --status
 const statusLines = (status, now) => {
   const lines = [
@@ -144,7 +165,10 @@ const statusLines = (status, now) => {
             status.pending.unsupported
               ? `${status.pending.unsupported} of fields not written here`
               : null,
-            status.pending.failed ? `${status.pending.failed} whose write failed` : null
+            status.pending.failed ? `${status.pending.failed} whose write failed` : null,
+            status.pending['given-up']
+              ? `${status.pending['given-up']} given up (--status --verbose lists them, --forget drops them)`
+              : null
           ]).join(', ')}`
         : null
     ])
@@ -214,7 +238,19 @@ const runHosts = async ({
         pending: countPending(db)
       };
       _.each(statusLines(status, now), line => print(line));
+      if (switches.verbose) {
+        _.each(pendingLines(listPending(db)), line => print(line));
+      }
       return status;
+    }
+    if (switches.forget) {
+      const forgotten = dryRun ? 0 : forgetPending(db, { all: Boolean(switches.all) });
+      print(
+        dryRun
+          ? 'Dry run: --forget would drop the given up changes waiting here'
+          : `Dropped ${count(forgotten, 'waiting change')}${switches.all ? '' : ' given up'}`
+      );
+      return { forgotten };
     }
     requireInit(db, host);
     const pulled = await pullChanges({ db, store, config, host, writeSong, now, dryRun });

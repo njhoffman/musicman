@@ -234,6 +234,9 @@ hostSync:
   # minutes between the notify daemon's runs of sync --hosts (also one at its start), on a computer
   # started with sync --hosts --init; 0 turns them off
   interval: 15
+  # days another computer's change waits to be applied here (its song not here yet, its write failed)
+  # before it is given up: listed by sync --hosts --status --verbose, dropped by --forget
+  pendingDays: 30
 
 # musicman musixmatch: lyrics analyses asked for in a day. The plan has 2000 lyrics calls, which sleeve's word
 # timed lyrics share

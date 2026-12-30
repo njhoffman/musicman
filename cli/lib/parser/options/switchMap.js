@@ -181,7 +181,8 @@ module.exports = {
     func: () => ({ refresh: true })
   },
   verbose: {
-    description: 'With --match, list every field written, filled, and kept under each song',
+    description:
+      'With --match, list every field written, filled, and kept under each song; with --hosts --status, the changes waiting',
     alias: '-v',
     func: () => ({ verbose: true })
   },
@@ -513,8 +514,15 @@ module.exports = {
     alias: '-na',
     func: () => ({ newArtists: true })
   },
+  forget: {
+    description:
+      'With sync --hosts, drop the changes from other hosts given up after waiting (with --all, every waiting one)',
+    alias: '-fg',
+    func: () => ({ forget: true })
+  },
   all: {
-    description: 'sort: list every waiting song instead of the first 10',
+    description:
+      'sort: list every waiting song instead of the first 10; sync --hosts --forget: drop every waiting change',
     alias: '-A',
     func: () => ({ all: true })
   }

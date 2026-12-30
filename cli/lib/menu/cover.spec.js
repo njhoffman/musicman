@@ -3,7 +3,14 @@ const os = require('os');
 const path = require('path');
 const { expect } = require('chai');
 
-const { coverFor, folderCover, localCover, remoteCover } = require('./cover.js');
+const {
+  coverFor,
+  folderCover,
+  localCover,
+  pruneCovers,
+  pruneCoversDaily,
+  remoteCover
+} = require('./cover.js');
 const { testImage } = require('../../test/images.js');
 
 describe('Menu covers', () => {
@@ -33,6 +40,40 @@ describe('Menu covers', () => {
     expect(fs.readFileSync(first).equals(testImage('png'))).to.equal(true);
     expect(localCover(song(), cache, { readTags })).to.equal(first);
     expect(reads).to.equal(1);
+  });
+
+  it('should keep one copy of a picture however often its file changes', () => {
+    const readTags = () => ({
+      image: { mime: 'image/jpeg', imageBuffer: testImage('same', { type: 'jpeg' }) }
+    });
+    const first = localCover(song(), cache, { readTags });
+    // a tag write: a new modification time
+    const later = new Date(Date.now() + 5000);
+    fs.utimesSync(song(), later, later);
+    expect(localCover(song(), cache, { readTags })).to.equal(first);
+    const files = fs.readdirSync(cache);
+    expect(files.filter(name => name.startsWith('img-'))).to.have.length(1);
+    expect(files).to.have.length(3);
+  });
+
+  it('should prune the images used longest ago past the size, and their links', () => {
+    fs.mkdirSync(cache, { recursive: true });
+    const put = (name, bytes, ageDays) => {
+      const file = path.join(cache, name);
+      fs.writeFileSync(file, Buffer.alloc(bytes));
+      const at = new Date(Date.now() - ageDays * 86400000);
+      fs.utimesSync(file, at, at);
+    };
+    put('img-old.jpg', 600, 10);
+    put('img-new.jpg', 600, 1);
+    put('spotifyid.jpg', 300, 5);
+    fs.symlinkSync('img-old.jpg', path.join(cache, 'k1.jpg'));
+    fs.symlinkSync('img-new.jpg', path.join(cache, 'k2.jpg'));
+    expect(pruneCovers(cache, { maxBytes: 1000 })).to.deep.equal({ removed: 1, freed: 600 });
+    expect(fs.readdirSync(cache).sort()).to.deep.equal(['img-new.jpg', 'k2.jpg', 'spotifyid.jpg']);
+    // once a day
+    expect(pruneCoversDaily(cache, { maxBytes: 0 })).to.deep.equal({ removed: 2, freed: 900 });
+    expect(pruneCoversDaily(cache, { maxBytes: 0 })).to.equal(null);
   });
 
   it('should pass over a broken embedded picture, also one saved before, for the folder cover', () => {

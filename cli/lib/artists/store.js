@@ -1,4 +1,6 @@
 const _ = require('lodash');
+const fs = require('fs');
+const path = require('path');
 
 const { comparable } = require('../youtube/musicbrainz.js');
 
@@ -157,15 +159,53 @@ const setBanned = (db, ids, banned) =>
         .changes > 0
   );
 
-/** Library artists not looked up yet, or whose lookup failed (every one with refresh), by name. */
-const artistsToCheck = (db, { refresh = false } = {}) =>
+// a lookup that failed is tried again a day after, not on every fetch
+const retryFailedMs = 24 * 60 * 60 * 1000;
+
+/**
+ * Library artists not looked up yet, or whose lookup failed over a day before now (every one with refresh),
+ * by name.
+ */
+const artistsToCheck = (db, { refresh = false, now = new Date() } = {}) =>
   db
     .prepare(
       `SELECT ${columns} FROM artists WHERE in_library = 1
-         ${refresh ? '' : `AND (checked_at IS NULL OR status = 'failed')`}
+         ${refresh ? '' : `AND (checked_at IS NULL OR (status = 'failed' AND checked_at < ?))`}
        ORDER BY name_key`
     )
-    .all();
+    .all(...(refresh ? [] : [new Date(now.getTime() - retryFailedMs).toISOString()]));
+
+/**
+ * Removes the files in directory (the pictures musicman saved, a folder per artist) that no picture names:
+ * those of rows a merge dropped and of addresses a source changed. The artists' own files are elsewhere and
+ * never touched; a banned picture keeps its file, for unban. Returns the files removed.
+ */
+const pruneFiles = (db, directory) => {
+  if (!fs.existsSync(directory)) {
+    return [];
+  }
+  const named = new Set(
+    _.map(db.prepare('SELECT file FROM artist_pictures WHERE file IS NOT NULL').all(), 'file')
+  );
+  const removed = [];
+  _.each(fs.readdirSync(directory), folder => {
+    const dir = path.join(directory, folder);
+    if (!fs.statSync(dir).isDirectory()) {
+      return;
+    }
+    _.each(fs.readdirSync(dir), name => {
+      const file = path.join(dir, name);
+      if (!named.has(file)) {
+        fs.rmSync(file, { force: true });
+        removed.push(file);
+      }
+    });
+    if (fs.readdirSync(dir).length === 0) {
+      fs.rmdirSync(dir);
+    }
+  });
+  return removed;
+};
 
 const counts = db =>
   db
@@ -177,6 +217,7 @@ const counts = db =>
     .get();
 
 module.exports = {
+  pruneFiles,
   artistsToCheck,
   byId,
   counts,

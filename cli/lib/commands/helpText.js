@@ -188,7 +188,8 @@ module.exports = {
       'musicman sync --import [--yes]',
       'musicman sync --features [--refresh] [--yes]',
       'musicman sync --backup [--force]',
-      'musicman sync --hosts [--init | --status] [--dry-run]'
+      'musicman sync --hosts [--init | --status [--verbose]] [--dry-run]',
+      'musicman sync --hosts --forget [--all]'
     ],
     switchHelp: {
       login: 'Log in to Spotify',
@@ -197,7 +198,11 @@ module.exports = {
         'With --match, fetch the Spotify fields of every matched song again; with --features, the audio features of every song',
       recheck:
         'With --match, send matches that fail the current title rules, or a live song paired with a studio track, to review',
-      verbose: 'With --match, list every field written, filled and kept under each song',
+      verbose:
+        'With --match, list every field written, filled and kept under each song; with --hosts --status, every change waiting here',
+      forget:
+        'With --hosts, drop the changes given up after hostSync.pendingDays of waiting (with --all, every waiting one)',
+      all: 'With --hosts --forget, drop every waiting change, not only those given up',
       review: 'List the probable matches waiting for review',
       accept: 'With --review, accept the matches picked in fzf',
       reject:

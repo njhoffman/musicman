@@ -105,10 +105,17 @@ const lookUpArtist = async ({
       return null;
     }
   };
+  // a picture whose address is gone (404, 410) is passed over: the source answered, and asking it again
+  // would find the same stale address
   const keepAll = async candidates => {
     for (const candidate of candidates || []) {
       const kept = await attempt(candidate.source, () =>
-        keepCandidate({ db, artist: current, candidate, directory, fetchImpl })
+        keepCandidate({ db, artist: current, candidate, directory, fetchImpl }).catch(err => {
+          if ([404, 410].includes(err.status)) {
+            return false;
+          }
+          throw err;
+        })
       );
       added += kept ? 1 : 0;
     }

@@ -6,6 +6,29 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman sync --hosts --status --verbose` lists the changes from other hosts waiting to apply here, and
+  `--forget` drops those given up (`--forget --all`, every one). A change waits at most `hostSync.pendingDays`
+  (30) before it is given up; one of a field this host does not write is tried again only after its fields
+  change.
+- The notify daemon keeps the cover cache under 300 MB, once a day, removing the covers used longest ago.
+
+### Changed
+
+- The cover cache keeps each picture once, by its bytes: a song's tag writes add a link, not another copy
+  (the cache held 1.6 GB, 4864 files).
+- An artist whose lookup failed is asked again a day later, not on every `artists fetch`, and a picture whose
+  address is gone (404) is passed over instead of failing the artist.
+
+### Fixed
+
+- A command that fails prints its message and exits 1, instead of "Unhandled Rejection" and a stack (the stack
+  goes to the log; an error of the code itself still shows it). `musicman edit rating=5` with nothing playing
+  says it needs a file or a song playing.
+- `artists fetch` removes the picture files no artist uses any more (merged artists, changed addresses); a
+  banned picture keeps its file.
+
 ## [1.165.1] - 2026-12-30
 
 ### Fixed

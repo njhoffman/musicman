@@ -1732,6 +1732,8 @@ module.exports = {
     'hosts',
     'status',
     'init',
+    'forget',
+    'all',
     'dry-run',
     'format',
     'fzf'

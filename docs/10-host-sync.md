@@ -149,7 +149,9 @@ Both hosts changed the same thing since they last synced:
 - Matches: the newest decision wins; a song reviewed on both is listed.
 - An entry for a song this host does not have (not imported yet, deleted here), or of a field it cannot
   write (one that is not a library field or the rating, such as `title`): kept in `host_sync_pending` and
-  tried again on every run; `--status` counts them.
+  tried again on every run (a field it cannot write only after the host's fields change); `--status` counts
+  them. One that waits over `hostSync.pendingDays` (30) is given up: no longer tried, listed by `--status
+  --verbose`, dropped by `--forget` (`--forget --all` drops every waiting one).
 
 As built: a song is found by its audio hash, else by the MusicBrainz track id or the Spotify id when exactly
 one song has it. An entry loses when a change made here (not one applied from another host) is newer: a
@@ -190,6 +192,8 @@ missing until `sync --hosts --fetch charon` copies it over the LAN. Switching la
 musicman sync --hosts             pull and apply the other hosts' changes, then push this host's
 musicman sync --hosts --status    this host's start, last push, changes waiting to go, how far it read
                                   each other host, entries waiting to apply; each host in the bucket
+musicman sync --hosts --status --verbose   the same, and every change waiting to apply here
+musicman sync --hosts --forget    drop the changes given up after hostSync.pendingDays (--all: every one)
 musicman sync --hosts --init      first run on a host: its changes so far stay local
 musicman sync --hosts --dry-run   what a pull would apply, lose or keep waiting, and what a push would send
 ```

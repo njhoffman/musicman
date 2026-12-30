@@ -52,11 +52,36 @@ const readableImage = file => {
   }
 };
 
+const sha1 = text => crypto.createHash('sha1').update(text).digest('hex');
+
+// the image a cache entry names: a link's target (in the same directory), else the entry itself (saved
+// before images were kept by their bytes)
+const imageOf = entry => {
+  try {
+    return fs.lstatSync(entry).isSymbolicLink()
+      ? path.join(path.dirname(entry), fs.readlinkSync(entry))
+      : entry;
+  } catch {
+    return entry;
+  }
+};
+
+// a cover used now: the prune keeps the images used last
+const touch = file => {
+  const now = new Date();
+  try {
+    fs.utimesSync(file, now, now);
+  } catch {
+    // a cache that cannot be touched is still read
+  }
+};
+
 /**
- * The cover of a local song as an image file: its embedded picture (APIC), saved once per file and
- * modification time to directory, else an image in its folder (cover.jpg, folder.jpg, ...), else null.
- * A broken embedded picture (not an image, imageInfo) is passed over for the folder's, as is one saved
- * before that was checked.
+ * The cover of a local song as an image file: its embedded picture (APIC), else an image in its folder
+ * (cover.jpg, folder.jpg, ...), else null. An embedded picture is saved once by its bytes
+ * (img-<sha1>.jpg), and a link named for the file and its modification time finds it without reading the
+ * tags again: a tag write makes another link, not another copy. A broken embedded picture (not an image,
+ * imageInfo) is passed over for the folder's, as is one saved before that was checked.
  */
 const localCover = (file, directory, { readTags = readFileTags } = {}) => {
   let stat;
@@ -65,16 +90,17 @@ const localCover = (file, directory, { readTags = readFileTags } = {}) => {
   } catch {
     return null;
   }
-  const key = crypto.createHash('sha1').update(`${file}:${stat.mtimeMs}`).digest('hex');
+  const key = sha1(`${file}:${stat.mtimeMs}`);
   const cached = _.find(imageExtensions, ext =>
     fs.existsSync(path.join(directory, `${key}${ext}`))
   );
   if (cached) {
-    const saved = path.join(directory, `${key}${cached}`);
+    const saved = imageOf(path.join(directory, `${key}${cached}`));
     if (readableImage(saved)) {
+      touch(saved);
       return saved;
     }
-    fs.rmSync(saved, { force: true });
+    fs.rmSync(path.join(directory, `${key}${cached}`), { force: true });
     return folderCover(file);
   }
   let image;
@@ -85,8 +111,17 @@ const localCover = (file, directory, { readTags = readFileTags } = {}) => {
   }
   if (image && image.imageBuffer && imageInfo(image.imageBuffer)) {
     fs.mkdirSync(directory, { recursive: true });
-    const saved = path.join(directory, `${key}${extensionOf(image.mime)}`);
-    fs.writeFileSync(saved, image.imageBuffer);
+    const ext = extensionOf(image.mime);
+    const name = `img-${sha1(image.imageBuffer)}${ext}`;
+    const saved = path.join(directory, name);
+    if (fs.existsSync(saved)) {
+      touch(saved);
+    } else {
+      fs.writeFileSync(saved, image.imageBuffer);
+    }
+    const link = path.join(directory, `${key}${ext}`);
+    fs.rmSync(link, { force: true });
+    fs.symlinkSync(name, link);
     return saved;
   }
   return folderCover(file);
@@ -131,4 +166,74 @@ const coverFor = async (
   return fromFile || (track.artUrl ? remoteCover(track.artUrl, directory, { fetchImpl }) : null);
 };
 
-module.exports = { coverDirectory, coverFor, folderCover, localCover, remoteCover };
+const defaultCoverBytes = 300 * 1024 * 1024;
+const pruneStamp = '.pruned';
+
+/**
+ * Keeps the cover cache under maxBytes: the images used longest ago (their modification time, which a use
+ * moves) are removed until the rest fit, then the links whose image went. Resolves to { removed, freed }.
+ */
+const pruneCovers = (directory = coverDirectory(), { maxBytes = defaultCoverBytes } = {}) => {
+  if (!fs.existsSync(directory)) {
+    return { removed: 0, freed: 0 };
+  }
+  const entries = _.compact(
+    _.map(fs.readdirSync(directory), name => {
+      const file = path.join(directory, name);
+      try {
+        return { file, stat: fs.lstatSync(file) };
+      } catch {
+        return null;
+      }
+    })
+  );
+  const images = _.sortBy(
+    _.filter(entries, ({ file, stat }) => stat.isFile() && path.basename(file) !== pruneStamp),
+    ({ stat }) => stat.mtimeMs
+  );
+  let total = _.sumBy(images, ({ stat }) => stat.size);
+  let removed = 0;
+  let freed = 0;
+  for (const { file, stat } of images) {
+    if (total <= maxBytes) {
+      break;
+    }
+    fs.rmSync(file, { force: true });
+    total -= stat.size;
+    freed += stat.size;
+    removed += 1;
+  }
+  _.each(
+    _.filter(entries, ({ stat }) => stat.isSymbolicLink()),
+    ({ file }) => {
+      if (!fs.existsSync(file)) {
+        fs.rmSync(file, { force: true });
+      }
+    }
+  );
+  return { removed, freed };
+};
+
+/** pruneCovers at most once a day (the notify daemon asks every hour): null when it was not due. */
+const pruneCoversDaily = (directory = coverDirectory(), options = {}, now = Date.now()) => {
+  const stamp = path.join(directory, pruneStamp);
+  const last = fs.existsSync(stamp) ? fs.statSync(stamp).mtimeMs : 0;
+  if (now - last < 24 * 60 * 60 * 1000) {
+    return null;
+  }
+  const result = pruneCovers(directory, options);
+  if (fs.existsSync(directory)) {
+    fs.writeFileSync(stamp, '');
+  }
+  return result;
+};
+
+module.exports = {
+  coverDirectory,
+  coverFor,
+  folderCover,
+  localCover,
+  pruneCovers,
+  pruneCoversDaily,
+  remoteCover
+};

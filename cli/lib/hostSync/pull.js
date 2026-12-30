@@ -1,4 +1,5 @@
 const _ = require('lodash');
+const crypto = require('crypto');
 const path = require('path');
 
 const { getMeta, setMeta } = require('../db/database.js');
@@ -81,11 +82,65 @@ const readEntries = async ({ db, store, host }) => {
   return { entries, positions };
 };
 
-const pendingEntries = db =>
+// an entry that has waited this long is given up: kept to be listed, no longer tried
+const defaultPendingDays = 30;
+const fieldsKey = 'hostSync.fields';
+
+// what decides which fields this computer writes: unsupported entries are tried again only when it changes
+const fieldsHash = config =>
+  crypto
+    .createHash('sha1')
+    .update(
+      JSON.stringify(
+        _.sortBy(_.map(_.get(config, 'library.tags', []), ({ id, name }) => `${id}:${name}`))
+      )
+    )
+    .digest('hex');
+
+/**
+ * The entries waiting to be tried again: not those given up, and the unsupported ones (fields this computer
+ * does not write) only when retryUnsupported (its fields changed since they were tried).
+ */
+const pendingEntries = (db, { retryUnsupported = true } = {}) =>
   _.map(
-    db.prepare('SELECT entry FROM host_sync_pending ORDER BY at, entry_id').all(),
+    db
+      .prepare(
+        `SELECT entry FROM host_sync_pending WHERE reason <> 'given-up'
+         ${retryUnsupported ? '' : "AND reason <> 'unsupported'"} ORDER BY at, entry_id`
+      )
+      .all(),
     ({ entry }) => JSON.parse(entry)
   );
+
+/** Gives up the entries waiting longer than days: they stay, to be listed and forgotten. Returns how many. */
+const expirePending = (db, { now = new Date(), days = defaultPendingDays } = {}) =>
+  db
+    .prepare(
+      `UPDATE host_sync_pending SET reason = 'given-up'
+       WHERE reason <> 'given-up' AND added_at < ?`
+    )
+    .run(new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString()).changes;
+
+/** The waiting entries, oldest first: [{ entry, reason, addedAt, triedAt }]. */
+const listPending = db =>
+  _.map(
+    db
+      .prepare(
+        'SELECT entry, reason, added_at, tried_at FROM host_sync_pending ORDER BY at, entry_id'
+      )
+      .all(),
+    row => ({
+      entry: JSON.parse(row.entry),
+      reason: row.reason,
+      addedAt: row.added_at,
+      triedAt: row.tried_at
+    })
+  );
+
+/** Drops the given up entries, every waiting one with all. Returns how many. */
+const forgetPending = (db, { all = false } = {}) =>
+  db.prepare(`DELETE FROM host_sync_pending ${all ? '' : "WHERE reason = 'given-up'"}`).run()
+    .changes;
 
 // the song an entry names: by its audio hash, else the MusicBrainz or Spotify id when one song has it
 const findSong = (db, song = {}) => {
@@ -351,7 +406,8 @@ const applyPull = async ({ db, config, plan, writeSong, now = new Date() }) => {
   const keep = db.prepare(
     `INSERT INTO host_sync_pending (entry_id, host, at, entry, reason, added_at, tried_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (entry_id) DO UPDATE SET reason = excluded.reason, tried_at = excluded.tried_at`
+     ON CONFLICT (entry_id) DO UPDATE SET entry = excluded.entry, reason = excluded.reason,
+       tried_at = excluded.tried_at`
   );
   _.each(
     [...plan.pending, ..._.map(failedEntries, entry => ({ entry, reason: 'failed' }))],
@@ -383,7 +439,17 @@ const pullChanges = async ({
   dryRun = false
 }) => {
   const { entries, positions } = await readEntries({ db, store, host });
-  const plan = planPull({ db, config, entries: [...pendingEntries(db), ...entries], now });
+  const fields = fieldsHash(config);
+  const retryUnsupported = getMeta(db, fieldsKey) !== fields;
+  const givenUp = dryRun
+    ? 0
+    : expirePending(db, { now, days: _.get(config, 'hostSync.pendingDays', defaultPendingDays) });
+  const plan = planPull({
+    db,
+    config,
+    entries: [...pendingEntries(db, { retryUnsupported }), ...entries],
+    now
+  });
   if (dryRun) {
     return {
       read: entries.length,
@@ -397,6 +463,7 @@ const pullChanges = async ({
   }
   const result = await applyPull({ db, config, plan, writeSong, now });
   setMeta(db, pulledKey, positions);
+  setMeta(db, fieldsKey, fields);
   setMeta(db, lastPullKey, {
     at: now.toISOString(),
     read: entries.length,
@@ -404,7 +471,7 @@ const pullChanges = async ({
     lost: plan.lost.length,
     waiting: plan.pending.length + result.waiting
   });
-  return { read: entries.length, plan, positions, ...result };
+  return { read: entries.length, plan, positions, givenUp, ...result };
 };
 
 const countPending = db =>
@@ -418,6 +485,11 @@ const countPending = db =>
 module.exports = {
   applyPull,
   countPending,
+  expirePending,
+  fieldsHash,
+  forgetPending,
+  listPending,
+  pendingEntries,
   counterOf,
   findSong,
   lastPullKey,

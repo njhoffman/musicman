@@ -221,7 +221,7 @@ const extensionOf = (contentType, url) => {
 const download = async (url, { fetchImpl = fetch, timeoutMs = 30000 } = {}) => {
   const response = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
+    throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
   }
   const data = Buffer.from(await response.arrayBuffer());
   if (!imageSize(data)) {

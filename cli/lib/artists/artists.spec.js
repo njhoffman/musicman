@@ -20,6 +20,7 @@ const {
   findArtist,
   mergeArtist,
   picturesOf,
+  pruneFiles,
   saveArtist,
   savePicture,
   setBanned,
@@ -213,8 +214,14 @@ describe('artist pictures', () => {
       const c = saveArtist(db, { name: 'C', inLibrary: true });
       saveArtist(db, { name: 'D' });
       db.prepare(`UPDATE artists SET checked_at = 'x', status = 'found' WHERE id = ?`).run(a.id);
-      db.prepare(`UPDATE artists SET checked_at = 'x', status = 'failed' WHERE id = ?`).run(c.id);
+      db.prepare(
+        `UPDATE artists SET checked_at = '2026-12-01T10:00:00.000Z', status = 'failed' WHERE id = ?`
+      ).run(c.id);
       expect(artistsToCheck(db).map(row => row.name)).to.deep.equal(['B', 'C']);
+      // a failure is asked again a day after, not on every fetch
+      expect(
+        artistsToCheck(db, { now: new Date('2026-12-01T20:00:00.000Z') }).map(row => row.name)
+      ).to.deep.equal(['B']);
       expect(artistsToCheck(db, { refresh: true }).map(row => row.name)).to.deep.equal([
         'A',
         'B',
@@ -492,7 +499,56 @@ describe('artist pictures', () => {
         'TheAudioDB: TheAudioDB did not answer: TimeoutError'
       ]);
       expect(result.artist.status).to.equal('failed');
-      expect(artistsToCheck(db).map(row => row.name)).to.deep.equal(['Air']);
+      expect(artistsToCheck(db)).to.deep.equal([]);
+      const tomorrow = new Date(Date.now() + 25 * 60 * 60 * 1000);
+      expect(artistsToCheck(db, { now: tomorrow }).map(row => row.name)).to.deep.equal(['Air']);
+    });
+
+    it('should pass over a picture whose address is gone, not fail the artist', async () => {
+      const artist = saveArtist(db, {
+        name: 'Gone',
+        inLibrary: true,
+        mbid: '11111111-2222-3333-4444-555555555555'
+      });
+      const result = await lookUpArtist({
+        db,
+        artist,
+        sources: {
+          theAudioDb: async () => [
+            { source: 'theaudiodb', origin: 'https://x/gone.jpg', url: 'https://x/gone.jpg' }
+          ]
+        },
+        ownFiles,
+        directory: dir,
+        fetchImpl: async () => ({ ok: false, status: 404 })
+      });
+      expect(result.failures).to.deep.equal([]);
+      expect(result.artist.status).to.equal('none');
+    });
+
+    it('should remove the saved files no picture names, never a banned one', () => {
+      const artist = saveArtist(db, { name: 'Kept', inLibrary: true });
+      const folder = path.join(dir, `${artist.id}`);
+      fs.mkdirSync(folder, { recursive: true });
+      const kept = path.join(folder, 'theaudiodb-1.jpg');
+      const banned = path.join(folder, 'theaudiodb-2.jpg');
+      const stale = path.join(folder, 'theaudiodb-3.jpg');
+      [kept, banned, stale].forEach(file => fs.writeFileSync(file, 'x'));
+      savePicture(db, artist.id, {
+        kind: 'portrait',
+        source: 'theaudiodb',
+        origin: 'a',
+        file: kept
+      });
+      savePicture(db, artist.id, {
+        kind: 'portrait',
+        source: 'theaudiodb',
+        origin: 'b',
+        file: banned
+      });
+      setBanned(db, [picturesOf(db, artist.id)[1].id], true);
+      expect(pruneFiles(db, dir)).to.deep.equal([stale]);
+      expect(fs.readdirSync(folder).sort()).to.deep.equal(['theaudiodb-1.jpg', 'theaudiodb-2.jpg']);
     });
 
     it('should mark an artist with no pictures anywhere as none', async () => {

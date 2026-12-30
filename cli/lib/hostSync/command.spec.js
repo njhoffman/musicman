@@ -42,6 +42,40 @@ describe('sync --hosts', () => {
   });
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
+  it('should list the waiting changes with --status --verbose, and drop the given up ones with --forget', async () => {
+    const store = memoryStore();
+    await run({ init: true }, store);
+    const db = openDatabase(file);
+    const entry = {
+      id: 'minerva-000000007',
+      host: 'minerva',
+      at: '2026-11-01T10:00:00.000Z',
+      song: { spotify: '4uLU6hMCjMI75M1A2tKUQC' },
+      kind: 'set',
+      field: 'rating',
+      value: '4.5'
+    };
+    db.prepare(
+      `INSERT INTO host_sync_pending (entry_id, host, at, entry, reason, added_at, tried_at)
+       VALUES (?, 'minerva', ?, ?, 'given-up', '2026-11-01T11:00:00.000Z', NULL)`
+    ).run(entry.id, entry.at, JSON.stringify(entry));
+    db.close();
+    const { printed } = await run({ status: true, verbose: true }, store);
+    expect(printed).to.include(
+      '  waiting to apply: 1 given up (--status --verbose lists them, --forget drops them)'
+    );
+    expect(printed.slice(-2)).to.deep.equal([
+      'Waiting changes:',
+      '  2026-11-01 minerva: rating = 4.5 (spotify:4uLU6hMCjMI75M1A2tKUQC) given-up, waiting since 2026-11-01'
+    ]);
+    expect((await run({ forget: true }, store)).printed).to.deep.equal([
+      'Dropped 1 waiting change given up'
+    ]);
+    expect((await run({ status: true, verbose: true }, store)).printed).to.include(
+      'No changes waiting'
+    );
+  });
+
   it('should start, push and report, each in a line', async () => {
     const store = memoryStore();
     addChange();
