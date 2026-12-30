@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.167.0] - 2026-12-30
+
 ### Added
 
 - Host sync sends new songs: a song `db --update` adds on a computer started with `sync --hosts --init`
@@ -3040,7 +3042,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.166.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.167.0...HEAD
+[1.167.0]: https://github.com/njhoffman/musicman/compare/v1.166.0...v1.167.0
 [1.166.0]: https://github.com/njhoffman/musicman/compare/v1.165.1...v1.166.0
 [1.165.1]: https://github.com/njhoffman/musicman/compare/v1.165.0...v1.165.1
 [1.165.0]: https://github.com/njhoffman/musicman/compare/v1.164.0...v1.165.0
