@@ -22,8 +22,10 @@ const {
   planPull,
   pulledKey,
   readEntries,
+  receiveSongs,
   songAssignments
 } = require('./pull.js');
+const { announceSong } = require('../history/changes.js');
 const { memoryStore } = require('./store.js');
 const { initHost } = require('./push.js');
 
@@ -88,6 +90,123 @@ describe('Host sync pull', () => {
     db = openDatabase(':memory:');
   });
   afterEach(() => db.close());
+
+  describe('receiveSongs', () => {
+    let staging;
+    const addSong = (hash, fields = {}) => ({
+      ...entry(),
+      kind: 'add-song',
+      field: undefined,
+      value: undefined,
+      song: { hash },
+      object: `audio/${hash.slice(0, 2)}/${hash}.mp3`,
+      ...fields
+    });
+    const addedRows = () =>
+      db.prepare("SELECT song_hash, origin FROM changes WHERE kind = 'add-song' ORDER BY id").all();
+    const pendingRows = () =>
+      db.prepare('SELECT entry_id, reason FROM host_sync_pending ORDER BY entry_id').all();
+    const songConfig = () => ({ ...config, sync: { downloadDirectory: staging } });
+    beforeEach(() => {
+      staging = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-receive-'));
+    });
+    afterEach(() => fs.rmSync(staging, { recursive: true, force: true }));
+
+    it('should fetch and import a song this computer lacks, once, and not send it back', async () => {
+      const add = addSong('aa1111');
+      const store = memoryStore({ [add.object]: Buffer.from('audio') });
+      const imported = [];
+      const importSongs = async ({ files }) => {
+        imported.push(..._.map(files, file => fs.readFileSync(file, 'utf8')));
+        song('Unrated/Artist/new.mp3', { hash: 'aa1111' });
+        return {};
+      };
+      const result = await receiveSongs({
+        db,
+        store,
+        config: songConfig(),
+        entries: [add],
+        importSongs
+      });
+      expect(imported).to.deep.equal(['audio']);
+      expect(result.received).to.deep.equal([{ entry: add, path: 'Unrated/Artist/new.mp3' }]);
+      expect(addedRows()).to.deep.equal([{ song_hash: 'aa1111', origin: add.id }]);
+      expect(fs.readdirSync(path.join(staging, 'host-sync'))).to.deep.equal([]);
+      // received already: nothing fetched again
+      const again = await receiveSongs({
+        db,
+        store,
+        config: songConfig(),
+        entries: [add],
+        importSongs
+      });
+      expect(again).to.include({ fetch: 0 });
+      expect(imported).to.have.length(1);
+    });
+
+    it('should only log a song whose audio is here, and count in a dry run', async () => {
+      song('Rated/here.mp3', { hash: 'bb2222' });
+      const here = addSong('bb2222');
+      const away = addSong('cc3333');
+      const store = memoryStore();
+      const dry = await receiveSongs({
+        db,
+        store,
+        config: songConfig(),
+        entries: [here, away],
+        dryRun: true
+      });
+      expect(dry.fetch).to.equal(1);
+      expect(addedRows()).to.deep.equal([]);
+      await receiveSongs({ db, store, config: songConfig(), entries: [here] });
+      expect(addedRows()).to.deep.equal([{ song_hash: 'bb2222', origin: here.id }]);
+    });
+
+    it('should keep waiting a song the bucket lacks or the import fails, and give up a beets duplicate', async () => {
+      const missing = addSong('dd4444');
+      const broken = addSong('ee5555');
+      const duplicate = addSong('ff6666');
+      const store = memoryStore({
+        [broken.object]: Buffer.from('x'),
+        [duplicate.object]: Buffer.from('y')
+      });
+      const importSongs = async ({ files }) => ({
+        skip: [{ file: _.find(files, file => file.includes('ff6666')) }]
+      });
+      const result = await receiveSongs({
+        db,
+        store,
+        config: songConfig(),
+        entries: [missing, broken, duplicate],
+        importSongs
+      });
+      expect(_.map(result.failed, 'error')).to.deep.equal([
+        'audio/dd/dd4444.mp3 is not in the bucket',
+        'beets did not import it',
+        'beets skipped it as a duplicate'
+      ]);
+      expect(pendingRows()).to.deep.equal(
+        _.sortBy(
+          [
+            { entry_id: missing.id, reason: 'failed' },
+            { entry_id: broken.id, reason: 'failed' },
+            { entry_id: duplicate.id, reason: 'given-up' }
+          ],
+          'entry_id'
+        )
+      );
+      expect(addedRows()).to.deep.equal([]);
+    });
+
+    it('should log a song added here once, only on a computer started for host sync', () => {
+      const id = song('Unrated/mine.mp3', { hash: '991234' });
+      expect(announceSong(db, { config, songId: id })).to.equal(false);
+      setMeta(db, 'hostSync.init', { host: 'charon' });
+      expect(announceSong(db, { config, songId: id })).to.equal(true);
+      expect(announceSong(db, { config, songId: id })).to.equal(false);
+      expect(addedRows()).to.deep.equal([{ song_hash: '991234', origin: null }]);
+    });
+  });
 
   describe('readEntries', () => {
     it("should read only the other hosts' logs, from where it stopped", async () => {

@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Host sync sends new songs: a song `db --update` adds on a computer started with `sync --hosts --init`
+  (imported, downloaded or copied in) is uploaded to the bucket with the next push, and the other computer's
+  pull downloads it and imports it with beets as is, then applies its tag changes in the same run. A song
+  deleted on one computer still stays on the other.
+
 ## [1.166.0] - 2026-12-30
 
 ### Added

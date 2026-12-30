@@ -3,7 +3,8 @@ const _ = require('lodash');
 /**
  * The shared S3 bucket of host sync (docs/10-host-sync.md), as a store of text objects by key:
  * put(key, text), get(key) resolving to the text or null when there is none, and list(prefix) resolving to
- * the keys under prefix in key order. The client is made on first use from hostSync.profile (the
+ * the keys under prefix in key order; putBytes(key, data) and getBytes(key) (a Buffer, or null) for a
+ * song's audio, and has(key). The client is made on first use from hostSync.profile (the
  * credentials and region of that profile in ~/.aws, never credentials from the environment) and
  * hostSync.region when set; tests pass a
  * memoryStore instead.
@@ -25,6 +26,20 @@ const bucketStore = ({ bucket, profile, region }) => {
     }
     return client;
   };
+  const missing = err =>
+    ['NoSuchKey', 'NotFound'].includes(err.name) || _.get(err, '$metadata.httpStatusCode') === 404;
+  // an object's body read by how (a string, bytes), or null when there is none
+  const read = async (key, how) => {
+    try {
+      const { Body } = await s3().send(new sdk.GetObjectCommand({ Bucket: bucket, Key: key }));
+      return await how(Body);
+    } catch (err) {
+      if (missing(err)) {
+        return null;
+      }
+      throw err;
+    }
+  };
   return {
     bucket,
     put: async (key, text) => {
@@ -38,12 +53,30 @@ const bucketStore = ({ bucket, profile, region }) => {
       );
     },
     get: async key => {
+      const text = await read(key, Body => Body.transformToString());
+      return text;
+    },
+    putBytes: async (key, data) => {
+      await s3().send(
+        new sdk.PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          Body: data,
+          ContentType: 'audio/mpeg'
+        })
+      );
+    },
+    getBytes: async key => {
+      const bytes = await read(key, Body => Body.transformToByteArray());
+      return bytes ? Buffer.from(bytes) : null;
+    },
+    has: async key => {
       try {
-        const { Body } = await s3().send(new sdk.GetObjectCommand({ Bucket: bucket, Key: key }));
-        return await Body.transformToString();
+        await s3().send(new sdk.HeadObjectCommand({ Bucket: bucket, Key: key }));
+        return true;
       } catch (err) {
-        if (err.name === 'NoSuchKey' || _.get(err, '$metadata.httpStatusCode') === 404) {
-          return null;
+        if (missing(err)) {
+          return false;
         }
         throw err;
       }
@@ -71,6 +104,11 @@ const memoryStore = (objects = {}) => ({
     objects[key] = text;
   },
   get: async key => (_.has(objects, key) ? objects[key] : null),
+  putBytes: async (key, data) => {
+    objects[key] = Buffer.from(data);
+  },
+  getBytes: async key => (_.has(objects, key) ? Buffer.from(objects[key]) : null),
+  has: async key => _.has(objects, key),
   list: async prefix => _.sortBy(_.filter(_.keys(objects), key => key.startsWith(prefix)))
 });
 

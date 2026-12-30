@@ -1,4 +1,6 @@
 const _ = require('lodash');
+const fs = require('fs');
+const path = require('path');
 
 const { getMeta, setMeta } = require('../db/database.js');
 const { filledFieldSql, songIdentity } = require('../history/changes.js');
@@ -44,11 +46,50 @@ const entryOf = (row, host) =>
       ),
       kind: row.kind,
       field: row.field,
-      value: row.value,
+      // an add-song entry's value is the bucket key of its audio
+      ...(row.kind === 'add-song' ? { object: row.value } : { value: row.value }),
       previous: row.previous
     },
     _.isUndefined
   );
+
+// where a song's audio is kept in the bucket: by its audio hash, written once
+const audioKey = (hash, file) =>
+  `audio/${hash.slice(0, 2)}/${hash}${path.extname(file || '').toLowerCase() || '.mp3'}`;
+
+/**
+ * Sends the audio of the add-song rows among rows (songs added here) to the bucket, unless it is there
+ * already, and keeps its key as the row's value. A song gone from here since it was added has nothing to
+ * send: its row is left out (returned in gone). Returns { rows, uploaded, gone }.
+ */
+const sendAudio = async ({ db, store, baseDirectory, rows }) => {
+  const kept = [];
+  const gone = [];
+  let uploaded = 0;
+  const setKey = db.prepare('UPDATE changes SET value = ? WHERE id = ?');
+  for (const row of rows) {
+    if (row.kind !== 'add-song') {
+      kept.push(row);
+      continue;
+    }
+    const song = row.song_hash
+      ? db.prepare('SELECT path FROM songs WHERE audio_hash = ?').get(row.song_hash)
+      : null;
+    const file = song ? path.join(baseDirectory, song.path) : null;
+    if (!file || !fs.existsSync(file)) {
+      gone.push(row);
+      continue;
+    }
+    const key = audioKey(row.song_hash, file);
+    if (!(await store.has(key))) {
+      await store.putBytes(key, fs.readFileSync(file));
+      uploaded += 1;
+    }
+    setKey.run(key, row.id);
+    kept.push({ ...row, value: key });
+  }
+  return { rows: kept, uploaded, gone };
+};
 
 // the key of a batch: named by its first entry, so the same batch pushed again lands on the same key
 const batchKey = (host, firstId) => `log/${host}/${padded(firstId)}.jsonl`;
@@ -153,6 +194,7 @@ const pushChanges = async ({
   store,
   host,
   version,
+  baseDirectory = '/',
   now = new Date(),
   batchSize = defaultBatchSize,
   dryRun = false
@@ -160,25 +202,40 @@ const pushChanges = async ({
   requireInit(db, host);
   if (dryRun) {
     const entries = countUnpushed(db);
-    return { entries, batches: Math.ceil(entries / batchSize), keys: [], dryRun: true };
+    const songs = db
+      .prepare(`SELECT count(*) AS n FROM changes WHERE ${unpushed} AND kind = 'add-song'`)
+      .get().n;
+    return {
+      entries,
+      songs,
+      batches: Math.ceil(entries / batchSize),
+      keys: [],
+      dryRun: true
+    };
   }
   const at = now.toISOString();
   const mark = db.prepare('UPDATE changes SET pushed_at = ? WHERE id >= ? AND id <= ?');
   const keys = [];
   let entries = 0;
+  let songs = 0;
   for (;;) {
     const rows = unpushedRows(db, batchSize);
     if (rows.length === 0) {
       break;
     }
+    // the audio first, so an entry never names audio the bucket lacks
+    const sent = await sendAudio({ db, store, baseDirectory, rows });
+    songs += _.filter(sent.rows, { kind: 'add-song' }).length;
     const key = batchKey(host, rows[0].id);
-    await store.put(
-      key,
-      `${_.map(rows, row => JSON.stringify(entryOf(withIdentity(db, row), host))).join('\n')}\n`
-    );
+    if (sent.rows.length > 0) {
+      await store.put(
+        key,
+        `${_.map(sent.rows, row => JSON.stringify(entryOf(withIdentity(db, row), host))).join('\n')}\n`
+      );
+      keys.push(key);
+    }
     mark.run(at, rows[0].id, _.last(rows).id);
-    keys.push(key);
-    entries += rows.length;
+    entries += sent.rows.length;
   }
   if (keys.length > 0) {
     setMeta(db, lastPushKey, {
@@ -189,7 +246,7 @@ const pushChanges = async ({
     });
   }
   await writeHost(store, db, { host, version, now });
-  return { entries, batches: keys.length, keys };
+  return { entries, songs, batches: keys.length, keys };
 };
 
 /**
@@ -217,6 +274,7 @@ const hostStatus = async ({ db, store, host }) => {
 };
 
 module.exports = {
+  audioKey,
   batchKey,
   defaultBatchSize,
   entryOf,

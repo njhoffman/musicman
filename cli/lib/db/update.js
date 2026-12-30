@@ -12,6 +12,7 @@ const { mbidOrNull } = require('../metadata/musicbrainzIds.js');
 const { readMetadataFull, parseMetadata } = require('../metadata/read.js');
 const { isPopulated } = require('../metadata/tags.js');
 const { relinkHistory } = require('../history/relink.js');
+const { announceSong } = require('../history/changes.js');
 const { trackIdName } = require('../spotify/fields.js');
 const { setMeta, transaction } = require('./database.js');
 const { movedTo, rememberMoves } = require('./moved.js');
@@ -361,6 +362,10 @@ const updateDatabase = async (
     }
     statements.deleteTags.run(songId);
     rows.forEach(([frameId, value]) => statements.insertTag.run(songId, frameId, value));
+    if (action === 'added') {
+      // a new song on a computer started for host sync: its audio goes to the other hosts
+      announceSong(db, { config, songId });
+    }
     counts[action] += 1;
     onFile(action, file.path, moved ? moved.path : null);
   };

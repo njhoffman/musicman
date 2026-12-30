@@ -1077,9 +1077,10 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `sync --hosts` run, conflicts, pending entries for unknown songs, a pull's `--dry-run`.
       Part 2 done in 1.157.0 (`cli/lib/hostSync/pull.js`, migration: `host_sync_pending`), with fakes, a temp
       database and a real mp3; not tried live, which needs minerva set up and `--init` on both hosts.
-- [ ] **Imports travel through S3.** (p2) [feature] (added 2026-11-14) import uploads each new song's audio as
+- [x] **Imports travel through S3.** (p2) [feature] (added 2026-11-14) (done 2026-12-30 03:47) import uploads each new song's audio as
       `audio/<hash>.mp3` and writes an `add` entry; applying one downloads and imports it like `sync --import`.
-      `hostSync.audio: lan` instead leaves it to `--fetch <host>` over the LAN.
+      `hostSync.audio: lan` instead leaves it to `--fetch <host>` over the LAN. Built for S3 only (every song
+      `db --update` adds; beets imports it as is); deletes do not travel (decided 2026-12-30).
 - [x] **`sync --push` pulls first.** (p2) [feature] (added 2026-11-14) (done 2026-12-29 20:53) with `hostSync` set, a Spotify push runs a host pull
       first and refuses when it fails (`--force`), so a host never pushes playlists without the other's ratings.
 - [x] **Daemon runs host sync.** (p3) [feature] (added 2026-11-14) (done 2026-12-29 21:04) the notify daemon runs `sync --hosts` at start and every
@@ -1091,7 +1092,13 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
 - [ ] **Set up minerva.** (p2) [chore] (added 2026-11-14) copy the `musicman-sync` profile (`~/.aws/credentials` and
       `~/.aws/config`) from charon, rsync the library over the LAN, copy charon's database once on the same
       build (matches and history come along), `sync --hosts --init` on both; then rate a song on each and
-      check both hosts end up with both ratings.
+      check both hosts end up with both ratings. minerva's library goes on `/mnt/data/Music/Sorted` (ext4, 5.4 TB
+      free; its root disk has 41 GB for 51 GB of songs), so its `mpd.baseDirectory`, MPD's `music_directory`
+      and beets' `directory` point there (decided 2026-12-30).
+- [ ] **Deletes travel between hosts.** (p3) [feature] (added 2026-12-30) a song removed on one computer (a
+      duplicate `check` trashed, a song deleted by hand) stays on the other: `add-song` travels, `delete` does
+      not (doc "Change log entries"). A `delete` entry would move the other host's copy to its own trash,
+      undoable there, never removing it outright; guard against a library that is not mounted.
 - [x] **A missing or moved file stops host sync for good.** (p1) [bug] (added 2026-12-29) (done 2026-12-29 21:57) `editWrite`
       (`hostSync/command.js:48`) reads the tag with `readTagBuffer`, which throws ENOENT when the database path is
       stale (beets moved the song, no `db --update` since); `applyPull` (`pull.js:275`) does not catch it, so

@@ -1,3 +1,6 @@
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { expect } = require('chai');
 
 const { getMeta, openDatabase, setMeta } = require('../db/database.js');
@@ -175,7 +178,7 @@ describe('Host sync push', () => {
       expect(JSON.parse(store.objects['hosts/charon.json']).lastPush).to.include({ entries: 5 });
       // nothing left: an empty push sends no batch and keeps the last push
       const again = await pushChanges({ db, store, host: 'charon', now: later });
-      expect(again).to.deep.equal({ entries: 0, batches: 0, keys: [] });
+      expect(again).to.deep.equal({ entries: 0, songs: 0, batches: 0, keys: [] });
       expect(getMeta(db, lastPushKey)).to.include({ entries: 5 });
     });
 
@@ -240,6 +243,37 @@ describe('Host sync push', () => {
       expect(pushed()).to.have.length(2);
     });
 
+    it('should send a new song’s audio before its entry, once, and leave out one gone since', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-push-audio-'));
+      try {
+        const store = memoryStore();
+        await initHost({ db, store, host: 'charon', version: '1.167.0', now });
+        fs.mkdirSync(path.join(dir, 'Unrated'));
+        fs.writeFileSync(path.join(dir, 'Unrated', 'new.mp3'), 'audio');
+        db.prepare(
+          "INSERT INTO songs (path, mtime, size, audio_hash) VALUES ('Unrated/new.mp3', 1, 5, 'abcdef')"
+        ).run();
+        change({ hash: 'abcdef', kind: 'add-song', field: null, value: null, previous: null });
+        change({ hash: 'gone99', kind: 'add-song', field: null, value: null, previous: null });
+        const result = await pushChanges({
+          db,
+          store,
+          host: 'charon',
+          version: '1.167.0',
+          now: later,
+          baseDirectory: dir
+        });
+        expect(result).to.include({ entries: 1, songs: 1 });
+        expect(store.objects['audio/ab/abcdef.mp3'].toString()).to.equal('audio');
+        const [entry] = lines(store.objects[result.keys[0]]);
+        expect(entry).to.include({ kind: 'add-song', object: 'audio/ab/abcdef.mp3' });
+        expect(entry).to.not.have.property('value');
+        expect(pushed()).to.have.length(2);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it('should count what it would send in a dry run', async () => {
       const store = memoryStore();
       await initHost({ db, store, host: 'charon', now });
@@ -253,7 +287,7 @@ describe('Host sync push', () => {
         dryRun: true,
         batchSize: 1
       });
-      expect(result).to.deep.equal({ entries: 2, batches: 2, keys: [], dryRun: true });
+      expect(result).to.deep.equal({ entries: 2, songs: 0, batches: 2, keys: [], dryRun: true });
       expect(pushed()).to.deep.equal([]);
     });
   });

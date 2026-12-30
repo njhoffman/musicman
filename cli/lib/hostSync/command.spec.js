@@ -13,7 +13,7 @@ describe('sync --hosts', () => {
   let file;
   const now = new Date('2026-12-12T12:00:00Z');
   const config = { hostSync: { name: 'charon' } };
-  const run = async (switches, store) => {
+  const run = async (switches, store, extra = {}) => {
     const printed = [];
     const result = await runHosts({
       config,
@@ -23,7 +23,8 @@ describe('sync --hosts', () => {
       store,
       now,
       print: line => printed.push(line),
-      lock: () => takeLock(path.join(dir, 'host-sync.lock'), 'sync --hosts')
+      lock: () => takeLock(path.join(dir, 'host-sync.lock'), 'sync --hosts'),
+      ...extra
     });
     return { result, printed };
   };
@@ -74,6 +75,50 @@ describe('sync --hosts', () => {
     expect((await run({ status: true, verbose: true }, store)).printed).to.include(
       'No changes waiting'
     );
+  });
+
+  it('should receive a song another host added, then apply its changes in the same pull', async () => {
+    const store = memoryStore();
+    await run({ init: true }, store);
+    const add = {
+      id: 'minerva-000000001',
+      host: 'minerva',
+      at: '2026-12-12T10:00:00.000Z',
+      song: { hash: 'ab1234' },
+      kind: 'add-song',
+      object: 'audio/ab/ab1234.mp3'
+    };
+    const rate = {
+      id: 'minerva-000000002',
+      host: 'minerva',
+      at: '2026-12-12T10:01:00.000Z',
+      song: { hash: 'ab1234' },
+      kind: 'set',
+      field: 'rating',
+      value: '4.5'
+    };
+    store.objects['log/minerva/000000001.jsonl'] =
+      `${JSON.stringify(add)}\n${JSON.stringify(rate)}\n`;
+    store.objects[add.object] = Buffer.from('audio');
+    const written = [];
+    const { printed } = await run({}, store, {
+      config: { ...config, sync: { downloadDirectory: dir }, mpd: { baseDirectory: dir } },
+      importSongs: async ({ db }) => {
+        db.prepare(
+          "INSERT INTO songs (path, mtime, size, audio_hash) VALUES ('Unrated/new.mp3', 0, 0, 'ab1234')"
+        ).run();
+        return {};
+      },
+      writeSong: (file, assignments) => {
+        written.push([file, assignments]);
+        return null;
+      },
+      afterWrite: async () => {}
+    });
+    expect(printed).to.include('Received 1 new song');
+    expect(printed).to.include('  new: Unrated/new.mp3 from minerva');
+    expect(written).to.have.length(1);
+    expect(written[0][0]).to.equal(path.join(dir, 'Unrated/new.mp3'));
   });
 
   it('should start, push and report, each in a line', async () => {

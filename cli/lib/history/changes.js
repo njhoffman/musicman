@@ -125,6 +125,27 @@ const recordChanges = (
   return entries.length;
 };
 
+/**
+ * Logs a song db --update added (songId) as an add-song entry, for host sync to send its audio to the other
+ * hosts (docs/10-host-sync.md): only on a computer started for host sync, and only once per audio hash, so a
+ * song another host sent (logged with its origin before its import) or one put back is not sent again.
+ * Returns whether it was logged.
+ */
+const announceSong = (db, { config, songId, now = new Date() }) => {
+  const started = db.prepare("SELECT 1 FROM meta WHERE key = 'hostSync.init'").get();
+  const song = songIdentity(db, { songId });
+  if (!started || !song.hash) {
+    return false;
+  }
+  const known = db
+    .prepare("SELECT 1 FROM changes WHERE kind = 'add-song' AND song_hash = ?")
+    .get(song.hash);
+  if (known) {
+    return false;
+  }
+  return recordChanges(db, { config, song, entries: [{ kind: 'add-song' }], now }) > 0;
+};
+
 // a spotify_matches row as the log keeps it: the decision, not when it was looked up
 const matchDecision = row =>
   row
@@ -176,6 +197,7 @@ const compactChanges = (
 };
 
 module.exports = {
+  announceSong,
   compactChanges,
   defaultChangeDays,
   filledFieldSql,

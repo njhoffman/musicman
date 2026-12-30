@@ -3,8 +3,8 @@
 Status: written 2026-11-14; being built (TODO.md section 15). Built so far: the audio hash
 (`songs.audio_hash`, step 1) and the change log (the `changes` table, step 2), 2026-11-15; the bucket and
 its credentials, 2026-11-21; `sync --hosts` with `--init`, push and `--status`, 2026-12-12; pull, apply,
-conflicts and a pull's `--dry-run`, `sync --push` pulling first, and the notify daemon running it, 2026-12-29.
-Not yet: imports through S3 (`add-song`, `delete`).
+conflicts and a pull's `--dry-run`, `sync --push` pulling first, and the notify daemon running it, 2026-12-29;
+new songs through S3 (`add-song`), 2026-12-30. Not yet: deletes (`delete`).
 
 Two computers keep a full copy of the library and both play, rate, tag, review matches, and import:
 **charon** (laptop, leaves the house) and **minerva** (desktop, stays home). Host sync keeps them the same.
@@ -77,8 +77,17 @@ skipped. Changes made by hand are kept for good. `origin` marks a row that appli
   applying one is a `musicman edit` assignment (`rating=4.5`, `mood=+Calm`, `mood=-Sad`).
 - `kind`: `set` (a single value field, `value` and `previous`, null for none), `add` / `remove` (one value
   of a multi value field: context, mood, picks), `match` (the song's `spotify_matches` decision: status,
-  track id, source, reviewed, rejected ids, as JSON), `add-song` (an imported song, with `object`, the S3
-  key of its audio; step 5), `delete` (step 5).
+  track id, source, reviewed, rejected ids, as JSON), `add-song` (a new song, with `object`, the S3 key of
+  its audio), `delete` (not built: a song deleted on one host stays on the other).
+- `add-song` is logged for every song `db --update` adds on a computer started with `--init`, whatever
+  brought it (`sync --import`, `youtube`, a discography download, a file copied in), once per audio hash. The
+  push sends the file as it is then to `audio/<hash[0:2]>/<hash>.mp3` (skipped when the key exists) before the
+  entry; a song gone since it was added is left out. The other host's pull downloads it into
+  `<sync.downloadDirectory>/host-sync/`, imports it with beets as is (`beet import -s -q -A`, as `sync
+  --import` does, so beets files it by its tags), updates the database, and logs it with the entry as its
+  origin, so it is not sent back; this comes before the rest of the pull, so the song's tag changes apply in
+  the same run. A song whose audio hash is here already is only logged. A download or import that fails waits
+  (reason `failed`); a song beets skips as a duplicate is given up.
 - `id`: the host and a counter of its own, so entries never collide and a host knows how far it read.
 - An undo is not special: it writes the entries that put the old values back.
 
@@ -212,5 +221,5 @@ hostSync:
   profile: musicman-sync
   region: # when the profile has none
   interval: 15 # minutes between the notify daemon's runs; 0: none
-  audio: s3 # or lan; planned
+  pendingDays: 30 # days a change waits to be applied before it is given up
 ```

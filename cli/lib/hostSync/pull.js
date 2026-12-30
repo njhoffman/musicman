@@ -1,9 +1,11 @@
 const _ = require('lodash');
 const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const { getMeta, setMeta } = require('../db/database.js');
-const { hostName, isFilledField } = require('../history/changes.js');
+const { hostName, isFilledField, recordChanges } = require('../history/changes.js');
 const { journaledMatch, withOrigin } = require('../history/journal.js');
 const { isMbid } = require('../metadata/musicbrainzIds.js');
 const { trackIdName } = require('../spotify/fields.js');
@@ -424,6 +426,170 @@ const applyPull = async ({ db, config, plan, writeSong, now = new Date() }) => {
   return { files, failed, applied, waiting: failedEntries.length };
 };
 
+// keeps entries waiting, [{ entry, reason }], or drops the waiting ones of ids
+const keepPending = (db, items, now) => {
+  const at = now.toISOString();
+  const keep = db.prepare(
+    `INSERT INTO host_sync_pending (entry_id, host, at, entry, reason, added_at, tried_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (entry_id) DO UPDATE SET entry = excluded.entry, reason = excluded.reason,
+       tried_at = excluded.tried_at`
+  );
+  _.each(items, ({ entry, reason }) =>
+    keep.run(entry.id, entry.host, entry.at, JSON.stringify(entry), reason, at, at)
+  );
+};
+const dropPending = (db, ids) => {
+  const drop = db.prepare('DELETE FROM host_sync_pending WHERE entry_id = ?');
+  _.each(ids, id => drop.run(id));
+};
+
+/**
+ * Imports the files with beets as they are (the way sync --import does: no autotagging, so beets files
+ * each by its tags), then updates the database from the library. Resolves to the beets log, parsed.
+ */
+const beetsImport = async ({ db, config, files }) => {
+  const { execBeet } = require('../beets/sort.js');
+  const { importConfigArgs, parseBeetsLog } = require('../sync/import.js');
+  const { updateDatabase } = require('../db/update.js');
+  const log = path.join(path.dirname(files[0]), 'beets-import.log');
+  fs.rmSync(log, { force: true });
+  await execBeet([...importConfigArgs(config), 'import', '-s', '-q', '-A', '-l', log, ...files]);
+  await updateDatabase(db, { config, target: config.mpd.baseDirectory });
+  return parseBeetsLog(fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '');
+};
+
+// the folder a pull downloads songs into before beets imports them
+const stagingDirectory = config =>
+  path.join(_.get(config, 'sync.downloadDirectory') || os.tmpdir(), 'host-sync');
+
+/**
+ * Brings the songs of add-song entries here: each whose audio this computer lacks is downloaded from the
+ * bucket and imported (importSongs, beetsImport), and logged with the entry as its origin, so it is not
+ * sent back. One whose audio is here already is only logged. A download or import that fails keeps the
+ * entry waiting (reason failed). With dryRun, only counts what it would fetch. Resolves to
+ * { received: [{ entry, path }], failed: [{ entry, error }], fetch }.
+ */
+const receiveSongs = async ({
+  db,
+  store,
+  config,
+  entries,
+  importSongs = beetsImport,
+  now = new Date(),
+  dryRun = false
+}) => {
+  const adds = _.uniqBy(_.filter(entries, { kind: 'add-song' }), 'id');
+  const result = { received: [], failed: [], fetch: 0 };
+  if (adds.length === 0) {
+    return result;
+  }
+  const applied = new Set(
+    _.map(
+      db.prepare("SELECT origin FROM changes WHERE kind = 'add-song' AND origin IS NOT NULL").all(),
+      'origin'
+    )
+  );
+  const byHash = hash =>
+    hash ? db.prepare('SELECT id, path FROM songs WHERE audio_hash = ?').get(hash) : null;
+  const log = entry =>
+    recordChanges(db, {
+      config,
+      song: {
+        hash: _.get(entry, 'song.hash', null),
+        mbid: _.get(entry, 'song.mbid', null),
+        spotify: _.get(entry, 'song.spotify', null),
+        path: null
+      },
+      entries: [{ kind: 'add-song', value: entry.object }],
+      origin: entry.id,
+      now
+    });
+  const done = [];
+  const toFetch = [];
+  _.each(adds, entry => {
+    if (applied.has(entry.id) || !entry.object || !_.get(entry, 'song.hash')) {
+      done.push(entry.id);
+    } else if (byHash(entry.song.hash)) {
+      if (!dryRun) {
+        log(entry);
+      }
+      done.push(entry.id);
+    } else {
+      toFetch.push(entry);
+    }
+  });
+  result.fetch = toFetch.length;
+  if (dryRun) {
+    return result;
+  }
+  dropPending(db, done);
+  if (toFetch.length === 0) {
+    return result;
+  }
+  const staging = stagingDirectory(config);
+  fs.mkdirSync(staging, { recursive: true });
+  const fetched = [];
+  for (const entry of toFetch) {
+    try {
+      const data = await store.getBytes(entry.object);
+      if (!data) {
+        throw new Error(`${entry.object} is not in the bucket`);
+      }
+      const file = path.join(staging, path.basename(entry.object));
+      fs.writeFileSync(file, data);
+      fetched.push({ entry, file });
+    } catch (err) {
+      result.failed.push({ entry, error: err.message });
+    }
+  }
+  if (fetched.length > 0) {
+    // logged before the import, so the database update that adds them does not send them back
+    const ids = _.map(fetched, ({ entry }) => {
+      log(entry);
+      return entry.id;
+    });
+    const forget = () =>
+      db
+        .prepare(
+          `DELETE FROM changes WHERE kind = 'add-song' AND origin IN (${_.map(ids, () => '?').join(', ')})`
+        )
+        .run(...ids);
+    let beets = {};
+    try {
+      beets = (await importSongs({ db, config, files: _.map(fetched, 'file') })) || {};
+    } catch (err) {
+      forget();
+      result.failed.push(..._.map(fetched, ({ entry }) => ({ entry, error: err.message })));
+      fetched.length = 0;
+    }
+    const skipped = new Set(_.map(beets.skip, 'file'));
+    const unlog = db.prepare("DELETE FROM changes WHERE kind = 'add-song' AND origin = ?");
+    _.each(fetched, ({ entry, file }) => {
+      const song = byHash(entry.song.hash);
+      if (song) {
+        result.received.push({ entry, path: song.path });
+        return;
+      }
+      unlog.run(entry.id);
+      // a song beets skips (a duplicate of one here) would be skipped again: given up, not tried
+      result.failed.push(
+        skipped.has(file)
+          ? { entry, error: 'beets skipped it as a duplicate', reason: 'given-up' }
+          : { entry, error: 'beets did not import it' }
+      );
+    });
+    _.each(fetched, ({ file }) => fs.rmSync(file, { force: true }));
+  }
+  dropPending(db, _.map(result.received, 'entry.id'));
+  keepPending(
+    db,
+    _.map(result.failed, ({ entry, reason = 'failed' }) => ({ entry, reason })),
+    now
+  );
+  return result;
+};
+
 /**
  * Pulls: reads the new entries (readEntries) and the pending ones, plans them (planPull) and, unless
  * dryRun, applies them (applyPull) and moves hostSync.pulled on. Resolves to { read, plan, files,
@@ -435,6 +601,7 @@ const pullChanges = async ({
   config,
   host,
   writeSong,
+  importSongs = beetsImport,
   now = new Date(),
   dryRun = false
 }) => {
@@ -444,12 +611,20 @@ const pullChanges = async ({
   const givenUp = dryRun
     ? 0
     : expirePending(db, { now, days: _.get(config, 'hostSync.pendingDays', defaultPendingDays) });
-  const plan = planPull({
-    db,
-    config,
-    entries: [...pendingEntries(db, { retryUnsupported }), ...entries],
-    now
+  const [adds, changes] = _.partition([...pendingEntries(db, { retryUnsupported }), ...entries], {
+    kind: 'add-song'
   });
+  // the new songs first, so their tag changes in the same pull find them
+  const songs = await receiveSongs({
+    db,
+    store,
+    config,
+    entries: adds,
+    importSongs,
+    now,
+    dryRun
+  });
+  const plan = planPull({ db, config, entries: changes, now });
   if (dryRun) {
     return {
       read: entries.length,
@@ -458,6 +633,7 @@ const pullChanges = async ({
       failed: [],
       applied: 0,
       positions,
+      songs,
       dryRun: true
     };
   }
@@ -469,9 +645,10 @@ const pullChanges = async ({
     read: entries.length,
     applied: result.applied,
     lost: plan.lost.length,
-    waiting: plan.pending.length + result.waiting
+    waiting: plan.pending.length + result.waiting + songs.failed.length,
+    received: songs.received.length
   });
-  return { read: entries.length, plan, positions, givenUp, ...result };
+  return { read: entries.length, plan, positions, givenUp, songs, ...result };
 };
 
 const countPending = db =>
@@ -484,6 +661,8 @@ const countPending = db =>
 
 module.exports = {
   applyPull,
+  receiveSongs,
+  stagingDirectory,
   countPending,
   expirePending,
   fieldsHash,

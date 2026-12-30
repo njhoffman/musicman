@@ -75,7 +75,13 @@ const pullLines = (result, dryRun) => {
   const { plan } = result;
   const waiting = _.countBy(plan.pending, 'reason');
   const toApply = plan.apply.length;
-  if (result.read === 0 && toApply === 0 && plan.lost.length === 0) {
+  if (
+    result.read === 0 &&
+    toApply === 0 &&
+    plan.lost.length === 0 &&
+    !_.get(result, 'songs.received.length') &&
+    !_.get(result, 'songs.failed.length')
+  ) {
     return [
       `Nothing new from the other hosts${
         plan.pending.length ? `; ${count(plan.pending.length, 'change')} still waiting` : ''
@@ -105,6 +111,19 @@ const pullLines = (result, dryRun) => {
     waiting.unsupported ? `${waiting.unsupported} of fields not written here` : null,
     plan.skewed ? `${plan.skewed} dated in the future (a clock is off)` : null
   ]);
+  const songs = result.songs || { received: [], failed: [], fetch: 0 };
+  const songLines = dryRun
+    ? songs.fetch
+      ? [`Would fetch ${count(songs.fetch, 'new song')} from the bucket`]
+      : []
+    : [
+        ...(songs.received.length ? [`Received ${count(songs.received.length, 'new song')}`] : []),
+        ..._.map(songs.received, ({ entry, path: where }) => `  new: ${where} from ${entry.host}`),
+        ..._.map(
+          songs.failed,
+          ({ entry, error }) => `  not received: ${entry.object} from ${entry.host}: ${error}`
+        )
+      ];
   return [
     `${dryRun ? 'Would pull' : 'Pulled'} ${count(result.read, 'change')}${
       hosts.length ? ` from ${hosts.join(', ')}` : ''
@@ -114,7 +133,8 @@ const pullLines = (result, dryRun) => {
       ({ entry, song, newer }) =>
         `  lost: ${songName(song, entry)} ${changeText(entry)} from ${entry.host} (changed here ${newer})`
     ),
-    ..._.map(result.failed || [], ({ file, error }) => `  failed: ${file}: ${error}`)
+    ..._.map(result.failed || [], ({ file, error }) => `  failed: ${file}: ${error}`),
+    ...songLines
   ];
 };
 
@@ -213,6 +233,7 @@ const runHosts = async ({
   print = line => logger.info(line),
   writeSong = editWrite(config),
   afterWrite = afterEdit(config),
+  importSongs,
   lock = hostsLock
 }) => {
   const host = hostName(config);
@@ -253,16 +274,35 @@ const runHosts = async ({
       return { forgotten };
     }
     requireInit(db, host);
-    const pulled = await pullChanges({ db, store, config, host, writeSong, now, dryRun });
+    const pulled = await pullChanges({
+      db,
+      store,
+      config,
+      host,
+      writeSong,
+      now,
+      dryRun,
+      ...(importSongs ? { importSongs } : {})
+    });
     _.each(pullLines(pulled, dryRun), line => print(line));
     if (pulled.files.length > 0) {
       await afterWrite(pulled.files);
     }
-    const result = await pushChanges({ db, store, host, version, now, dryRun });
+    const result = await pushChanges({
+      db,
+      store,
+      host,
+      version,
+      now,
+      dryRun,
+      baseDirectory: _.get(config, 'mpd.baseDirectory', '/')
+    });
     print(
       result.entries === 0
         ? 'No changes to push'
-        : `${dryRun ? 'Would push' : 'Pushed'} ${count(result.entries, 'change')} in ${count(result.batches, 'batch', 'batches')} to ${store.bucket}`
+        : `${dryRun ? 'Would push' : 'Pushed'} ${count(result.entries, 'change')} in ${count(result.batches, 'batch', 'batches')}${
+            result.songs ? `, with ${count(result.songs, 'new song')}` : ''
+          } to ${store.bucket}`
     );
     return { ...result, pulled };
   } finally {
@@ -281,6 +321,8 @@ const hostsDidSomething = result =>
       _.get(result, 'pulled.read') > 0 ||
       _.get(result, 'pulled.applied') > 0 ||
       _.size(_.get(result, 'pulled.failed')) > 0 ||
+      _.size(_.get(result, 'pulled.songs.received')) > 0 ||
+      _.size(_.get(result, 'pulled.songs.failed')) > 0 ||
       _.size(_.get(result, 'pulled.plan.lost')) > 0)
   );
 
