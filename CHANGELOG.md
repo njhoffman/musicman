@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman artists` takes pictures from fanart.tv too, with a key in `~/.config/musicman/fanart.env`
+  (`FANART_API_KEY`, and `FANART_CLIENT_KEY` for a personal one): its artist thumbs as portraits and its HD
+  backgrounds (1920x1080), at most `artistPictures.fanartLimit` (4) of each, the most liked first.
+  `musicman artists fetch --refresh` adds them to artists looked up before. Without a key it is left out.
+
 ## [1.159.0] - 2026-12-29
 
 ### Added

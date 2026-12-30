@@ -125,7 +125,7 @@ read-only, as for `spotify_track_files`.
 | `mbid`       | TEXT    | the artist's MusicBrainz id, or null                                              |
 | `spotify_id` | TEXT    | the artist's Spotify id, or null                                                  |
 | `kind`       | TEXT    | `portrait` (placed like a cover) or `background` (wide, about 16:9)               |
-| `source`     | TEXT    | `file` (the artist's own folder), `manual`, `theaudiodb` or `spotify`             |
+| `source`     | TEXT    | `file` (the artist's own folder), `manual`, `theaudiodb`, `fanarttv` or `spotify` |
 | `file`       | TEXT    | the picture, absolute: JPEG, PNG or WebP                                          |
 | `width`      | INTEGER | in pixels, or null when its header could not be read                              |
 | `height`     | INTEGER | in pixels, or null                                                                |

@@ -1,5 +1,6 @@
 const _ = require('lodash');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const { jsonFetcher } = require('../recommend/sources.js');
@@ -15,6 +16,10 @@ const { imageSize } = require('./imageSize.js');
 const theAudioDbSpacing = 2100;
 // MusicBrainz takes one request a second
 const musicBrainzSpacing = 1100;
+// fanart.tv sets no limit it publishes; two requests a second keeps a full fetch gentle
+const fanartSpacing = 500;
+// the most pictures of each kind kept from fanart.tv, the most liked first (a popular artist has dozens)
+const defaultFanartLimit = 4;
 
 /** TheAudioDB, by MusicBrainz id: its thumb as the portrait, its fanart and wide thumb as backgrounds. */
 const theAudioDb = ({ key = '123', json = jsonFetcher({ spacing: theAudioDbSpacing }) } = {}) => {
@@ -40,6 +45,85 @@ const theAudioDb = ({ key = '123', json = jsonFetcher({ spacing: theAudioDbSpaci
         artist && /^https?:\/\//.test(artist[field] || '')
           ? { kind, source: 'theaudiodb', origin: artist[field], url: artist[field] }
           : null
+      )
+    );
+  };
+};
+
+/**
+ * The fanart.tv keys: FANART_API_KEY (a project's key, needed) and FANART_CLIENT_KEY (a personal key, which
+ * shows pictures sooner after they are added), from the environment or ~/.config/musicman/fanart.env;
+ * { apiKey: null } without one. The file is read, never printed.
+ */
+const fanartKeys = (env = process.env, read = fs.readFileSync) => {
+  let text = '';
+  try {
+    text = read(
+      path.join(
+        env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'),
+        'musicman',
+        'fanart.env'
+      ),
+      'utf8'
+    );
+  } catch {
+    text = '';
+  }
+  const fromFile = name => {
+    const [, value = ''] =
+      new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=\\s*["']?([^"'\\s]+)`, 'm').exec(text) || [];
+    return value || null;
+  };
+  return {
+    apiKey: env.FANART_API_KEY || fromFile('FANART_API_KEY'),
+    clientKey: env.FANART_CLIENT_KEY || fromFile('FANART_CLIENT_KEY')
+  };
+};
+
+/**
+ * fanart.tv, by MusicBrainz id: its artist thumbs as portraits and its HD backgrounds (1920x1080) as
+ * backgrounds, at most limit of each, the most liked first. An artist fanart.tv does not know is a 404:
+ * no pictures, not a failure. The address holds the keys, so it is never shown.
+ */
+const fanartTv = ({
+  apiKey,
+  clientKey = null,
+  limit = defaultFanartLimit,
+  json = jsonFetcher({ spacing: fanartSpacing })
+}) => {
+  const kinds = [
+    ['artistthumb', 'portrait'],
+    ['artistbackground', 'background']
+  ];
+  return async ({ mbid }) => {
+    if (!mbid) {
+      return [];
+    }
+    const params = new URLSearchParams(
+      _.omitBy({ api_key: apiKey, client_key: clientKey }, _.isNil)
+    );
+    let body;
+    try {
+      body = await json(`https://webservice.fanart.tv/v3/music/${mbid}?${params}`, 'fanart.tv');
+    } catch (err) {
+      if (/answered 404/.test(err.message)) {
+        return [];
+      }
+      throw err;
+    }
+    return _.flatMap(kinds, ([field, kind]) =>
+      _.map(
+        _.take(
+          _.orderBy(
+            _.filter(_.get(body, field) || [], image =>
+              /^https?:\/\//.test(_.get(image, 'url') || '')
+            ),
+            [image => Number(image.likes) || 0],
+            ['desc']
+          ),
+          limit
+        ),
+        image => ({ kind, source: 'fanarttv', origin: image.url, url: image.url })
       )
     );
   };
@@ -149,6 +233,9 @@ const download = async (url, { fetchImpl = fetch, timeoutMs = 30000 } = {}) => {
 module.exports = {
   download,
   extensionOf,
+  defaultFanartLimit,
+  fanartKeys,
+  fanartTv,
   musicBrainzBySpotify,
   ownFiles,
   spotifyPhoto,

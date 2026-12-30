@@ -10,6 +10,9 @@ const { lookUpArtist, pictureDirectory, resolveArtist } = require('../artists/fe
 const { imageSize, kindOfSize } = require('../artists/imageSize.js');
 const { artistFolders, libraryArtists } = require('../artists/library.js');
 const {
+  defaultFanartLimit,
+  fanartKeys,
+  fanartTv,
   musicBrainzBySpotify,
   ownFiles,
   spotifyPhoto,
@@ -48,9 +51,18 @@ const openDb = config => () => {
 const spotifyClient = (config, env) =>
   missingCredentials(getCredentials(config, env)).length === 0 ? lazyUserClient(config, env) : null;
 
-/** The sources of a run: TheAudioDB, MusicBrainz (an id from a Spotify one), Spotify's photo. */
-const defaultSources = (config, env, client) => ({
+/**
+ * The sources of a run: TheAudioDB, fanart.tv (left out without a key), MusicBrainz (an id from a Spotify
+ * one), Spotify's photo.
+ */
+const defaultSources = (config, env, client, keys = fanartKeys(env)) => ({
   theAudioDb: theAudioDb({ key: _.get(config, 'artistPictures.theaudiodbKey') || '123' }),
+  fanartTv: keys.apiKey
+    ? fanartTv({
+        ...keys,
+        limit: _.get(config, 'artistPictures.fanartLimit') || defaultFanartLimit
+      })
+    : null,
   musicBrainz: musicBrainzBySpotify(),
   spotify: spotifyPhoto({ client, imageDirectory: artistImageDirectory(config, env) })
 });

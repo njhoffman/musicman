@@ -82,7 +82,7 @@ const keepCandidate = async ({ db, artist, candidate, directory, fetchImpl }) =>
  * (folders, absolute), then TheAudioDB by its MusicBrainz id (found from its Spotify id when the tags give
  * none), then Spotify's photo. A source that fails is noted and the others go on; the artist is marked
  * failed then, so the next fetch asks again. Returns { artist, added, failures }.
- * sources: { theAudioDb, musicBrainz, spotify } (sources.js), each optional.
+ * sources: { theAudioDb, fanartTv, musicBrainz, spotify } (sources.js), each optional.
  */
 const lookUpArtist = async ({
   db,
@@ -122,6 +122,9 @@ const lookUpArtist = async ({
   }
   if (sources.theAudioDb && current.mbid) {
     await keepAll(await attempt('TheAudioDB', () => sources.theAudioDb(current)));
+  }
+  if (sources.fanartTv && current.mbid) {
+    await keepAll(await attempt('fanart.tv', () => sources.fanartTv(current)));
   }
   if (sources.spotify && current.spotifyId) {
     await keepAll(await attempt('Spotify', () => sources.spotify(current)));

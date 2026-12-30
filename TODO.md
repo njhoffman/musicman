@@ -238,11 +238,12 @@ Reviewed: 2026-12-29
       artist from MusicBrainz's link to its Spotify page, not a name search. Done: `musicman artists` (pictures,
       fetch, ban, unban, add), docs/16-artist-pictures.md, the contract section. sleeve's and backdrop's parts
       go in their TODOs.
-- [~] **fanart.tv as a source of artist pictures.** (p3) [feature] (added 2026-12-12) more pictures per artist and
+- [x] **fanart.tv as a source of artist pictures.** (p3) [feature] (added 2026-12-12) (done 2026-12-29 21:08) more pictures per artist and
       1920x1080 backgrounds, by MusicBrainz id. Needs a project API key (registered by the user at fanart.tv, kept in
       `~/.config/musicman/fanart.env` like the Last.fm one); a personal key shows newer pictures sooner. A source
       in `cli/lib/artists/sources.js` beside TheAudioDB, left out without a key; `artist fetch --refresh` then
       adds its pictures to artists looked up already.
+      Done in 1.160.0 with fakes only: no key was in place yet, so it is untried against fanart.tv.
 - [ ] **Generate artwork when none can be found.** (p3) [feature] (added 2026-11-01) for singles still without a cover, generate one
       (e.g. artist and title over a color derived from the grouping), clearly marked as generated so a real cover
       can replace it later.

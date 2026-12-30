@@ -67,6 +67,10 @@ const program = {
       'The Last.fm keys (LASTFM_API_KEY, LASTFM_API_SECRET) and the session of scrobble login'
     ],
     ['~/.config/musicman/spotify.env', 'The Spotify credentials of the musicman-notify service'],
+    [
+      '~/.config/musicman/fanart.env',
+      'The fanart.tv keys of musicman artists (FANART_API_KEY, FANART_CLIENT_KEY)'
+    ],
     ['~/.local/state/musicman/', 'The archived runs (logs) and the plays waiting for Last.fm']
   ],
   examples: [

@@ -123,7 +123,8 @@ const picturesOf = (db, artistId, { all = false } = {}) =>
     .prepare(
       `SELECT ${pictureColumns} FROM artist_pictures WHERE artist_id = ? ${all ? '' : 'AND banned = 0'}
        ORDER BY kind DESC,
-         CASE source WHEN 'file' THEN 0 WHEN 'manual' THEN 1 WHEN 'theaudiodb' THEN 2 ELSE 3 END, id`
+         CASE source WHEN 'file' THEN 0 WHEN 'manual' THEN 1 WHEN 'theaudiodb' THEN 2
+           WHEN 'fanarttv' THEN 3 ELSE 4 END, id`
     )
     .all(artistId);
 

@@ -7,7 +7,14 @@ const { openDatabase } = require('../db/database.js');
 const { lookUpArtist, resolveArtist, spotifyIdOf } = require('./fetch.js');
 const { imageSize, kindOfSize } = require('./imageSize.js');
 const { firstName, libraryArtists } = require('./library.js');
-const { musicBrainzBySpotify, ownFiles, spotifyPhoto, theAudioDb } = require('./sources.js');
+const {
+  fanartKeys,
+  fanartTv,
+  musicBrainzBySpotify,
+  ownFiles,
+  spotifyPhoto,
+  theAudioDb
+} = require('./sources.js');
 const {
   artistsToCheck,
   findArtist,
@@ -249,6 +256,72 @@ describe('artist pictures', () => {
       expect(await theAudioDb({ json })({ mbid: null })).to.deep.equal([]);
     });
 
+    it('should take the most liked fanart.tv thumbs and backgrounds, up to the limit of each', async () => {
+      const asked = [];
+      const image = (url, likes) => ({ id: url, url, likes: `${likes}` });
+      const json = async url => {
+        asked.push(url);
+        return {
+          name: 'Radiohead',
+          artistthumb: [image('https://f/t1.jpg', 1), image('https://f/t2.jpg', 9)],
+          artistbackground: [
+            image('https://f/b1.jpg', 2),
+            image('https://f/b2.jpg', 7),
+            image('https://f/b3.jpg', 5),
+            { url: 'not an address' }
+          ],
+          hdmusiclogo: [image('https://f/logo.png', 99)]
+        };
+      };
+      const found = await fanartTv({ apiKey: 'project', clientKey: 'mine', limit: 2, json })({
+        mbid: radiohead
+      });
+      expect(asked).to.deep.equal([
+        `https://webservice.fanart.tv/v3/music/${radiohead}?api_key=project&client_key=mine`
+      ]);
+      expect(found.map(({ kind, source, url }) => [kind, source, url])).to.deep.equal([
+        ['portrait', 'fanarttv', 'https://f/t2.jpg'],
+        ['portrait', 'fanarttv', 'https://f/t1.jpg'],
+        ['background', 'fanarttv', 'https://f/b2.jpg'],
+        ['background', 'fanarttv', 'https://f/b3.jpg']
+      ]);
+      expect(await fanartTv({ apiKey: 'k', json })({ mbid: null })).to.deep.equal([]);
+    });
+
+    it('should take an artist fanart.tv does not know as none, and fail on other errors', async () => {
+      const failing = message => async () => {
+        throw new Error(message);
+      };
+      expect(
+        await fanartTv({ apiKey: 'k', json: failing('fanart.tv answered 404') })({
+          mbid: radiohead
+        })
+      ).to.deep.equal([]);
+      await fanartTv({ apiKey: 'k', json: failing('fanart.tv answered 401') })({
+        mbid: radiohead
+      }).then(
+        () => expect.fail('should fail'),
+        err => expect(err.message).to.equal('fanart.tv answered 401')
+      );
+    });
+
+    it('should read the fanart.tv keys from the environment, else fanart.env', () => {
+      const file = "# fanart.tv\nexport FANART_API_KEY='project'\nFANART_CLIENT_KEY=mine\n";
+      const read = () => file;
+      expect(fanartKeys({ XDG_CONFIG_HOME: '/c' }, read)).to.deep.equal({
+        apiKey: 'project',
+        clientKey: 'mine'
+      });
+      expect(fanartKeys({ FANART_API_KEY: 'env' }, read)).to.deep.equal({
+        apiKey: 'env',
+        clientKey: 'mine'
+      });
+      const none = () => {
+        throw new Error('ENOENT');
+      };
+      expect(fanartKeys({}, none)).to.deep.equal({ apiKey: null, clientKey: null });
+    });
+
     it('should take a MusicBrainz id only when the Spotify page is linked to one artist', async () => {
       const answers = {
         one: { relations: [{ artist: { id: coldplay } }] },
@@ -346,11 +419,26 @@ describe('artist pictures', () => {
                 }
               ]
             : [],
+        fanartTv: async ({ mbid }) =>
+          mbid === coldplay
+            ? [
+                {
+                  kind: 'background',
+                  source: 'fanarttv',
+                  origin: 'https://f/b',
+                  url: 'https://f/b'
+                }
+              ]
+            : [],
         spotify: async () => [
           { kind: 'portrait', source: 'spotify', origin: 'spotify:artist:x', url: 'https://i/x' }
         ]
       };
-      const fetchImpl = fetchOf({ 'https://r2/t': [700, 700], 'https://i/x': [640, 640] });
+      const fetchImpl = fetchOf({
+        'https://r2/t': [700, 700],
+        'https://f/b': [1920, 1080],
+        'https://i/x': [640, 640]
+      });
       const run = () =>
         lookUpArtist({
           db,
@@ -363,7 +451,7 @@ describe('artist pictures', () => {
           now: () => new Date('2026-12-12T12:00:00Z')
         });
       const result = await run();
-      expect(result.added).to.equal(3);
+      expect(result.added).to.equal(4);
       expect(result.failures).to.deep.equal([]);
       expect(result.artist).to.include({
         id: artist.id,
@@ -375,7 +463,8 @@ describe('artist pictures', () => {
       expect(pictures.map(({ kind, source, width }) => [kind, source, width])).to.deep.equal([
         ['portrait', 'theaudiodb', 700],
         ['portrait', 'spotify', 640],
-        ['background', 'file', 1920]
+        ['background', 'file', 1920],
+        ['background', 'fanarttv', 1920]
       ]);
       // its own file stays where it is; the others are in the artist's folder of pictures
       expect(pictures[2].file).to.equal(path.join(folder, 'fanart.jpg'));

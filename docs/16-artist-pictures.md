@@ -26,15 +26,20 @@ In this order, each artist's pictures from every source that has some:
 3. **[TheAudioDB](https://www.theaudiodb.com)**, by the artist's MusicBrainz id: its thumb (a 700x700
    portrait), up to four fanart pictures and a wide thumb (backgrounds). The free shared key allows 30 requests
    a minute; `artistPictures.theaudiodbKey` takes a key of your own.
-4. **Spotify**: the artist's photo (640x640), the one `sync --match` saved already
+4. **[fanart.tv](https://fanart.tv)**, by the artist's MusicBrainz id, with a key only: its artist thumbs
+   (portraits, 1000x1000) and HD backgrounds (1920x1080), at most `artistPictures.fanartLimit` (4) of each,
+   the most liked first. The keys go in `~/.config/musicman/fanart.env` (or the environment):
+   `FANART_API_KEY=...` (a project key, needed) and `FANART_CLIENT_KEY=...` (your personal key, which shows
+   pictures sooner after they are added). An artist fanart.tv does not know gets nothing, not a failure.
+   `musicman artists fetch --refresh` adds its pictures to artists looked up before the key was there.
+5. **Spotify**: the artist's photo (640x640), the one `sync --match` saved already
    (`spotify.artistImageDirectory`), else from the Web API.
 
 The MusicBrainz id comes from the songs' tags (`MusicBrainz Artist Id`, which beets writes). An artist without
 one gets it from MusicBrainz, which links artists to their Spotify page, when the songs have a Spotify artist
 id; a page linked to several artists gives none. Artists with neither id get only their own files.
 
-Last.fm gives no real artist pictures, and fanart.tv (more pictures, 1920x1080 backgrounds) needs an API key of
-your own; it is not a source yet.
+Last.fm gives no real artist pictures.
 
 ## Fetching
 

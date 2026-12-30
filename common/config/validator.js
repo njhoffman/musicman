@@ -194,7 +194,8 @@ const configSchema = {
     required: false,
     properties: {
       directory: { type: 'string', required: false },
-      theaudiodbKey: { type: 'string', required: false }
+      theaudiodbKey: { type: 'string', required: false },
+      fanartLimit: { type: 'number', required: false }
     }
   },
   analyze: {
