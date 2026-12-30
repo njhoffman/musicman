@@ -33,6 +33,7 @@ const { loadConfig } = require('musicman-common/config');
 const _ = require('lodash');
 
 const commandParser = require('./parser/index.js');
+const { commandFirst } = require('./parser/command.js');
 const commands = require('./commands/index.js');
 const { defaultArgs } = require('./commands/status.js');
 const { getAvailableSong } = require('./clients/mpd.js');
@@ -59,7 +60,7 @@ const sharePaths = config => {
 let changing = false;
 
 const run = async givenArgs => {
-  let args = givenArgs;
+  let args = commandFirst(givenArgs);
   // help and version work before (and without) a config
   let help;
   try {

@@ -21,6 +21,8 @@ const defaultWidth = 80;
 const sources = [
   '../../package.json',
   'help.js',
+  'helpLayout.js',
+  'helpExamples.js',
   'manpage.js',
   'completion/index.js',
   'parser/options/switchMap.js',

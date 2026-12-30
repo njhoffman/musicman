@@ -13,13 +13,17 @@ const dim = text => chalk.hex('#888899')(text);
 const defaultFields = config => _.get(config, 'menu.tagFields', []);
 
 /**
- * { name, frameId } for each field name, matched case-insensitively against library.tags; throws on a
- * name that is not a library tag, listing the multi value ones.
+ * { name, frameId } for each field name, matched case-insensitively against library.tags, and rating
+ * (the songs' own column, frameId null); throws on a name that is not a library tag, listing the multi
+ * value ones.
  */
 const resolveFields = (names, config) => {
   const tags = _.get(config, 'library.tags', []);
   const byName = _.keyBy(tags, ({ name }) => name.toLowerCase());
   return _.map(names, name => {
+    if (name.toLowerCase() === 'rating') {
+      return { name: 'rating', frameId: null };
+    }
     const tag = byName[name.toLowerCase()];
     if (!tag) {
       const multi = _.map(_.filter(tags, 'multi'), 'name').join(', ');
@@ -35,10 +39,30 @@ const resolveFields = (names, config) => {
  * Values of each field in the library database with the number of songs that have them, most used first
  * (then by value): { field: [{ value, count }] }. Comma-joined values count as their parts, once per song.
  */
+/**
+ * The songs of each rating, the highest first, then the unrated: [{ value, count, filter }], filter the
+ * field:value that picks exactly those songs (null for the unrated, which no filter picks).
+ */
+const ratingValues = db =>
+  _.map(
+    db
+      .prepare(
+        'SELECT rating, COUNT(*) AS count FROM songs GROUP BY rating ORDER BY rating IS NULL, rating DESC'
+      )
+      .all(),
+    ({ rating, count }) => {
+      const value = rating === null ? 'unrated' : Number(rating).toFixed(1);
+      return { value, count, filter: rating === null ? null : `rating:${value}-${value}` };
+    }
+  );
+
 const fieldValues = (db, fields) => {
   const query = db.prepare('SELECT song_id, value FROM song_tags WHERE frame_id = ?');
   return _.fromPairs(
     _.map(fields, ({ name, frameId }) => {
+      if (frameId === null) {
+        return [name, ratingValues(db)];
+      }
       const songs = {};
       _.each(query.all(frameId), ({ song_id: songId, value }) => {
         String(value)
@@ -57,7 +81,7 @@ const fieldValues = (db, fields) => {
 
 // field:value<TAB>field value count, for fzf
 const valuesOneline = record =>
-  `${record.section}:${record.value}\t${chalk.hex('#8888FF')(record.section.padEnd(10))} ${
+  `${record.filter || `${record.section}:${record.value}`}\t${chalk.hex('#8888FF')(record.section.padEnd(10))} ${
     record.value
   } ${dim(record.count)}`;
 
@@ -107,7 +131,11 @@ const valuesCommand = async ({
       sections: _.map(values, (records, heading) => ({
         heading,
         columns: ['value', 'count'],
-        records
+        // fzf picks filters: the unrated, which none picks, are left out of it
+        records:
+          outputFormat(options.switches) === 'oneline'
+            ? _.filter(records, record => record.filter !== null)
+            : _.map(records, record => _.omit(record, 'filter'))
       })),
       oneline: valuesOneline,
       write

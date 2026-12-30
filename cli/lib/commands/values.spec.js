@@ -99,6 +99,30 @@ describe('Values Command', () => {
     expect(keys).to.deep.equal(['mood:Mellow', 'mood:Dreamy', 'mood:Upbeat']);
   });
 
+  it('counts the songs of each rating, highest first, the unrated last', async () => {
+    db.prepare("UPDATE songs SET rating = 4 WHERE path IN ('a.mp3', 'b.mp3')").run();
+    db.prepare("UPDATE songs SET rating = 2.5 WHERE path = 'c.mp3'").run();
+    db.prepare("INSERT INTO songs (path, mtime, size) VALUES ('d.mp3', 1, 1)").run();
+    const { values } = await run(['Rating']);
+    expect(values.rating.map(({ value, count }) => [value, count])).to.deep.equal([
+      ['4.0', 2],
+      ['2.5', 1],
+      ['unrated', 1]
+    ]);
+    output = '';
+    // fzf gets the filter of exactly each rating
+    await run(['rating'], { format: 'oneline' });
+    expect(
+      output
+        .trim()
+        .split('\n')
+        .map(line => line.split('\t')[0])
+    ).to.deep.equal(['rating:4.0-4.0', 'rating:2.5-2.5']);
+    output = '';
+    await run(['rating'], { format: 'json' });
+    expect(JSON.parse(output).rating[2]).to.deep.equal({ value: 'unrated', count: 1 });
+  });
+
   it('reports a field that is not a library tag, listing the multi value ones', async () => {
     const { values } = await run(['nope']);
     expect(values).to.equal(null);

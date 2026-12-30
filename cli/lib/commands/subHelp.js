@@ -12,7 +12,7 @@ const termsHelp = 'Search terms: field:value filters or free text (musicman --he
 
 const pages = {
   'logs latest': {
-    usage: ['musicman logs latest [switches]'],
+    usage: ['musicman logs latest'],
     details:
       'The newest archived run: its command, what it changed, and its log. The same as musicman logs RUN_ID with the newest run id.',
     examples: [['musicman logs latest', 'What the last run did, and its log']],
@@ -385,7 +385,10 @@ const pages = {
     usage: ['musicman recommend list [--format=json]'],
     details: 'Each playlist of recommendations, with its labels and their songs.',
     switches: ['format'],
-    examples: [['musicman recommend list', 'The playlists and their labels']]
+    examples: [
+      ['musicman recommend list', 'The playlists and their labels'],
+      ['musicman recommend list -o json', 'The same as JSON']
+    ]
   },
   'recommend check': {
     usage: ['musicman recommend check [--dry-run]'],
@@ -409,7 +412,10 @@ const pages = {
     details: 'Copies the songs found for labels into a Spotify playlist of your own.',
     args: [['LABEL ...', 'Labels of runs (recommend list)']],
     switches: ['to', 'dry-run'],
-    examples: [['musicman recommend save chill --to=Study', 'Copy them into Study']]
+    examples: [
+      ['musicman recommend save chill --to=Study', 'Copy them into Study'],
+      ['musicman recommend save chill --to=Study -n', 'What it would copy']
+    ]
   },
   'recommend label': {
     usage: [

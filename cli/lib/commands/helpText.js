@@ -70,7 +70,8 @@ module.exports = {
     switchHelp: {
       write: 'Name or path of the playlist file to write',
       files: 'Read the tags from the files instead of the library database',
-      'dry-run': 'With -w, count the songs without writing the file'
+      'dry-run': 'With -w, count the songs without writing the file',
+      yes: 'Write the playlist even when no song matched (it is left as it was otherwise)'
     },
     examples: [
       [
@@ -99,14 +100,16 @@ module.exports = {
   values: {
     description: 'List the values of fields with their song counts, most used first',
     usage: ['musicman values [FIELD ...] [switches]'],
-    args: [['FIELD ...', 'Field names (default: the tag fields of menu.tagFields)']],
+    details: 'rating counts the songs of each rating, the highest first, then the unrated.',
+    args: [['FIELD ...', 'Field names, or rating (default: the tag fields of menu.tagFields)']],
     switchHelp: {
       format: `Output format ${formatValues}`,
       fzf: 'Pick values in fzf and print them'
     },
     examples: [
       ['musicman values mood', 'Every mood, most used first'],
-      ['musicman values context picks -o json', 'Two fields as JSON']
+      ['musicman values context picks -o json', 'Two fields as JSON'],
+      ['musicman values rating', 'How many songs have each rating']
     ],
     seeAlso: ['musicman stats', 'musicman view']
   },
@@ -484,6 +487,8 @@ module.exports = {
     seeAlso: ['musicman play', 'musicman playlist']
   },
   player: {
+    // its first word is a command or mpd | spotify, never a search: player bogus --help is refused
+    wordsOnly: true,
     formats: ['json'],
     description: 'Control MPD or the Spotify app: play, pause, skip, seek, volume',
     details:
@@ -814,6 +819,7 @@ module.exports = {
     seeAlso: ['musicman youtube', 'musicman recommend']
   },
   artists: {
+    wordsOnly: true,
     formats: ['default', 'json'],
     description: 'Pictures of artists for sleeve and backdrop: fetch, list, ban',
     details:

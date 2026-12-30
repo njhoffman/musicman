@@ -90,6 +90,10 @@ const sortCommand = async ({ options, config, runBeet, confirm = confirmPrompt }
       `Sorted ${result.sorted} songs (${result.failed} failed); database: ${summary.added} added, ${summary.moved} moved, ` +
         `${summary.removed} removed`
     );
+    // a song beets could not sort fails the run, for scripts
+    if (result.failed > 0) {
+      process.exitCode = 1;
+    }
     return { candidates, ...result, summary };
   } finally {
     db.close();
@@ -102,7 +106,8 @@ module.exports = {
   name: 'sort',
   switches: ['dry-run', 'all'],
   func: sortCommand,
-  archive: true,
+  // a dry run changes nothing: no run and no backup
+  archive: ({ dryRun }) => !dryRun,
   defaultTarget,
   targetArgs: false,
   terms: false

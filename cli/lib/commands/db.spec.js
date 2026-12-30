@@ -145,6 +145,17 @@ describe('db command: excluded songs', () => {
     );
   });
 
+  it('should refuse more than one action, and keep the run of a compact', async () => {
+    const before = process.exitCode;
+    expect(await run({ backup: true, update: true })).to.equal(false);
+    expect(process.exitCode).to.equal(1);
+    process.exitCode = before;
+    const { archive } = require('./db.js');
+    expect(archive({ compact: true })).to.equal(true);
+    expect(archive({ compact: true, dryRun: true })).to.equal(false);
+    expect(archive({})).to.equal(false);
+  });
+
   it('should refuse a path that is not excluded', async () => {
     const before = process.exitCode;
     const { readmitted } = await run({ readmit: true }, abs(kept));

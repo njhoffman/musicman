@@ -121,6 +121,14 @@ describe('Sort Command', () => {
     expect(result).to.include({ sorted: 0, failed: 1 });
     expect(lines.join('\n')).to.include(`failed ${unsorted}: beets crashed`);
     expect(paths()).to.deep.equal([unsorted]);
+    expect(process.exitCode).to.equal(1);
+    process.exitCode = 0;
+  });
+
+  it('should keep a run of a sort, not of a dry run', () => {
+    const { archive } = require('./sort.js');
+    expect(archive({})).to.equal(true);
+    expect(archive({ dryRun: true })).to.equal(false);
   });
 
   it('should refuse without a beets config or a library database', async () => {

@@ -53,6 +53,30 @@ describe('Playlist Command', () => {
     resetSandbox();
   });
 
+  describe('No match', () => {
+    const fs = require('fs');
+    const empty = path.join(dirTarget, 'nothing-here');
+    afterEach(() => {
+      process.exitCode = 0;
+    });
+
+    it('Should leave the playlist as it was when nothing matched, unless --yes', async () => {
+      fs.mkdirSync(empty, { recursive: true });
+      fs.writeFileSync(playlistPath, 'kept.mp3');
+      await playlistFunc({ target: empty, options, config });
+      expect(fs.readFileSync(playlistPath, 'utf8')).to.equal('kept.mp3');
+      expect(process.exitCode).to.equal(1);
+      process.exitCode = 0;
+      await playlistFunc({
+        target: empty,
+        options: { ...options, switches: { yes: true } },
+        config
+      });
+      expect(fs.readFileSync(playlistPath, 'utf8')).to.equal('');
+      expect(process.exitCode).to.equal(0);
+    });
+  });
+
   describe('Switches', () => {
     it('Should list all files recursively if recursive switch (-r) provided or set in config', async () => {
       const newOptions = { ...options, switches: { recursive: true } };

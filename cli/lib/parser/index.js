@@ -142,7 +142,8 @@ const checkTerms = (options, command) => {
   }
 };
 
-const parser = ({ args, currentSong, config }) => {
+const parser = ({ args: argsGiven, currentSong, config }) => {
+  const args = getCommand.commandFirst(argsGiven);
   const { baseDirectory } = config.mpd;
   const command = getCommand(args, currentSong);
   const [first] = args;

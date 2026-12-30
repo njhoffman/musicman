@@ -228,6 +228,12 @@ const helpOutput = (args, version, { env = process.env, columns = null, isTTY } 
   // CMD WORD: the word's page, else the command's help (musicman search radiohead --help)
   const [commandName, word] = name.split(' ');
   const command = _.find(allCommands(), { name: commandName });
+  // a command whose first word is always one of its own (player, artists): another is a mistake
+  if (command && word && command.wordsOnly && !wordDescriptions(command)[word]) {
+    throw new Error(
+      `Unknown ${commandName} command '${word}' (${program.name} ${commandName} --help lists them)`
+    );
+  }
   if (command) {
     return (
       (word && wordHelp(command, word, { width, paint })) || commandHelp(command, { width, paint })

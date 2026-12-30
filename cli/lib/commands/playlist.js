@@ -37,6 +37,10 @@ const playlistCommand = async ({ target, options, config }) => {
   const outPath = path.join(outputDirectory, playlistPath.replace(/\.m3u$|$/, '.m3u'));
   if (options.switches.dryRun) {
     logger.info(`${filtered.length} files would be saved to playlist ${outPath}`);
+  } else if (filtered.length === 0 && !options.switches.yes) {
+    // a mistyped filter value (context:Studdy) would empty the playlist
+    logger.warn(`No songs matched: ${outPath} is left as it was (--yes writes it empty)`);
+    process.exitCode = 1;
   } else {
     writePlaylist(filteredPaths, outPath);
     logger.info(`${filtered.length} files saved to playlist ${outPath}`);
@@ -47,7 +51,7 @@ const playlistCommand = async ({ target, options, config }) => {
 
 module.exports = {
   name: 'playlist',
-  switches: ['recursive', 'norecursive', 'write', 'files', 'dry-run'],
+  switches: ['recursive', 'norecursive', 'write', 'files', 'dry-run', 'yes'],
   completes: ['paths', 'filters'],
   func: playlistCommand,
   // without a target the whole library is searched

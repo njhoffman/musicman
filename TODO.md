@@ -202,29 +202,29 @@ Reviewed: 2026-12-29
       from `views.table.tags` / `views.list.tags` and `--include` only narrows them (`output/emit.js:27-33`), so
       `search mood:Chill -i artist,title,year -o csv` drops year and `-i es_bpm` shows nothing, though the switch says
       it shows those fields. With `--include`, use its names (library tags and rating) as the columns, in order.
-- [ ] **`values` refuses rating, which its completion offers first.** (p3) [bug] (added 2026-12-29)
+- [x] **`values` refuses rating, which its completion offers first.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:44)
       `commands/values.js:19-31` accepts library tags only; rating is POPM, so `musicman values rating` fails while
       `completion/model.js:46` lists it. Count songs by rating step from the database (a useful view), or leave it out
       of the completion.
-- [ ] **`db` silently runs one of several action switches.** (p3) [bug] (added 2026-12-29) `commands/db.js:316-372`
+- [x] **`db` silently runs one of several action switches.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:44) `commands/db.js:316-372`
       checks backup, excluded, compact, readmit, update in order: `db --backup --update` only backs up. Refuse more
       than one; `db --compact` removes history but is not archived (`:404`).
-- [ ] **A switch before the command word runs view.** (p3) [bug] (added 2026-12-29) `parser/command.js:15-26` looks
+- [x] **A switch before the command word runs view.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:44) `parser/command.js:15-26` looks
       only at the first word: `musicman -o json sync` views the playing song. Take the first word that is not a switch
       or its value, or refuse a command name elsewhere.
 - [ ] **Plain errors print as Unhandled Rejection with a stack.** (p3) [chore] (added 2026-12-29) Errors thrown by
       view, edit, db, history, playlist, sort, undo, logs, stats, values, search, analyze and menu reach `cli.js`'s
       `unhandledRejection` handler (`cli.js:156-158`): `musicman edit rating=5` with MPD stopped prints "Unhandled
       Rejection Error: No target specified" and a stack. Catch in `run()`, print the message (stack at debug), exit 1.
-- [ ] **`sort` exits 0 when beets fails, and a dry run is archived.** (p3) [bug] (added 2026-12-29)
+- [x] **`sort` exits 0 when beets fails, and a dry run is archived.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:44)
       `commands/sort.js:80-91` only warns on `result.failed`, and `archive: true` (`:105`) starts a run and a backup
       for `--dry-run`. Exit 1 on failures; archive unless dry run.
-- [ ] **Help-format v1 gaps.** (p3) [docs] (added 2026-12-29) `logs latest` usage says `[switches]` but its page lists
+- [x] **Help-format v1 gaps.** (p3) [docs] (added 2026-12-29) (done 2026-12-29 23:44) `logs latest` usage says `[switches]` but its page lists
       none (`--format`, `--fzf`); `recommend list` and `recommend save` have switches but one example; `player bogus
       --help` (also smart, recommend, artists) prints the command's help and exits 0 instead of an error; the
       manpage's EXIT STATUS leaves out 2; the help cache key (`helpCache.js:21-29`) misses `helpLayout.js` and
       `helpExamples.js` (stale help in a checkout only).
-- [ ] **`playlist` empties the playlist when nothing matched.** (p3) [bug] (added 2026-12-29) With no matches
+- [x] **`playlist` empties the playlist when nothing matched.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:44) With no matches
       `commands/playlist.js:24-42` writes an empty `default.m3u` or `-w` file, so a filter value nobody has
       (`context:Studdy`) wipes it. Warn and leave the file, or need `--yes`.
 - [x] **Long runs show no progress without a terminal.** (p3) [feature] (added 2026-12-04) (done 2026-12-11 14:37) `logger.progress` draws only on a

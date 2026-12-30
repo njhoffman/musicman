@@ -13,6 +13,22 @@ describe('Command assignment', () => {
   };
   const currentSong = { file: 'testDir/testSong.mp3' };
 
+  it('should take the command word after switches and their values', () => {
+    const { commandFirst } = require('./command.js');
+    expect(commandFirst(['-o', 'json', 'sync'])).to.deep.equal(['sync', '-o', 'json']);
+    expect(commandFirst(['--dry-run', 'sort', 'x.mp3'])).to.deep.equal([
+      'sort',
+      '--dry-run',
+      'x.mp3'
+    ]);
+    // the same word as a switch's value is that value
+    expect(commandFirst(['-w', 'sync', 'sync'])).to.deep.equal(['sync', '-w', 'sync']);
+    // no command word: left as it is
+    expect(commandFirst(['-n', 'artist:Doors'])).to.deep.equal(['-n', 'artist:Doors']);
+    expect(commandFirst(['sync', '-n'])).to.deep.equal(['sync', '-n']);
+    expect(parser({ args: ['-o', 'json', 'stats'], config }).command).to.include({ name: 'stats' });
+  });
+
   it('Should default to view command if no arguments are provided', () => {
     expect(parser({ args: [], config }).command).to.include({ name: 'view' });
     expect(parser({ args: ['artist:Doors'], config }).command).to.include({ name: 'view' });

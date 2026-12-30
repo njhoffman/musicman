@@ -265,6 +265,9 @@ const restore = async ({ config, name, yes, confirm, running }) => {
 };
 
 // db: show database stats; db --update [target]: update the database from mp3 files
+// the switches that each make db do something else
+const dbActions = ['update', 'backup', 'compact', 'excluded', 'readmit', 'restore'];
+
 const dbCommand = async ({
   target,
   options,
@@ -274,6 +277,15 @@ const dbCommand = async ({
   running = () => runningRuns(runsDirectory(config)),
   out = process.stdout
 }) => {
+  // one action a run: the others were dropped without a word
+  const actions = _.filter(dbActions, name => options.switches[name]);
+  if (actions.length > 1) {
+    logger.error(
+      `musicman db does one of ${_.map(dbActions, name => `--${name}`).join(', ')} at a time; got ${_.map(actions, name => `--${name}`).join(' and ')}`
+    );
+    process.exitCode = 1;
+    return false;
+  }
   // before the database is opened: opening it migrates the database being replaced
   if (options.switches.restore) {
     try {
@@ -401,7 +413,8 @@ module.exports = {
   ],
   completes: ['paths', 'backups'],
   func: dbCommand,
-  archive: ({ update, backup, readmit: readmitting, dryRun }) =>
-    !dryRun && Boolean(update || backup || readmitting),
+  // compact removes history for good: its run (and its backup) is kept like the others that write
+  archive: ({ update, backup, compact, readmit: readmitting, dryRun }) =>
+    !dryRun && Boolean(update || backup || compact || readmitting),
   defaultTarget
 };

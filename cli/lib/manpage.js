@@ -85,7 +85,9 @@ const renderManpage = ({ version }) =>
     ),
     ...section(
       'EXIT STATUS',
-      escaped('0 when all went well, 1 after an error, and when musicman check finds something.')
+      escaped(
+        '0 when all went well, 1 after an error, and when musicman check finds something; 2 when the help asked for does not exist (an unknown command, field or topic).'
+      )
     ),
     ...section(
       'FILES',

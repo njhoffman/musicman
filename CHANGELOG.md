@@ -6,6 +6,29 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman values rating` counts the songs of each rating, the highest first, then the unrated; in fzf
+  (`--fzf`, `-o oneline`) each picks exactly its rating (`rating:4.5-4.5`).
+- `musicman playlist --yes` writes the playlist even when no song matched.
+
+### Changed
+
+- `musicman playlist` leaves the playlist as it was when no song matched, says so, and exits 1: a mistyped filter
+  value (`context:Studdy`) emptied it.
+- `musicman db` refuses more than one of `--update`, `--backup`, `--compact`, `--excluded`, `--readmit` and
+  `--restore`: it ran the first and dropped the others without a word. `db --compact` is archived like the other
+  runs that change the database.
+
+### Fixed
+
+- A switch before the command word no longer runs view: `musicman -o json stats` is `musicman stats -o json`.
+- `musicman sort` exits 1 when beets failed on a song, and a `--dry-run` is no longer archived (nor backed up).
+- Help: `musicman player bogus --help` and `musicman artists bogus --help` are errors (exit 2) instead of the
+  command's help; `logs latest` no longer offers switches it ignores; `recommend list` and `recommend save` have a
+  second example; the manpage's EXIT STATUS names 2; the help cache is renewed when the help layout or examples
+  change.
+
 ## [1.163.0] - 2026-12-29
 
 ### Added

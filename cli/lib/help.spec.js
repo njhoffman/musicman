@@ -88,6 +88,11 @@ describe('Help and Version', () => {
     it('should refuse an unknown command', () => {
       expect(() => help(['help', 'bogus'])).to.throw("Unknown command or field 'bogus'");
       expect(() => help(['bogus', '--help'])).to.throw("Unknown command or field 'bogus'");
+      // a command that takes only its own words refuses another; one that takes a search does not
+      expect(() => help(['player', 'bogus', '--help'])).to.throw("Unknown player command 'bogus'");
+      expect(() => help(['help', 'artists', 'bogus'])).to.throw("Unknown artists command 'bogus'");
+      expect(help(['player', 'spotify', '--help'])).to.match(/^musicman player spotify - /);
+      expect(help(['recommend', 'radiohead', '--help'])).to.equal(help(['recommend', '--help']));
     });
 
     it('should show only its own switches, short form first, then the global switches line', () => {
