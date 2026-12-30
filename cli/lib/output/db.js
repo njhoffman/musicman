@@ -53,6 +53,23 @@ const outputUpdateSummary = summary =>
     ])
   );
 
+// host sync in a line: changes waiting to go, the last push and the last pull
+const hostSyncText = hostSync => {
+  if (!hostSync) {
+    return 'not started (musicman sync --hosts --init)';
+  }
+  const { host, unpushed, lastPush, lastPull } = hostSync;
+  return [
+    `${host}, ${unpushed} ${unpushed === 1 ? 'change' : 'changes'} waiting to go`,
+    `last push ${lastPush ? lastPush.at : 'never'}`,
+    `last pull ${
+      lastPull
+        ? `${lastPull.at} (${lastPull.applied} applied, ${lastPull.waiting} waiting)`
+        : 'never'
+    }`
+  ].join('; ');
+};
+
 const outputDbStats = stats => {
   const { lastUpdate, lastBackup } = stats;
   const pairs = [
@@ -66,9 +83,10 @@ const outputDbStats = stats => {
     ['frames', `${stats.frames}`],
     ['tag definitions', `${stats.tagDefinitions}`],
     ['last update', lastUpdate ? `${lastUpdate.at} (${formatUpdateCounts(lastUpdate)})` : 'never'],
-    ['last backup', lastBackup ? `${lastBackup.at} (${lastBackup.file})` : 'never']
+    ['last backup', lastBackup ? `${lastBackup.at} (${lastBackup.file})` : 'never'],
+    ['host sync', hostSyncText(stats.hostSync)]
   ];
   return consoleLog(section('Database', pairs));
 };
 
-module.exports = { formatProgress, outputDbStats, outputUpdateSummary };
+module.exports = { formatProgress, hostSyncText, outputDbStats, outputUpdateSummary };

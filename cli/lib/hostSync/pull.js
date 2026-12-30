@@ -19,6 +19,8 @@ const { trackIdName } = require('../spotify/fields.js');
 
 // meta key: how far each other host's log has been read
 const pulledKey = 'hostSync.pulled';
+// meta key: when the last pull was and what it did
+const lastPullKey = 'hostSync.lastPull';
 
 // entries more than this far in the future are applied but flagged (a clock off)
 const skewMs = 60 * 1000;
@@ -324,6 +326,13 @@ const pullChanges = async ({
   }
   const result = await applyPull({ db, config, plan, writeSong, now });
   setMeta(db, pulledKey, positions);
+  setMeta(db, lastPullKey, {
+    at: now.toISOString(),
+    read: entries.length,
+    applied: result.applied,
+    lost: plan.lost.length,
+    waiting: plan.pending.length
+  });
   return { read: entries.length, plan, positions, ...result };
 };
 
@@ -340,6 +349,7 @@ module.exports = {
   countPending,
   counterOf,
   findSong,
+  lastPullKey,
   planPull,
   pullChanges,
   pulledKey,

@@ -6,6 +6,8 @@ const { expect } = require('chai');
 
 const { func: dbCommand } = require('./db.js');
 const { openLibrary, updateDatabase } = require('../db/index.js');
+const { setMeta } = require('../db/database.js');
+const { hostSyncText } = require('../output/db.js');
 const { excludeSong, excludedPaths } = require('../db/exclusions.js');
 const { beginJournal, endJournal } = require('../history/journal.js');
 const { findHistoryRun, listHistory, planUndo } = require('../history/undo.js');
@@ -122,6 +124,25 @@ describe('db command: excluded songs', () => {
     } finally {
       db.close();
     }
+  });
+
+  it('should show host sync: not started, else what waits to go and the last push and pull', async () => {
+    const out = { write: _.noop };
+    const before = await run({ format: 'json' }, library, { out });
+    expect(before.stats.hostSync).to.equal(null);
+    expect(hostSyncText(null)).to.equal('not started (musicman sync --hosts --init)');
+    const db = openLibrary(config);
+    setMeta(db, 'hostSync.init', { host: 'charon', at: '2026-12-20T10:00:00.000Z' });
+    setMeta(db, 'hostSync.lastPull', { at: '2026-12-21T10:00:00.000Z', applied: 3, waiting: 1 });
+    db.prepare(
+      "INSERT INTO changes (at, host, kind, field, value) VALUES ('2026-12-21T11:00:00.000Z', 'charon', 'set', 'rating', '4')"
+    ).run();
+    db.close();
+    const { stats } = await run({ format: 'json' }, library, { out });
+    expect(stats.hostSync).to.deep.include({ host: 'charon', unpushed: 1, lastPush: null });
+    expect(hostSyncText(stats.hostSync)).to.equal(
+      'charon, 1 change waiting to go; last push never; last pull 2026-12-21T10:00:00.000Z (3 applied, 1 waiting)'
+    );
   });
 
   it('should refuse a path that is not excluded', async () => {

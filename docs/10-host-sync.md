@@ -3,8 +3,8 @@
 Status: written 2026-11-14; being built (TODO.md section 15). Built so far: the audio hash
 (`songs.audio_hash`, step 1) and the change log (the `changes` table, step 2), 2026-11-15; the bucket and
 its credentials, 2026-11-21; `sync --hosts` with `--init`, push and `--status`, 2026-12-12; pull, apply,
-conflicts and a pull's `--dry-run`, and `sync --push` pulling first, 2026-12-29. Not yet: imports through S3
-(`add-song`, `delete`), the notify daemon running it.
+conflicts and a pull's `--dry-run`, `sync --push` pulling first, and the notify daemon running it, 2026-12-29.
+Not yet: imports through S3 (`add-song`, `delete`).
 
 Two computers keep a full copy of the library and both play, rate, tag, review matches, and import:
 **charon** (laptop, leaves the house) and **minerva** (desktop, stays home). Host sync keeps them the same.
@@ -110,7 +110,10 @@ is fixed by a later one, and an old version is restored with the owner's credent
 
 ## Pull, apply, push
 
-`musicman sync --hosts` (also run by the notify daemon at start and every `hostSync.interval`, 15 minutes):
+`musicman sync --hosts` (also run by the notify daemon at start and every `hostSync.interval`, 15 minutes, on a
+computer started with `--init`: as a musicman command of its own, so it is a run like any other, in
+`musicman logs` and undone with `musicman undo`; `musicman db` shows the changes waiting to go and the last
+push and pull):
 
 1. **Pull** the other hosts' new batches: where each was read up to is kept in the database (meta
    `hostSync.pulled`: the last batch key and entry counter per host) and copied to `hosts/<me>.json`. The
@@ -190,6 +193,6 @@ hostSync:
   bucket: musicman-sync
   profile: musicman-sync
   region: # when the profile has none
-  interval: 15 minutes # planned
+  interval: 15 # minutes between the notify daemon's runs; 0: none
   audio: s3 # or lan; planned
 ```

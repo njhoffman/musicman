@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- The notify daemon runs `musicman sync --hosts` at its start and every `hostSync.interval` minutes (15; 0
+  turns it off), on a computer started for host sync, as a run of its own (`musicman logs`, `musicman undo`).
+- `musicman db` shows host sync: the changes waiting to go, the last push and the last pull.
+
 ## [1.158.0] - 2026-12-29
 
 ### Changed

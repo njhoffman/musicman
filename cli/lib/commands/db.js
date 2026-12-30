@@ -18,6 +18,22 @@ const { runningRuns, runsDirectory } = require('../utils/runs.js');
 
 const fileSize = file => (fs.existsSync(file) ? fs.statSync(file).size : 0);
 
+// host sync on this computer: the changes waiting to go, the last push and pull; null when not started
+const hostSyncStats = db => {
+  const init = getMeta(db, 'hostSync.init');
+  if (!init) {
+    return null;
+  }
+  return {
+    host: init.host,
+    unpushed: db
+      .prepare('SELECT count(*) AS n FROM changes WHERE origin IS NULL AND pushed_at IS NULL')
+      .get().n,
+    lastPush: getMeta(db, 'hostSync.lastPush'),
+    lastPull: getMeta(db, 'hostSync.lastPull')
+  };
+};
+
 const getStats = (db, dbPath) => {
   const count = sql => Object.values(db.prepare(sql).get())[0] || 0;
   return {
@@ -31,7 +47,8 @@ const getStats = (db, dbPath) => {
     frames: count('SELECT COUNT(DISTINCT frame_id) FROM song_tags'),
     tagDefinitions: count('SELECT COUNT(*) FROM tags'),
     lastUpdate: getMeta(db, 'lastUpdate'),
-    lastBackup: getMeta(db, 'lastBackup')
+    lastBackup: getMeta(db, 'lastBackup'),
+    hostSync: hostSyncStats(db)
   };
 };
 

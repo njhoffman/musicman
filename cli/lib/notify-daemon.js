@@ -203,6 +203,12 @@ const main = () => {
     setInterval(digestWeek, 60 * 60 * 1000).unref();
   }
 
+  // host sync (sync --hosts) now and every hostSync.interval minutes, on a computer started for it
+  require('./notify/hostSync.js').startHostSync({
+    config,
+    openDb: () => libraryDb(config, openLibrary)()
+  });
+
   return run();
 };
 
