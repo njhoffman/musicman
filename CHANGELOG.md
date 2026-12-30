@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.160.1] - 2026-12-29
+
 ### Fixed
 
 - `musicman sync --hosts` goes on past a song whose file moved since the database last saw it, or whose write
@@ -2853,7 +2855,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.160.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.160.1...HEAD
+[1.160.1]: https://github.com/njhoffman/musicman/compare/v1.160.0...v1.160.1
 [1.160.0]: https://github.com/njhoffman/musicman/compare/v1.159.0...v1.160.0
 [1.159.0]: https://github.com/njhoffman/musicman/compare/v1.158.0...v1.159.0
 [1.158.0]: https://github.com/njhoffman/musicman/compare/v1.157.0...v1.158.0
