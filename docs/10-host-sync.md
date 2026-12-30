@@ -124,6 +124,11 @@ push and pull):
    both hosts. `add` downloads the audio and imports it the way `sync --import` does.
 3. **Push** this host's entries made since its last push, then update `hosts/<me>.json`.
 
+A write that fails (a file moved since the database last saw it, a read-only file, a Spotify match that cannot be
+read) fails that song's entries alone: the pull goes on with the rest, and keeps them waiting (reason `failed`,
+shown by `--status`) to try again at the next pull. A file moved by beets is found again after `musicman db
+--update`.
+
 Offline (charon on a plane), changes queue locally and go out on the next run; nothing blocks on S3.
 
 ### Conflicts

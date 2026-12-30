@@ -95,7 +95,11 @@ const pullLines = (result, dryRun) => {
   const parts = _.compact([
     dryRun
       ? `${toApply} to apply`
-      : `${result.applied} applied${result.failed.length ? `, ${result.failed.length} files failed` : ''}`,
+      : `${result.applied} applied${
+          result.failed.length
+            ? `, ${count(result.failed.length, 'write')} failed (tried again at the next pull)`
+            : ''
+        }`,
     plan.lost.length ? `${plan.lost.length} lost to newer changes here` : null,
     waiting['unknown-song'] ? `${waiting['unknown-song']} waiting for songs not here` : null,
     waiting.unsupported ? `${waiting.unsupported} of fields not written here` : null,
@@ -139,7 +143,8 @@ const statusLines = (status, now) => {
               : null,
             status.pending.unsupported
               ? `${status.pending.unsupported} of fields not written here`
-              : null
+              : null,
+            status.pending.failed ? `${status.pending.failed} whose write failed` : null
           ]).join(', ')}`
         : null
     ])

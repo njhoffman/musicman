@@ -1073,13 +1073,13 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       `~/.aws/config`) from charon, rsync the library over the LAN, copy charon's database once on the same
       build (matches and history come along), `sync --hosts --init` on both; then rate a song on each and
       check both hosts end up with both ratings.
-- [ ] **A missing or moved file stops host sync for good.** (p1) [bug] (added 2026-12-29) `editWrite`
+- [x] **A missing or moved file stops host sync for good.** (p1) [bug] (added 2026-12-29) (done 2026-12-29 21:57) `editWrite`
       (`hostSync/command.js:48`) reads the tag with `readTagBuffer`, which throws ENOENT when the database path is
       stale (beets moved the song, no `db --update` since); `applyPull` (`pull.js:275`) does not catch it, so
       `pullChanges` rejects before `hostSync.pulled` moves on. Every later run throws at the same entry: the daemon
       warns every 15 minutes and `sync --push` refuses without `--force`. A malformed `match` value (`JSON.parse` in
       `applyMatch`, `pull.js:232`) stops it the same way. Catch per song, and keep the entries (next item).
-- [ ] **Host sync drops the entries whose write failed.** (p1) [bug] (added 2026-12-29) A song whose write returns an
+- [x] **Host sync drops the entries whose write failed.** (p1) [bug] (added 2026-12-29) (done 2026-12-29 21:57) A song whose write returns an
       Error (read-only file, `replaceFile`'s changed-meanwhile, EACCES on CIFS) is in `failed`, but its entries stay
       in `plan.apply`: they are deleted from `host_sync_pending` and `hostSync.pulled` moves past them
       (`pull.js:276-296`, `:328`), so the other host's change is never applied and the hosts stay different. Keep them

@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `musicman sync --hosts` goes on past a song whose file moved since the database last saw it, or whose write
+  fails: it used to stop at that change on every run, so nothing after it was applied and `sync --push`
+  refused. Such changes are kept and tried again at the next pull (`--status` counts them), where they used to
+  be dropped for good when the write returned an error.
+
 ## [1.160.0] - 2026-12-29
 
 ### Added

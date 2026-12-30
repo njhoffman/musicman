@@ -245,36 +245,64 @@ const applyMatch = (db, songId, decision) => {
   );
 };
 
+// runs fn, turning what it throws into the Error it returns
+const errorOf = fn => {
+  try {
+    return fn();
+  } catch (err) {
+    if (err && err.code === 'ENOENT') {
+      return new Error(
+        `not found: ${err.path || 'the file'} (musicman db --update finds where it went)`
+      );
+    }
+    return err instanceof Error ? err : new Error(`${err}`);
+  }
+};
+
 /**
  * Applies a plan (planPull): each song's tag entries in one write through writeSong(file, assignments)
  * (musicman edit's write, synchronous, returning an Error or nothing), its match entries on its spotify_matches row,
  * with the changes recorded as coming from those entries; then the pending table holds plan.pending
- * (tried now) and loses the entries applied, lost or done. Resolves to { files, failed: [{ file, error }],
- * applied }, files the absolute paths written.
+ * (tried now) and the entries that failed (reason failed, tried again at the next pull), and loses the
+ * entries applied, lost or done. A write that fails or throws (a file moved since the database last saw
+ * it) fails that song's entries alone; an Error marked written (the tags written, an odd frame not kept)
+ * counts as applied. Resolves to { files, failed: [{ file, error }], applied }, files the absolute paths
+ * written.
  */
 const applyPull = async ({ db, config, plan, writeSong, now = new Date() }) => {
   const baseDirectory = path.resolve(_.get(config, 'mpd.baseDirectory', '/'));
   const files = [];
   const failed = [];
+  const failedEntries = [];
   let applied = 0;
   const bySong = _.groupBy(plan.apply, ({ song }) => song.id);
   for (const items of _.values(bySong)) {
     const { song } = items[0];
     const entries = _.map(items, 'entry');
     const [matches, tags] = _.partition(entries, { kind: 'match' });
-    _.each(matches, entry =>
-      withOrigin(entry.id, () =>
-        journaledMatch(db, song.id, () => applyMatch(db, song.id, entry.value))
-      )
-    );
-    applied += matches.length;
+    const file = path.join(baseDirectory, song.path);
+    _.each(matches, entry => {
+      const error = errorOf(() =>
+        withOrigin(entry.id, () =>
+          journaledMatch(db, song.id, () => applyMatch(db, song.id, entry.value))
+        )
+      );
+      if (error instanceof Error) {
+        failed.push({ file, error: `Spotify match: ${error.message}` });
+        failedEntries.push(entry);
+      } else {
+        applied += 1;
+      }
+    });
     if (tags.length > 0) {
-      const file = path.join(baseDirectory, song.path);
       const { assignments, origins } = songAssignments(tags);
       // writeSong is synchronous, so the origin holds for the whole write
-      const error = withOrigin(originFor(origins), () => writeSong(file, assignments));
-      if (error instanceof Error) {
+      const error = errorOf(() =>
+        withOrigin(originFor(origins), () => writeSong(file, assignments))
+      );
+      if (error instanceof Error && !error.written) {
         failed.push({ file, error: error.message });
+        failedEntries.push(...tags);
       } else {
         files.push(file);
         applied += tags.length;
@@ -287,14 +315,19 @@ const applyPull = async ({ db, config, plan, writeSong, now = new Date() }) => {
      VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (entry_id) DO UPDATE SET reason = excluded.reason, tried_at = excluded.tried_at`
   );
-  _.each(plan.pending, ({ entry, reason }) =>
-    keep.run(entry.id, entry.host, entry.at, JSON.stringify(entry), reason, at, at)
+  _.each(
+    [...plan.pending, ..._.map(failedEntries, entry => ({ entry, reason: 'failed' }))],
+    ({ entry, reason }) =>
+      keep.run(entry.id, entry.host, entry.at, JSON.stringify(entry), reason, at, at)
   );
+  const kept = new Set(_.map(failedEntries, 'id'));
   const drop = db.prepare('DELETE FROM host_sync_pending WHERE entry_id = ?');
-  _.each([..._.map(plan.apply, 'entry'), ..._.map(plan.lost, 'entry'), ...plan.done], ({ id }) =>
-    drop.run(id)
-  );
-  return { files, failed, applied };
+  _.each([..._.map(plan.apply, 'entry'), ..._.map(plan.lost, 'entry'), ...plan.done], ({ id }) => {
+    if (!kept.has(id)) {
+      drop.run(id);
+    }
+  });
+  return { files, failed, applied, waiting: failedEntries.length };
 };
 
 /**
@@ -331,7 +364,7 @@ const pullChanges = async ({
     read: entries.length,
     applied: result.applied,
     lost: plan.lost.length,
-    waiting: plan.pending.length
+    waiting: plan.pending.length + result.waiting
   });
   return { read: entries.length, plan, positions, ...result };
 };

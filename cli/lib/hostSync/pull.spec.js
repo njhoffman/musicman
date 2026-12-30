@@ -247,7 +247,7 @@ describe('Host sync pull', () => {
         }
       });
       expect(writes).to.deep.equal([['/music/a.mp3', { rating: '4', context: ['+Study'] }]]);
-      expect(result).to.deep.equal({ files: ['/music/a.mp3'], failed: [], applied: 3 });
+      expect(result).to.deep.equal({ files: ['/music/a.mp3'], failed: [], applied: 3, waiting: 0 });
       expect(
         db.prepare('SELECT status, track_id, source FROM spotify_matches WHERE song_id = ?').get(a)
       ).to.deep.equal({
@@ -264,7 +264,10 @@ describe('Host sync pull', () => {
       ).to.deep.equal([waiting.id]);
     });
 
-    it('should report a write that failed and keep going', async () => {
+    const pending = () =>
+      db.prepare('SELECT entry_id, reason FROM host_sync_pending ORDER BY entry_id').all();
+
+    it('should keep the entries of a write that failed for the next pull, and go on', async () => {
       song('a.mp3', { hash: 'h1' });
       song('b.mp3', { hash: 'h2' });
       const plan = planPull({
@@ -280,6 +283,54 @@ describe('Host sync pull', () => {
       });
       expect(result.failed).to.deep.equal([{ file: '/music/a.mp3', error: 'read-only' }]);
       expect(result.files).to.deep.equal(['/music/b.mp3']);
+      expect(result).to.include({ applied: 1, waiting: 1 });
+      expect(pending()).to.deep.equal([{ entry_id: 'minerva-000000001', reason: 'failed' }]);
+    });
+
+    it('should take a write that throws (a file gone) as failed, and a write marked written as done', async () => {
+      song('a.mp3', { hash: 'h1' });
+      song('b.mp3', { hash: 'h2' });
+      const plan = planPull({
+        db,
+        config,
+        entries: [entry(), entry({ song: { hash: 'h2' } })]
+      });
+      const result = await applyPull({
+        db,
+        config: { ...config, mpd: { baseDirectory: '/music' } },
+        plan,
+        writeSong: file => {
+          if (file.endsWith('a.mp3')) {
+            throw Object.assign(new Error('ENOENT'), { code: 'ENOENT', path: file });
+          }
+          return Object.assign(new Error('tags were written, but PRIV could not be kept'), {
+            written: true
+          });
+        }
+      });
+      expect(result.failed).to.deep.equal([
+        {
+          file: '/music/a.mp3',
+          error: 'not found: /music/a.mp3 (musicman db --update finds where it went)'
+        }
+      ]);
+      expect(result.files).to.deep.equal(['/music/b.mp3']);
+      expect(pending()).to.deep.equal([{ entry_id: 'minerva-000000001', reason: 'failed' }]);
+    });
+
+    it('should keep a match entry it cannot read, and apply the rest', async () => {
+      song('a.mp3', { hash: 'h1' });
+      const bad = entry({ kind: 'match', field: null, value: '{not json' });
+      const plan = planPull({ db, config, entries: [bad, entry({ value: '4' })] });
+      const result = await applyPull({
+        db,
+        config: { ...config, mpd: { baseDirectory: '/music' } },
+        plan,
+        writeSong: () => null
+      });
+      expect(result).to.include({ applied: 1, waiting: 1 });
+      expect(result.failed[0].error).to.match(/^Spotify match: /);
+      expect(pending()).to.deep.equal([{ entry_id: bad.id, reason: 'failed' }]);
     });
   });
 
@@ -400,6 +451,42 @@ describe('Host sync pull', () => {
         '  read from minerva: up to change 3',
         '  waiting to apply: 1 for songs not here'
       ]);
+    });
+
+    it('should go on past a file moved since the database saw it, and apply its changes once it is back', async () => {
+      const own = openDatabase(dbPath);
+      const { audio_hash: hash } = own.prepare('SELECT audio_hash FROM songs').get();
+      own.close();
+      const store = memoryStore({
+        'log/minerva/000000001.jsonl': batch([
+          entry({ song: { hash }, field: 'rating', value: '4.5' }),
+          entry({ song: { hash }, kind: 'add', field: 'context', value: 'Study' })
+        ])
+      });
+      const file = path.join(library, 'a.mp3');
+      fs.renameSync(file, path.join(library, 'moved.mp3'));
+      const first = await run(store);
+      expect(first.printed).to.deep.equal([
+        'Pulled 2 changes from minerva: 0 applied, 1 write failed (tried again at the next pull)',
+        `  failed: ${file}: not found: ${file} (musicman db --update finds where it went)`,
+        'No changes to push'
+      ]);
+      const status = await run(store, { status: true });
+      expect(status.printed).to.include.members([
+        '  read from minerva: up to change 2',
+        '  waiting to apply: 2 whose write failed'
+      ]);
+      fs.renameSync(path.join(library, 'moved.mp3'), file);
+      const second = await run(store);
+      expect(second.printed).to.deep.equal([
+        'Pulled 0 changes from minerva: 2 applied',
+        'No changes to push'
+      ]);
+      const fields = parseMetadata(NodeId3.read(file).raw, libraryConfig);
+      expect(`${fields.rating}`).to.equal('4.5');
+      expect([].concat(fields.context)).to.deep.equal(['Study']);
+      const third = await run(store);
+      expect(third.printed[0]).to.equal('Nothing new from the other hosts');
     });
   });
 });
