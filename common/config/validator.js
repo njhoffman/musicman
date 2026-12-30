@@ -152,7 +152,8 @@ const configSchema = {
       name: { type: 'string', required: false },
       bucket: { type: 'string', required: false },
       profile: { type: 'string', required: false },
-      region: { type: 'string', required: false }
+      region: { type: 'string', required: false },
+      interval: { type: 'number', min: 0, required: false }
     }
   },
   recommend: {
