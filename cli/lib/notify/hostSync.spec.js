@@ -4,12 +4,14 @@ const { intervalOf, startHostSync } = require('./hostSync.js');
 
 describe('notify daemon host sync', () => {
   const timers = [];
+  const delays = [];
   const setTimer = (fn, ms) => {
     timers.push(ms);
     return null;
   };
   beforeEach(() => {
     timers.length = 0;
+    delays.length = 0;
   });
 
   it('should take hostSync.interval in minutes, 15 without one', () => {
@@ -44,9 +46,12 @@ describe('notify daemon host sync', () => {
           finish = resolve;
         });
       },
-      setTimer
+      setTimer,
+      later: (fn, ms) => delays.push(ms)
     });
     expect(timers).to.deep.equal([10 * 60 * 1000]);
+    // the first run waits two minutes: every publish restarts the daemon
+    expect(delays).to.deep.equal([2 * 60 * 1000]);
     expect(runs).to.equal(0);
     started = true;
     const first = sync.tick();
@@ -70,12 +75,12 @@ describe('notify daemon host sync', () => {
         throw new Error('The bucket did not answer');
       },
       setTimer,
+      later: () => null,
       warn: message => warned.push(message)
     });
     expect(await sync.tick()).to.equal(false);
     expect(warned[0]).to.equal('Host sync: The bucket did not answer');
     await sync.tick();
-    // the run at start, then the one on the next tick
     expect(runs).to.equal(2);
   });
 });

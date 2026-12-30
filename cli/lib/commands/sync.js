@@ -1741,6 +1741,9 @@ module.exports = {
   // reviewing only lists, accepting or rejecting changes tags
   archive: ({ review, accept, reject, hosts, status }) =>
     hosts ? !status : !review || Boolean(accept || reject),
+  // a sync --hosts that pulled and pushed nothing leaves no report: the daemon runs one every 15 minutes
+  keepRun: (switches, result) =>
+    !switches.hosts || require('../hostSync/command.js').hostsDidSomething(result),
   defaultTarget,
   targetArgs: false,
   // only --reject takes words: the songs whose matches to reject

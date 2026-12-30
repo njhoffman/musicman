@@ -2,6 +2,7 @@ const _ = require('lodash');
 const path = require('path');
 
 const { getMeta, setMeta } = require('../db/database.js');
+const { hostName, isFilledField } = require('../history/changes.js');
 const { journaledMatch, withOrigin } = require('../history/journal.js');
 const { isMbid } = require('../metadata/musicbrainzIds.js');
 const { trackIdName } = require('../spotify/fields.js');
@@ -106,7 +107,7 @@ const findSong = (db, song = {}) => {
     }
   }
   if (song.spotify) {
-    return one(
+    const bySpotify = one(
       db
         .prepare(
           `SELECT s.id, s.path, s.audio_hash FROM songs s JOIN song_tags t ON t.song_id = s.id
@@ -114,6 +115,13 @@ const findSong = (db, song = {}) => {
         )
         .all(`TXXX.${trackIdName}`, song.spotify)
     );
+    if (bySpotify) {
+      return bySpotify;
+    }
+  }
+  // a song the other host knew by its path alone (both hosts file songs the same way)
+  if (song.path) {
+    return one(db.prepare('SELECT id, path, audio_hash FROM songs WHERE path = ?').all(song.path));
   }
   return null;
 };
@@ -122,44 +130,74 @@ const findSong = (db, song = {}) => {
 const writableFields = config =>
   new Set(['rating', ..._.map(_.get(config, 'library.tags', []), 'name')]);
 
-// the time of the newest change made here to what an entry changes, null when there is none
-const newerHere = (db, song, entry) => {
-  const where = ['origin IS NULL', '(song_hash = ? OR song_path = ?)', 'at > ?'];
-  const args = [song.audio_hash || '', song.path, entry.at];
+// whether a change made here touches what an entry changes (values compared as _.toLower does, so
+// beyond ASCII too, as songAssignments merges them)
+const sameChange = (row, entry) => {
   if (entry.kind === 'match') {
-    where.push("kind = 'match'");
-  } else if (entry.kind === 'set') {
-    where.push("kind = 'set'", 'field = ?');
-    args.push(entry.field);
-  } else {
-    where.push("kind IN ('add', 'remove')", 'field = ?', 'lower(value) = lower(?)');
-    args.push(entry.field, `${entry.value}`);
+    return row.kind === 'match';
   }
-  const row = db
-    .prepare(`SELECT max(at) AS at FROM changes WHERE ${where.join(' AND ')}`)
-    .get(...args);
-  return row && row.at;
+  if (entry.kind === 'set') {
+    return row.kind === 'set' && row.field === entry.field;
+  }
+  return (
+    ['add', 'remove'].includes(row.kind) &&
+    row.field === entry.field &&
+    _.toLower(`${row.value}`) === _.toLower(`${entry.value}`)
+  );
+};
+
+/**
+ * newerHere(song, entry): the time of the newest change this host made (host, origin null) to what an
+ * entry changes, null when there is none. The changes since the oldest entry are read once, by song
+ * hash and path, rather than the changes table searched for each entry; rows of another host in a
+ * database copied from it are not changes made here.
+ */
+const changesHere = (db, host, entries) => {
+  const since = _.min(_.map(entries, 'at'));
+  const rows = since
+    ? db
+        .prepare(
+          `SELECT id, at, song_hash, song_path, kind, field, value FROM changes
+           WHERE origin IS NULL AND host = ? AND at > ?`
+        )
+        .all(host, since)
+    : [];
+  const byHash = _.groupBy(_.filter(rows, 'song_hash'), 'song_hash');
+  const byPath = _.groupBy(rows, 'song_path');
+  return (song, entry) => {
+    const rowsOf = _.uniqBy(
+      [...((song.audio_hash && byHash[song.audio_hash]) || []), ...(byPath[song.path] || [])],
+      'id'
+    );
+    const newer = _.filter(rowsOf, row => row.at > entry.at && sameChange(row, entry));
+    return _.max(_.map(newer, 'at')) || null;
+  };
 };
 
 /**
  * What a pull would do with entries (new ones and those pending), in time order: { apply: [{ entry,
  * song }], lost: [{ entry, song, newer }], pending: [{ entry, reason }], done: [entry], skewed }. done are
- * entries applied before (a change here has the entry as its origin).
+ * entries applied before (a change here has the entry as its origin), and those of fields each host fills
+ * in for itself (isFilledField), which an older build pushed.
  */
 const planPull = ({ db, config, entries, now = new Date() }) => {
   const fields = writableFields(config);
-  const applied = db.prepare('SELECT 1 FROM changes WHERE origin = ? LIMIT 1');
+  // the entries applied here, read once
+  const applied = new Set(
+    _.map(db.prepare('SELECT origin FROM changes WHERE origin IS NOT NULL').all(), 'origin')
+  );
   const plan = { apply: [], lost: [], pending: [], done: [], skewed: 0 };
   const ordered = _.sortBy(_.uniqBy(entries, 'id'), [
     'at',
     entry => entry.host,
     entry => counterOf(entry.id)
   ]);
+  const newerHere = changesHere(db, hostName(config), ordered);
   _.each(ordered, entry => {
     if (new Date(entry.at) - now > skewMs) {
       plan.skewed += 1;
     }
-    if (applied.get(entry.id)) {
+    if (applied.has(entry.id) || (entry.kind !== 'match' && isFilledField(entry.field))) {
       plan.done.push(entry);
       return;
     }
@@ -175,7 +213,7 @@ const planPull = ({ db, config, entries, now = new Date() }) => {
       plan.pending.push({ entry, reason: 'unknown-song' });
       return;
     }
-    const newer = newerHere(db, song, entry);
+    const newer = newerHere(song, entry);
     if (newer) {
       plan.lost.push({ entry, song, newer });
       return;

@@ -70,6 +70,24 @@ describe('Run archive', () => {
       expect(fs.readFileSync(run.logFile, 'utf8')).to.not.include('not archived');
     });
 
+    it('should leave no files of a run to discard, unless it failed', () => {
+      const run = startRun({ command: 'sync', args: ['sync', '--hosts'], config, now: startedAt });
+      logger.info('Nothing new from the other hosts');
+      expect(finishRun(run, { config, result: { entries: 0 }, discard: true })).to.equal(null);
+      expect(fs.existsSync(run.reportFile)).to.equal(false);
+      expect(fs.existsSync(run.logFile)).to.equal(false);
+      const failed = startRun({
+        command: 'sync',
+        args: ['sync', '--hosts'],
+        config,
+        now: startedAt
+      });
+      expect(
+        finishRun(failed, { config, error: new Error('no bucket'), discard: true })
+      ).to.include({ status: 'failed' });
+      expect(fs.existsSync(failed.reportFile)).to.equal(true);
+    });
+
     it('should list a run that has not finished as running', () => {
       startRun({ command: 'sync', args: [], config, now: startedAt });
       expect(listRuns(directory)[0]).to.include({ id: '20261020-193512-sync', status: 'running' });

@@ -6,6 +6,32 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Host sync sends only the changes made by hand (ratings, moods, context, grouping, Spotify matches): the fields
+  analyze, `sync --features` and the lookups fill in (`es_*`, `sp_*`, `rb_*`, `mx_*`, key, bpm, gain,
+  `video_url`) are filled by each host for itself, so an analyze run on one computer no longer rewrites every
+  file on the other. Entries of them an older build pushed are skipped.
+- The notify daemon's first host sync waits two minutes after it starts, so a publish does not start one at
+  once, and a `sync --hosts` that pulled and pushed nothing leaves no run report: the daemon's runs no longer
+  push the reports of your own syncs out of `musicman logs`. Host syncs count apart from other runs in undo's
+  `history.keep`, as menu presses do.
+
+### Fixed
+
+- Only one host sync runs at a time on a computer: a second (the daemon's, one by hand, the pull of
+  `sync --push`) refuses while the first runs. Two at once could push the same batch, the later one holding
+  fewer changes, so a change never reached the bucket.
+- A change made to a song before `db --update` hashed it is sent with what the database knows of the song when
+  it is pushed, or with its path, so the other computer can find it; it waited there for ever.
+- A host sync pull reads the changes made here once, rather than searching the whole changes table for each
+  change it pulls.
+- On a database copied from another computer, that computer's own changes are no longer taken for changes made
+  here, which reported its later changes as lost; `--init` on such a copy drops the changes the other computer
+  waited to apply and its last pull.
+- A newer change made here to a value beyond ASCII (`mood=+Énergique`) now wins over an older one pulled
+  (`remove énergique`).
+
 ## [1.161.1] - 2026-12-29
 
 ### Fixed

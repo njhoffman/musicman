@@ -172,6 +172,13 @@ const statusLines = (status, now) => {
  * store, now, writeSong (the synchronous write of one song's assignments) and afterWrite (run with the
  * files a pull wrote) are for tests. Resolves to what the steps report.
  */
+// one host sync at a time across processes (the daemon's, one run by hand, sync --push's pull): two
+// would push the same batch, the later holding fewer entries, and write the same files
+const hostsLock = () => {
+  const { lockFile, takeLock } = require('../analyze/idle.js');
+  return takeLock(lockFile(process.env, 'host-sync.lock'), 'sync --hosts');
+};
+
 const runHosts = async ({
   config,
   switches = {},
@@ -181,12 +188,16 @@ const runHosts = async ({
   now = new Date(),
   print = line => logger.info(line),
   writeSong = editWrite(config),
-  afterWrite = afterEdit(config)
+  afterWrite = afterEdit(config),
+  lock = hostsLock
 }) => {
   const host = hostName(config);
-  const db = openDb(config);
   const dryRun = Boolean(switches.dryRun);
+  // a status and a dry run read only
+  const release = switches.status || dryRun ? _.noop : lock();
+  let db;
   try {
+    db = openDb(config);
     if (switches.init) {
       const result = await initHost({ db, store, host, version, now, dryRun });
       print(
@@ -219,9 +230,23 @@ const runHosts = async ({
     );
     return { ...result, pulled };
   } finally {
-    db.close();
+    if (db) {
+      db.close();
+    }
+    release();
   }
 };
+
+// whether a sync --hosts run did anything worth its report: pulled or pushed something, or failed to
+const hostsDidSomething = result =>
+  Boolean(
+    result &&
+    (result.entries > 0 ||
+      _.get(result, 'pulled.read') > 0 ||
+      _.get(result, 'pulled.applied') > 0 ||
+      _.size(_.get(result, 'pulled.failed')) > 0 ||
+      _.size(_.get(result, 'pulled.plan.lost')) > 0)
+  );
 
 /**
  * The host pull before a Spotify push (sync --push), so a computer never writes Liked Songs and playlists
@@ -237,14 +262,19 @@ const pullFirst = async ({
   now = new Date(),
   print = line => logger.info(line),
   writeSong = editWrite(config),
-  afterWrite = afterEdit(config)
+  afterWrite = afterEdit(config),
+  lock = hostsLock
 }) => {
   const host = hostName(config);
   const db = openDb(config);
   let pulled;
+  let release = _.noop;
   try {
     if (!getMeta(db, initKey)) {
       return null;
+    }
+    if (!dryRun) {
+      release = lock();
     }
     requireInit(db, host);
     pulled = await pullChanges({
@@ -256,14 +286,23 @@ const pullFirst = async ({
       now,
       dryRun
     });
+    _.each(pullLines(pulled, dryRun), line => print(line));
+    if (pulled.files.length > 0) {
+      await afterWrite(pulled.files);
+    }
+    return pulled;
   } finally {
     db.close();
+    release();
   }
-  _.each(pullLines(pulled, dryRun), line => print(line));
-  if (pulled.files.length > 0) {
-    await afterWrite(pulled.files);
-  }
-  return pulled;
 };
 
-module.exports = { configuredStore, editWrite, pullFirst, pullLines, runHosts, statusLines };
+module.exports = {
+  configuredStore,
+  editWrite,
+  hostsDidSomething,
+  pullFirst,
+  pullLines,
+  runHosts,
+  statusLines
+};

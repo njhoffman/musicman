@@ -199,7 +199,14 @@ const run = async givenArgs => {
     if (run) {
       signals.forEach(signal => process.removeListener(signal, interrupt));
       endJournal();
-      finishRun(run, { config, result, error, exitCode: process.exitCode || 0 });
+      finishRun(run, {
+        config,
+        result,
+        error,
+        exitCode: process.exitCode || 0,
+        // a command can drop a run that did nothing (the daemon's host syncs)
+        discard: _.isFunction(command.keepRun) && !command.keepRun(options.switches, result)
+      });
     }
   }
 };

@@ -53,9 +53,9 @@ const onBattery = (directory = '/sys/class/power_supply') => {
   return !_.some(supplies, ({ type, online }) => ['Mains', 'USB'].includes(type) && online === '1');
 };
 
-// $XDG_RUNTIME_DIR/musicman/analyze.lock, /run/user/<uid> without XDG_RUNTIME_DIR
-const lockFile = (env = process.env) =>
-  path.join(env.XDG_RUNTIME_DIR || `/run/user/${os.userInfo().uid}`, 'musicman', 'analyze.lock');
+// $XDG_RUNTIME_DIR/musicman/analyze.lock (or another lock's name), /run/user/<uid> without XDG_RUNTIME_DIR
+const lockFile = (env = process.env, name = 'analyze.lock') =>
+  path.join(env.XDG_RUNTIME_DIR || `/run/user/${os.userInfo().uid}`, 'musicman', name);
 
 const alive = pid => {
   try {
@@ -77,10 +77,11 @@ const lockHolder = file => {
 };
 
 /**
- * Takes the analyze lock for this process: resolves to a release function, or throws naming the pid of
- * the analyze that holds it. A lock left by a process that is gone is taken over.
+ * Takes a lock for this process (the analyze lock; what names another command holding one): returns a
+ * release function, or throws naming the pid of the musicman run that holds it. A lock left by a process
+ * that is gone is taken over.
  */
-const takeLock = file => {
+const takeLock = (file, what = 'analyze') => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -97,14 +98,14 @@ const takeLock = file => {
       }
       const holder = lockHolder(file);
       if (holder) {
-        const error = new Error(`another musicman analyze is running (pid ${holder})`);
+        const error = new Error(`another musicman ${what} is running (pid ${holder})`);
         error.holder = holder;
         throw error;
       }
       fs.rmSync(file, { force: true });
     }
   }
-  throw new Error(`could not take the analyze lock ${file}`);
+  throw new Error(`could not take the ${what} lock ${file}`);
 };
 
 /**

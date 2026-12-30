@@ -1,6 +1,7 @@
 const _ = require('lodash');
 
 const { getMeta, setMeta } = require('../db/database.js');
+const { filledFieldSql, songIdentity } = require('../history/changes.js');
 const { mbidOrNull } = require('../metadata/musicbrainzIds.js');
 
 /**
@@ -32,7 +33,13 @@ const entryOf = (row, host) =>
       at: row.at,
       song: _.omitBy(
         // changes recorded before 1.156.0 can hold a Spotify id as the MusicBrainz id
-        { hash: row.song_hash, mbid: mbidOrNull(row.song_mbid), spotify: row.song_spotify },
+        {
+          hash: row.song_hash,
+          mbid: mbidOrNull(row.song_mbid),
+          spotify: row.song_spotify,
+          // the path, relative to the music directory, only for a song known by nothing else
+          path: row.song_hash || row.song_mbid || row.song_spotify ? null : row.song_path
+        },
         _.isNil
       ),
       kind: row.kind,
@@ -47,14 +54,30 @@ const entryOf = (row, host) =>
 const batchKey = (host, firstId) => `log/${host}/${padded(firstId)}.jsonl`;
 const hostKey = host => `hosts/${host}.json`;
 
+// the changes this host made that wait to go: not those of the fields analyze and the lookups fill in
+// (isFilledField), which each host fills for itself (docs/10-host-sync.md)
+const unpushed = `origin IS NULL AND pushed_at IS NULL AND NOT ${filledFieldSql}`;
+
 const unpushedRows = (db, limit) =>
-  db
-    .prepare('SELECT * FROM changes WHERE origin IS NULL AND pushed_at IS NULL ORDER BY id LIMIT ?')
-    .all(limit);
+  db.prepare(`SELECT * FROM changes WHERE ${unpushed} ORDER BY id LIMIT ?`).all(limit);
 
 const countUnpushed = db =>
-  db.prepare('SELECT count(*) AS n FROM changes WHERE origin IS NULL AND pushed_at IS NULL').get()
-    .n;
+  db.prepare(`SELECT count(*) AS n FROM changes WHERE ${unpushed}`).get().n;
+
+// a row recorded before the song had an audio hash (rated before db --update hashed it) named by what
+// the database knows of it now, so the other host can find it
+const withIdentity = (db, row) => {
+  if (row.song_hash || !row.song_path) {
+    return row;
+  }
+  const known = songIdentity(db, { relativePath: row.song_path });
+  return {
+    ...row,
+    song_hash: known.hash,
+    song_mbid: row.song_mbid || known.mbid,
+    song_spotify: row.song_spotify || known.spotify
+  };
+};
 
 const lastChangeId = db => db.prepare('SELECT max(id) AS id FROM changes').get().id || 0;
 
@@ -98,6 +121,11 @@ const initHost = async ({ db, store, host, version, now = new Date(), dryRun = f
   db.prepare('UPDATE changes SET pushed_at = ? WHERE origin IS NULL AND pushed_at IS NULL').run(at);
   setMeta(db, initKey, { host, at, skipped, throughId: lastChangeId(db) });
   setMeta(db, lastPushKey, null);
+  if (copiedFrom) {
+    // what the other host waited to apply, and its last pull, are not this host's
+    db.prepare('DELETE FROM host_sync_pending').run();
+    setMeta(db, 'hostSync.lastPull', null);
+  }
   await writeHost(store, db, { host, version, now });
   return { host, skipped, copiedFrom };
 };
@@ -144,7 +172,10 @@ const pushChanges = async ({
       break;
     }
     const key = batchKey(host, rows[0].id);
-    await store.put(key, `${_.map(rows, row => JSON.stringify(entryOf(row, host))).join('\n')}\n`);
+    await store.put(
+      key,
+      `${_.map(rows, row => JSON.stringify(entryOf(withIdentity(db, row), host))).join('\n')}\n`
+    );
     mark.run(at, rows[0].id, _.last(rows).id);
     keys.push(key);
     entries += rows.length;

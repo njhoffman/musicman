@@ -10,6 +10,7 @@ const { syncTagDefinitions } = require('../db/tags.js');
 const { updateDatabase } = require('../db/update.js');
 const { beginJournal, endJournal } = require('../history/journal.js');
 const { parseMetadata } = require('../metadata/read.js');
+const { takeLock } = require('../analyze/idle.js');
 const { pullFirst, runHosts } = require('./command.js');
 const { applyPull, planPull, pulledKey, readEntries, songAssignments } = require('./pull.js');
 const { memoryStore } = require('./store.js');
@@ -58,10 +59,11 @@ describe('Host sync pull', () => {
     db
       .prepare(
         `INSERT INTO changes (at, host, song_hash, song_path, kind, field, value, origin)
-         VALUES (?, 'charon', ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         fields.at,
+        fields.host || 'charon',
         fields.hash || 'h1',
         fields.path || 'a.mp3',
         fields.kind || 'set',
@@ -167,6 +169,53 @@ describe('Host sync pull', () => {
         ['grouping', 'Downbeat.Artists'],
         ['context', 'Lounge']
       ]);
+    });
+
+    it('should find a song the other host knew by its path alone', () => {
+      const id = song('Unrated/new.mp3');
+      const plan = planPull({
+        db,
+        config,
+        entries: [entry({ song: { path: 'Unrated/new.mp3' } }), entry({ song: { path: 'x.mp3' } })]
+      });
+      expect(_.map(plan.apply, 'song.id')).to.deep.equal([id]);
+      expect(_.map(plan.pending, 'reason')).to.deep.equal(['unknown-song']);
+    });
+
+    it("should not take another host's rows in a copied database for changes made here", () => {
+      song('a.mp3', { hash: 'h1' });
+      localChange({ at: '2026-12-20T11:00:00.000Z', field: 'rating', host: 'minerva' });
+      const plan = planPull({ db, config, entries: [entry({ field: 'rating', value: '5' })] });
+      expect(plan.lost).to.deep.equal([]);
+      expect(plan.apply).to.have.length(1);
+    });
+
+    it('should see a newer change here to a value beyond ASCII, in any case', () => {
+      song('a.mp3', { hash: 'h1' });
+      localChange({
+        at: '2026-12-20T11:00:00.000Z',
+        kind: 'add',
+        field: 'context',
+        value: 'Énergique'
+      });
+      const plan = planPull({
+        db,
+        config,
+        entries: [entry({ kind: 'remove', field: 'context', value: 'énergique' })]
+      });
+      expect(_.map(plan.lost, 'newer')).to.deep.equal(['2026-12-20T11:00:00.000Z']);
+    });
+
+    it('should drop the fields each host fills in for itself, which an older build pushed', () => {
+      song('a.mp3', { hash: 'h1' });
+      const filled = entry({ field: 'es_bpm', value: '120' });
+      const plan = planPull({
+        db,
+        config: { ...config, library: { tags: [...config.library.tags, { name: 'es_bpm' }] } },
+        entries: [filled, entry({ field: 'rating', value: '5' })]
+      });
+      expect(plan.done).to.deep.equal([filled]);
+      expect(_.map(plan.apply, 'entry.field')).to.deep.equal(['rating']);
     });
 
     it('should keep entries it cannot apply, skip applied ones, and count future ones', () => {
@@ -349,6 +398,7 @@ describe('Host sync pull', () => {
         store,
         now,
         print: line => printed.push(line),
+        lock: () => takeLock(path.join(library, 'host-sync.lock'), 'sync --hosts'),
         afterWrite: async files => {
           const own = openDatabase(dbPath);
           await updateDatabase(own, { config: libraryConfig, files, record: false });
@@ -384,7 +434,8 @@ describe('Host sync pull', () => {
         openDb: () => openDatabase(dbPath),
         store: memoryStore(),
         now,
-        print: line => printed.push(line)
+        print: line => printed.push(line),
+        lock: () => takeLock(path.join(library, 'host-sync.lock'), 'sync --hosts')
       });
       expect(pulled.read).to.equal(0);
       expect(printed).to.deep.equal(['Nothing new from the other hosts']);

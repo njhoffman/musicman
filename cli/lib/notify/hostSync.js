@@ -53,10 +53,14 @@ const runSyncHosts = () =>
     );
   });
 
+// the first run waits this long after the daemon starts: every publish restarts it, and a run right
+// away would follow each commit
+const startDelayMs = 2 * 60 * 1000;
+
 /**
- * Starts the timer: tick() now and every interval minutes, each a sync --hosts unless one still runs or
- * this computer is not started. isStarted, run and setTimer are for tests. Returns { tick, stop }, or null
- * when the interval is 0.
+ * Starts the timer: tick() startDelayMs after the start and every interval minutes, each a sync --hosts
+ * unless one still runs or this computer is not started. isStarted, run, setTimer and later are for
+ * tests. Returns { tick, stop }, or null when the interval is 0.
  */
 const startHostSync = ({
   config,
@@ -64,6 +68,7 @@ const startHostSync = ({
   isStarted = startedHere(openDb, config),
   run = runSyncHosts,
   setTimer = (fn, ms) => setInterval(fn, ms).unref(),
+  later = (fn, ms) => setTimeout(fn, ms).unref(),
   warn = message => logger.warn(message)
 }) => {
   const minutes = intervalOf(config);
@@ -97,8 +102,14 @@ const startHostSync = ({
     return running;
   };
   const timer = setTimer(tick, minutes * 60 * 1000);
-  tick();
-  return { tick, stop: () => clearInterval(timer) };
+  const first = later(tick, startDelayMs);
+  return {
+    tick,
+    stop: () => {
+      clearInterval(timer);
+      clearTimeout(first);
+    }
+  };
 };
 
 module.exports = { defaultIntervalMinutes, intervalOf, startHostSync };

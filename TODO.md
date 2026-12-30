@@ -1089,31 +1089,31 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       (`pull.js:276-296`, `:328`), so the other host's change is never applied and the hosts stay different. Keep them
       pending with reason `failed`, count it in `--status`; an Error with `written: true` counts as applied. Test the
       failure paths (`pull.spec.js` checks only the report).
-- [~] **Host sync sends the fields analyze and Spotify sync fill in.** (p2) [bug] (added 2026-12-29) `es_*`, `sp_*`,
+- [x] **Host sync sends the fields analyze and Spotify sync fill in.** (p2) [bug] (added 2026-12-29) (done 2026-12-29 23:04) `es_*`, `sp_*`,
       `rb_*`, `mx_*`, `video_url` are library tags, so push sends their rows and `writableFields` (`pull.js:120`)
       applies them: one background analyze on charon (about 10 entries a song) makes minerva rewrite every mp3, update
       the db and run the beets sort. `compactChanges` (`history/changes.js:148-166`) meanwhile deletes those rows
       after 14 days whether pushed or not, and a host without a field (no `features.fields`) keeps them `unsupported`
       for ever. Decide one policy: leave `isFilledField` fields out of push and pull (each host fills its own), or
       compact only pushed rows.
-- [~] **Host sync scans the whole changes table for each entry.** (p2) [perf] (added 2026-12-29) `SELECT 1 FROM
+- [x] **Host sync scans the whole changes table for each entry.** (p2) [perf] (added 2026-12-29) (done 2026-12-29 23:04) `SELECT 1 FROM
       changes WHERE origin = ?` (`pull.js:151`) has no index on `origin`, and `newerHere`'s `(song_hash = ? OR
       song_path = ?)` (`:127`) cannot use `changes_song_hash` (no `song_path` index): two full scans of 162k+ rows per
       entry. Add `changes_origin` (partial, origin not null) and a `song_path` index or a UNION, or load the applied
       origins once per pull.
-- [~] **Host sync has no lock across processes.** (p2) [bug] (added 2026-12-29) The daemon guards only its own runs
+- [x] **Host sync has no lock across processes.** (p2) [bug] (added 2026-12-29) (done 2026-12-29 23:04) The daemon guards only its own runs
       (`notify/hostSync.js:73-100`). A manual `sync --hosts` or `sync --push` (pullFirst) at the same time can push
       the same first id twice, the later `put` holding fewer rows, so an entry never reaches the bucket
       (`push.js:141-150`); and two processes can apply the same entries to the same file and run beets on it. Every
       publish restarts the daemon, killing a run mid `afterEdit`, and the new daemon starts one at once. Take a lock
       (flock, or skip when `runningRuns` shows a sync), delay the first tick a minute or two, and consider
       `KillMode=mixed`.
-- [~] **Host sync entries without an audio hash can never be applied.** (p2) [bug] (added 2026-12-29) `songIdentity`
+- [x] **Host sync entries without an audio hash can never be applied.** (p2) [bug] (added 2026-12-29) (done 2026-12-29 23:04) `songIdentity`
       gives `hash: null` for a song not in the database yet or not hashed (rating a fresh download before `db
       --update`); `entryOf` drops the path, so it goes out as `song: {}` and waits as `unknown-song` on the other host
       for ever (`history/changes.js:66-85`, `push.js:27-45`). Fill a missing hash and ids from `songs` by `song_path`
       at push time; hold back rows still without one and show them in `--status`.
-- [~] **The daemon's host sync pushes out the user's sync reports and undo history.** (p2) [bug] (added 2026-12-29)
+- [x] **The daemon's host sync pushes out the user's sync reports and undo history.** (p2) [bug] (added 2026-12-29) (done 2026-12-29 23:04)
       Every tick is an archived `sync` run (`commands/sync.js:1742`), 96 a day, even when nothing moved: `pruneRuns`
       keeps 200 `sync` runs, so reports of `sync --push`, `--pull` and `--import` go after about two days, each tick
       calls `autoBackup`, and pulls that apply count against `history.keep` (50), pushing the user's own edits out of
@@ -1124,11 +1124,11 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       tries or age, `--status` only counts by reason, nothing drops them, and `ON CONFLICT` never updates the stored
       entry. A try or age limit to a given-up state, `--status --verbose` listing them, a way to drop them, and
       `unsupported` ones re-checked only after a config change.
-- [ ] **Host sync on a copied database reports the other host's rows as lost.** (p3) [bug] (added 2026-12-29) After
+- [x] **Host sync on a copied database reports the other host's rows as lost.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:04) After
       minerva's `--init` on a copy of charon's database, `newerHere` (`pull.js:127`) counts charon's own rows in the
       copy as changes made here, so charon's later changes are listed as lost (the end state is right); `initHost`
       keeps charon's pending rows and `lastPull`. Add `host = <this host>` to `newerHere`; clear those on a copy.
-- [ ] **Host sync misses conflicts on non-ASCII values.** (p3) [bug] (added 2026-12-29) `lower(value) = lower(?)`
+- [x] **Host sync misses conflicts on non-ASCII values.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:04) `lower(value) = lower(?)`
       (`pull.js:135`) folds ASCII only, while `songAssignments` and `mergeAssignments` use `_.toLower`: a newer local
       `mood=+Energique` with an accent does not beat an older remote remove of it. Compare in JS, or store a folded
       value.

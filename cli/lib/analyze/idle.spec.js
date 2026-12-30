@@ -103,6 +103,10 @@ describe('Idle analysis', () => {
         `another musicman analyze is running (pid ${process.ppid})`
       );
       expect(fs.readFileSync(file, 'utf8')).to.equal(`${process.ppid}\n`);
+      // the lock of another command names it
+      expect(() => takeLock(file, 'sync --hosts')).to.throw(
+        `another musicman sync --hosts is running (pid ${process.ppid})`
+      );
     });
 
     it('should take over a lock left by a process that is gone', () => {

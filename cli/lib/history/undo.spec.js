@@ -34,13 +34,13 @@ describe('Undo History', () => {
   const custom = (name, description) =>
     _.get(_.find([].concat(raw(name).TXXX || []), { description }), 'value');
   let clock = 0;
-  const begin = (id, command = 'edit') => {
+  const begin = (id, command = 'edit', args = [command]) => {
     clock += 1;
     return beginJournal({
       run: {
         id,
         command,
-        args: [command],
+        args,
         startedAt: new Date(Date.UTC(2026, 9, 24, 0, 0, clock))
       },
       config,
@@ -251,6 +251,21 @@ describe('Undo History', () => {
     });
     expect(pruneHistory(db, 2)).to.equal(1);
     expect(_.map(listHistory(db), 'id').sort()).to.deep.equal(['m2', 'm3', 'r1']);
+  });
+
+  it('should count host syncs apart from the other runs, a sync --push among the others', () => {
+    [
+      ['r1', 'sync', ['sync', '--push']],
+      ['h1', 'sync', ['sync', '--hosts']],
+      ['h2', 'sync', ['sync', '--hosts']],
+      ['h3', 'sync', ['sync', '--hosts']]
+    ].forEach(([id, command, args]) => {
+      begin(id, command, args);
+      updateTags({ TIT2: id }, file('testFile01.mp3'));
+      endJournal();
+    });
+    expect(pruneHistory(db, 2)).to.equal(1);
+    expect(_.map(listHistory(db), 'id').sort()).to.deep.equal(['h2', 'h3', 'r1']);
   });
 
   it('should keep the changes of a long run that newer runs outnumber', () => {

@@ -138,6 +138,15 @@ const isFilledField = field =>
   _.some(filledPrefixes, prefix => `${field || ''}`.startsWith(prefix)) ||
   filledNames.includes(field);
 
+// isFilledField as an SQL condition on a changes row (a row without a field, a match, is none)
+const filledFieldSql = `(${[
+  ..._.map(
+    filledPrefixes,
+    prefix => `coalesce(field, '') LIKE '${prefix.replace('_', '\\_')}%' ESCAPE '\\'`
+  ),
+  `coalesce(field, '') IN (${_.map(filledNames, name => `'${name}'`).join(', ')})`
+].join(' OR ')})`;
+
 const defaultChangeDays = 14;
 
 /**
@@ -169,6 +178,7 @@ const compactChanges = (
 module.exports = {
   compactChanges,
   defaultChangeDays,
+  filledFieldSql,
   isFilledField,
   fieldChanges,
   fieldValues,

@@ -95,12 +95,18 @@ const pruneRuns = (directory, command, keep) => {
 /**
  * Finishes an archived run: writes <id>.json with a summary and the command result, unless it is large
  * (or error, or interrupted when stopped by a signal), stops the run log,
- * and removes the command's runs beyond logger.archive.keep.
+ * and removes the command's runs beyond logger.archive.keep. A run to discard (one that did nothing,
+ * as the notify daemon's host syncs mostly do) leaves no files and resolves to null.
  */
 const finishRun = (
   run,
-  { config, result, error, exitCode = 0, interrupted = false, now = new Date() }
+  { config, result, error, exitCode = 0, interrupted = false, discard = false, now = new Date() }
 ) => {
+  if (discard && !error && !exitCode && !interrupted) {
+    logger.configureRunLog();
+    _.each(runFiles(run.directory, run.id), file => fs.rmSync(file, { force: true }));
+    return null;
+  }
   const report = {
     id: run.id,
     command: run.command,

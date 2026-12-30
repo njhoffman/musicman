@@ -4,7 +4,8 @@ const path = require('path');
 const { expect } = require('chai');
 
 const { openDatabase } = require('../db/database.js');
-const { runHosts } = require('./command.js');
+const { takeLock } = require('../analyze/idle.js');
+const { hostsDidSomething, runHosts } = require('./command.js');
 const { memoryStore } = require('./store.js');
 
 describe('sync --hosts', () => {
@@ -21,7 +22,8 @@ describe('sync --hosts', () => {
       version: '1.154.0',
       store,
       now,
-      print: line => printed.push(line)
+      print: line => printed.push(line),
+      lock: () => takeLock(path.join(dir, 'host-sync.lock'), 'sync --hosts')
     });
     return { result, printed };
   };
@@ -70,6 +72,35 @@ describe('sync --hosts', () => {
       'In the bucket:',
       '  charon: 1 batch, last push 0 min ago, build 1.154.0, seen 0 min ago'
     ]);
+  });
+
+  it('should refuse while another host sync runs, a status still shown', async () => {
+    const store = memoryStore();
+    await run({ init: true }, store);
+    // the parent of the test run is alive
+    fs.writeFileSync(path.join(dir, 'host-sync.lock'), `${process.ppid}\n`);
+    await run({}, store).then(
+      () => expect.fail('should refuse'),
+      err =>
+        expect(err.message).to.equal(
+          `another musicman sync --hosts is running (pid ${process.ppid})`
+        )
+    );
+    expect((await run({ status: true }, store)).printed[0]).to.match(/^This computer: charon/);
+    fs.rmSync(path.join(dir, 'host-sync.lock'));
+    expect((await run({}, store)).printed).to.include('No changes to push');
+    expect(fs.existsSync(path.join(dir, 'host-sync.lock'))).to.equal(false);
+  });
+
+  it('should keep the report of a run only when it pulled or pushed something', () => {
+    const quiet = { entries: 0, pulled: { read: 0, applied: 0, failed: [], plan: { lost: [] } } };
+    expect(hostsDidSomething(quiet)).to.equal(false);
+    expect(hostsDidSomething({ ...quiet, entries: 2 })).to.equal(true);
+    expect(hostsDidSomething({ ...quiet, pulled: { ...quiet.pulled, read: 3 } })).to.equal(true);
+    expect(hostsDidSomething({ ...quiet, pulled: { ...quiet.pulled, failed: [{}] } })).to.equal(
+      true
+    );
+    expect(hostsDidSomething(undefined)).to.equal(false);
   });
 
   it('should say how to start before a push, and on a status', async () => {

@@ -55,8 +55,10 @@ One JSON object per change, written by the paths every change already goes throu
 step 5), so nothing new can skip it. Locally they are rows of the `changes` table, which is not pruned with
 the undo history. Entries of fields analyze and sync fill in (`es_*`, `sp_*`, `mx_*`, `rb_*`, key, bpm, gain,
 video_url) are removed after `history.changeDays` (14) by the background analyze, once a day, or by
-`musicman db --compact`: their values are in the files' tags, which travel with the files. Changes made by hand
-are kept for good. `origin` marks a row that applied another computer's entry, so it is not pushed back:
+`musicman db --compact`: their values are in the files' tags. Host sync does not send them (decided
+2026-12-29): each host fills them in for itself, with its own background analyze and `sync --features`, so an
+analyze run on one host does not rewrite every file on the other. An entry of one that an older build pushed is
+skipped. Changes made by hand are kept for good. `origin` marks a row that applied another computer's entry, so it is not pushed back:
 
 ```json
 {
@@ -110,15 +112,20 @@ is fixed by a later one, and an old version is restored with the owner's credent
 
 ## Pull, apply, push
 
-`musicman sync --hosts` (also run by the notify daemon at start and every `hostSync.interval`, 15 minutes, on a
-computer started with `--init`: as a musicman command of its own, so it is a run like any other, in
-`musicman logs` and undone with `musicman undo`; `musicman db` shows the changes waiting to go and the last
-push and pull):
+`musicman sync --hosts` (also run by the notify daemon two minutes after it starts and every
+`hostSync.interval`, 15 minutes, on a computer started with `--init`: as a musicman command of its own, so it
+is a run like any other, in `musicman logs` and undone with `musicman undo`; a run that pulled and pushed
+nothing leaves no report, and host syncs count apart from other runs in undo's `history.keep`; `musicman db`
+shows the changes waiting to go and the last push and pull). One runs at a time on a computer (a lock in
+`$XDG_RUNTIME_DIR/musicman/host-sync.lock`): another, the daemon's, one by hand or the pull of `sync --push`,
+refuses while it holds it.
 
 1. **Pull** the other hosts' new batches: where each was read up to is kept in the database (meta
    `hostSync.pulled`: the last batch key and entry counter per host) and copied to `hosts/<me>.json`. The
    last batch read is read again, since a push that failed before marking its entries sends that batch
-   again with more in it; entries already read are skipped.
+   again with more in it; entries already read are skipped. A song is found by its audio hash, else its
+   MusicBrainz or Spotify id, else its path (relative to the music directory), sent only for a song the
+   other host knew by nothing else.
 2. **Apply** each entry in time order through the normal edit path (tags written to the file, the database
    updated, the change recorded for undo as a run named `sync --hosts`), so beets files songs the same way on
    both hosts. `add` downloads the audio and imports it the way `sync --import` does.
@@ -166,6 +173,8 @@ other host's changes. On a computer started for host sync (`--init`), `sync --pu
    history come along (a database rebuilt from the files has none of them).
 3. `musicman sync --hosts --init`: names the host, records the log position as "everything so far", and
    pushes nothing old.
+4. The fields analyze and `sync --features` fill in are not synced: the copied database and files hold
+   charon's so far, and minerva's own background analyze and `sync --features` keep its songs filled after.
 
 ## Audio: S3 or rsync
 

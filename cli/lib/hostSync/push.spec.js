@@ -1,6 +1,6 @@
 const { expect } = require('chai');
 
-const { getMeta, openDatabase } = require('../db/database.js');
+const { getMeta, openDatabase, setMeta } = require('../db/database.js');
 const { memoryStore } = require('./store.js');
 const { entryOf, hostStatus, initHost, initKey, lastPushKey, pushChanges } = require('./push.js');
 
@@ -20,7 +20,7 @@ describe('Host sync push', () => {
         fields.hash === undefined ? 'h1' : fields.hash,
         fields.mbid || null,
         fields.spotify || null,
-        '/music/a.mp3',
+        fields.path || 'a.mp3',
         fields.kind || 'set',
         fields.field || 'rating',
         fields.value === undefined ? '4.5' : fields.value,
@@ -114,7 +114,14 @@ describe('Host sync push', () => {
         err => expect(err.message).to.match(/as charon, not minerva/)
       );
       change({ value: '3' });
+      db.prepare(
+        "INSERT INTO host_sync_pending (entry_id, host, at, entry, reason, added_at) VALUES ('minerva-000000001', 'minerva', 'x', '{}', 'unknown-song', 'x')"
+      ).run();
+      setMeta(db, 'hostSync.lastPull', { at: 'x', applied: 1 });
       const result = await initHost({ db, store, host: 'minerva', now: later });
+      // charon's waiting entries and last pull are not minerva's
+      expect(db.prepare('SELECT count(*) AS n FROM host_sync_pending').get().n).to.equal(0);
+      expect(getMeta(db, 'hostSync.lastPull')).to.equal(null);
       expect(result).to.include({ copiedFrom: 'charon', skipped: 1 });
       expect(getMeta(db, initKey)).to.include({ host: 'minerva' });
       expect(getMeta(db, lastPushKey)).to.equal(null);
@@ -170,6 +177,40 @@ describe('Host sync push', () => {
       const again = await pushChanges({ db, store, host: 'charon', now: later });
       expect(again).to.deep.equal({ entries: 0, batches: 0, keys: [] });
       expect(getMeta(db, lastPushKey)).to.include({ entries: 5 });
+    });
+
+    it('should leave out the fields each host fills in for itself', async () => {
+      const store = memoryStore();
+      await initHost({ db, store, host: 'charon', now });
+      change({ field: 'es_bpm', value: '120' });
+      change({ field: 'sp_popularity', value: '50' });
+      change({ field: 'video_url', value: 'https://youtu.be/x' });
+      change({ kind: 'match', field: null, value: '{}' });
+      change({ field: 'rating', value: '5' });
+      expect(
+        (await pushChanges({ db, store, host: 'charon', now, dryRun: true })).entries
+      ).to.equal(2);
+      const result = await pushChanges({ db, store, host: 'charon', now: later });
+      expect(lines(store.objects[result.keys[0]]).map(e => [e.kind, e.value])).to.deep.equal([
+        ['match', '{}'],
+        ['set', '5']
+      ]);
+      expect((await hostStatus({ db, store, host: 'charon' })).unpushed).to.equal(0);
+    });
+
+    it('should name a song recorded before it had a hash by what the database knows now, else by its path', async () => {
+      const store = memoryStore();
+      await initHost({ db, store, host: 'charon', now });
+      db.prepare(
+        "INSERT INTO songs (path, mtime, size, audio_hash) VALUES ('Unrated/new.mp3', 0, 0, 'h9')"
+      ).run();
+      change({ hash: null, path: 'Unrated/new.mp3' });
+      change({ hash: null, path: 'Unrated/fresh.mp3' });
+      const result = await pushChanges({ db, store, host: 'charon', now: later });
+      expect(lines(store.objects[result.keys[0]]).map(e => e.song)).to.deep.equal([
+        { hash: 'h9' },
+        { path: 'Unrated/fresh.mp3' }
+      ]);
     });
 
     it('should leave the rest for the next push when a batch fails, and resend it to the same key', async () => {
