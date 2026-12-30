@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.156.0] - 2026-12-29
+
 ### Added
 
 - `musicman check` has a `musicbrainz-ids` check: files whose MusicBrainz fields (the MusicBrainz `UFID`,
@@ -2807,7 +2809,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.155.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.156.0...HEAD
+[1.156.0]: https://github.com/njhoffman/musicman/compare/v1.155.0...v1.156.0
 [1.155.0]: https://github.com/njhoffman/musicman/compare/v1.154.0...v1.155.0
 [1.154.0]: https://github.com/njhoffman/musicman/compare/v1.153.0...v1.154.0
 [1.153.0]: https://github.com/njhoffman/musicman/compare/v1.152.1...v1.153.0
