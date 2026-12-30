@@ -6,6 +6,20 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `musicman youtube --clean` removes what failed and skipped downloads left in the download folder (mp3s beets
+  skipped, unfinished albums of `musicman discography`); with `--dry-run` it only lists them.
+
+### Fixed
+
+- A yt-dlp look-up is stopped after 3 minutes and a download after 20, and cover and MusicBrainz requests give up
+  after 30 seconds: a stalled connection held `youtube`, `discography` and `check --fix` for ever.
+- `check --fix` no longer embeds a downloaded cover that is not an image (an error page served with a 200), which
+  check then reported as broken.
+- A failed YouTube download removes its partial files (`.part`, `.webm`, the thumbnail) instead of leaving them
+  in the download folder.
+
 ## [1.162.1] - 2026-12-29
 
 ### Fixed

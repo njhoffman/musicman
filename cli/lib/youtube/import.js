@@ -106,26 +106,71 @@ const sameSongs = (db, { artist, title }) =>
     'path'
   );
 
+// how long a yt-dlp look-up (-J) and a download may take before they are stopped: a stalled
+// connection otherwise holds the run for ever
+const lookupTimeoutMs = 3 * 60 * 1000;
+const downloadTimeoutMs = 20 * 60 * 1000;
+
+const stoppedAfter = (command, ms) => `${command} was stopped after ${Math.round(ms / 1000)} s`;
+
 // runs a command, resolving with its output
-const execOutput = (command, args) =>
+const execOutput = (command, args, { timeoutMs = lookupTimeoutMs } = {}) =>
   new Promise((resolve, reject) => {
-    execFile(command, args, { maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) =>
-      err
-        ? reject(
+    execFile(
+      command,
+      args,
+      { maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, killSignal: 'SIGKILL' },
+      (err, stdout, stderr) => {
+        if (!err) {
+          resolve(stdout);
+        } else if (err.killed) {
+          reject(new Error(stoppedAfter(command, timeoutMs)));
+        } else {
+          reject(
             new Error(`${command} failed: ${(stderr || err.message).trim().split('\n').pop()}`)
-          )
-        : resolve(stdout)
+          );
+        }
+      }
     );
   });
 
 // runs a command with its output on the terminal (yt-dlp's progress line)
-const runShown = (command, args) =>
+const runShown = (command, args, { timeoutMs = downloadTimeoutMs } = {}) =>
   new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: ['ignore', 'inherit', 'inherit'] });
+    const child = spawn(command, args, {
+      stdio: ['ignore', 'inherit', 'inherit'],
+      timeout: timeoutMs,
+      killSignal: 'SIGKILL'
+    });
     child.on('error', reject);
-    child.on('close', code =>
-      code === 0 ? resolve() : reject(new Error(`${command} exited with ${code}`))
-    );
+    child.on('close', (code, signal) => {
+      if (code === 0) {
+        resolve();
+      } else if (signal === 'SIGKILL') {
+        reject(new Error(stoppedAfter(command, timeoutMs)));
+      } else {
+        reject(new Error(`${command} exited with ${code}`));
+      }
+    });
+  });
+
+// removes what yt-dlp saved of a video (<id>.mp3, .part, .webm, the thumbnail) after its download failed
+const removeVideoFiles = (directory, id) =>
+  _.each(
+    fs.existsSync(directory) ? fs.readdirSync(directory) : [],
+    name => name.startsWith(`${id}.`) && fs.rmSync(path.join(directory, name), { force: true })
+  );
+
+/**
+ * What failed or skipped downloads left in the youtube and discography folders: the mp3s beets skipped,
+ * yt-dlp's leftovers, and the folder of each album whose import did not finish. Absolute paths.
+ */
+const downloadLeftovers = config =>
+  _.flatMap(['youtube', 'discography'], name => {
+    const directory = path.join(config.sync.downloadDirectory, name);
+    return fs.existsSync(directory)
+      ? _.map(fs.readdirSync(directory).sort(), entry => path.join(directory, entry))
+      : [];
   });
 
 // the video's info, from yt-dlp -J
@@ -289,6 +334,7 @@ const downloadAndImport = async ({
       tagged.push(item);
     } catch (err) {
       Object.assign(item, { status: 'failed', reason: err.message });
+      removeVideoFiles(directory, item.id);
       onVideo('failed', item);
     } finally {
       fs.rmSync(infoFile, { force: true });
@@ -330,6 +376,8 @@ const libraryPaths = (db, ids) => {
 };
 
 module.exports = {
+  downloadLeftovers,
+  removeVideoFiles,
   artistGrouping,
   genreGrouping,
   downloadAndImport,

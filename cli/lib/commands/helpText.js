@@ -670,7 +670,8 @@ module.exports = {
     usage: [
       'musicman youtube URL ... [--dry-run]',
       'musicman youtube TERMS ... [--dry-run]',
-      'musicman youtube --videos [TERMS ...] [switches]'
+      'musicman youtube --videos [TERMS ...] [switches]',
+      'musicman youtube --clean [--dry-run]'
     ],
     args: [
       ['URL ...', 'YouTube videos to import'],
@@ -682,12 +683,15 @@ module.exports = {
       limit: 'With --videos, search for the first N songs only',
       refresh: 'With --videos, also search again for songs that had no sure video',
       review:
-        'With --videos, pick from the videos found that are not sure, one song at a time in fzf'
+        'With --videos, pick from the videos found that are not sure, one song at a time in fzf',
+      clean:
+        'Remove what failed and skipped downloads left in the download folder; with --dry-run, list it'
     },
     examples: [
       ['musicman youtube "boards of canada roygbiv"', 'Search, pick in fzx, import'],
       ['musicman youtube --videos --limit=10 -n', 'Videos of 10 songs, without writing'],
-      ['musicman youtube --videos --review', 'Pick the videos that are not sure']
+      ['musicman youtube --videos --review', 'Pick the videos that are not sure'],
+      ['musicman youtube --clean -n', 'List what failed downloads left behind']
     ],
     seeAlso: ['musicman discography', 'musicman sync']
   },

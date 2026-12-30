@@ -139,20 +139,25 @@ const coverState = (image, config) => {
 // whether a cover is only a placeholder (or a broken image) that the Spotify album cover replaces
 const replaceable = state => state === 'none' || state === 'default' || state === 'broken';
 
+// a cover server that does not answer gives up the download, not the run
+const coverTimeoutMs = 30000;
+
 /**
  * Downloads an image URL as an APIC front cover frame marked as embedded from Spotify. Throws on an
- * HTTP error.
+ * HTTP error, a server that does not answer within timeoutMs, and a body that is not a PNG or JPEG
+ * (imageInfo): an error page saved as a cover is what check reports as broken.
  */
-const downloadCover = async (url, fetchImpl = fetch) => {
-  const response = await fetchImpl(url);
+const downloadCover = async (url, fetchImpl = fetch, { timeoutMs = coverTimeoutMs } = {}) => {
+  const response = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
   if (!response.ok) {
     throw new Error(`cover ${url}: HTTP ${response.status}`);
   }
-  return coverFrame({
-    mime: `${response.headers.get('content-type') || 'image/jpeg'}`.split(';')[0],
-    buffer: Buffer.from(await response.arrayBuffer()),
-    description: spotifyCoverDescription
-  });
+  const buffer = Buffer.from(await response.arrayBuffer());
+  const info = imageInfo(buffer);
+  if (!info) {
+    throw new Error(`cover ${url}: not a PNG or JPEG image`);
+  }
+  return coverFrame({ mime: `image/${info.type}`, buffer, description: spotifyCoverDescription });
 };
 
 // downloads each URL once, failures resolve to null so a missing cover never stops a run

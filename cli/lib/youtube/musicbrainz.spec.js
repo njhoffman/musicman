@@ -58,7 +58,9 @@ describe('MusicBrainz release lookup', () => {
     });
     const found = await lookupRelease(song, { fetchImpl });
     expect(found).to.deep.equal({ album: 'So Tonight', year: '1993' });
-    const [url, { headers }] = fetchImpl.firstCall.args;
+    const [url, { headers, signal }] = fetchImpl.firstCall.args;
+    // a server that does not answer gives up the look-up
+    expect(signal).to.be.an.instanceof(AbortSignal);
     expect(decodeURIComponent(url)).to.include('recording:"Fade Into You" AND artist:"Mazzy Star"');
     expect(headers['User-Agent']).to.equal('music-library-client/1.0');
 

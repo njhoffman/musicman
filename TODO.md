@@ -591,17 +591,16 @@ Docs: `docs/04-spotify-pull.md`, `docs/06-spotify-sync-runbook.md`.
 - [x] **Import songs Spotify does not have from YouTube.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 03:38)
       `musicman youtube` (`docs/11-youtube.md`): picked in fzx's youtube module, tagged from YouTube, the
       video title and MusicBrainz, imported with beets into `Unrated/_Singles` and queued in MPD.
-- [ ] **Find the videos of all songs.** (p2) [chore] (added 2026-12-09) run `musicman youtube --videos` without terms (the
-      whole library, 7,441 songs, a few hours; run it again to go on after a stop), then
-      `musicman youtube --videos --review` for the unsure ones. The dry run of 50 songs on 2026-12-09 found 24, left
-      10 to review and 16 without a video; a few saved ones will be unofficial uploads. The written files are
-      copied again by the next `sync --backup`.
-- [ ] **Some network calls and yt-dlp runs have no timeout; covers are not checked.** (p3) [bug] (added 2026-12-29)
+- [ ] **Find the videos of all songs.** (p2) [chore] (added 2026-12-09) the search is done: all 7,456 songs were
+      searched (2026-12-11, the last 15 on 2026-12-29); 3,432 have a video, 2,607 have none. Left: pick from the
+      1,417 unsure ones with `musicman youtube --videos --review` (fzf, one song at a time). A few saved ones will be unofficial
+      uploads. The written files are copied again by the next `sync --backup`.
+- [x] **Some network calls and yt-dlp runs have no timeout; covers are not checked.** (p3) [bug] (added 2026-12-29) (done 2026-12-29 23:30)
       `metadata/cover.js:146-156` (`check --fix` covers), `youtube/musicbrainz.js:82-83` and
       `youtube/import.js:110-112` (`execOutput`, also used by discography) can hang for ever; `downloadCover` embeds
       any 200 body, which check then reports as a broken cover. Add `AbortSignal.timeout`, an exec timeout, and refuse
       a body `imageInfo` cannot read.
-- [ ] **Failed and skipped YouTube downloads stay in the download folder.** (p3) [chore] (added 2026-12-29) mp3s
+- [x] **Failed and skipped YouTube downloads stay in the download folder.** (p3) [chore] (added 2026-12-29) (done 2026-12-29 23:30) mp3s
       beets skipped and yt-dlp leftovers (`.part`, `.webm`, thumbnails) stay in `<downloadDirectory>/youtube`
       (`youtube/import.js:240-300`), and a discography release folder whose import keeps failing is never cleaned.
       Remove the partial files of failed items; list what is left with a `--clean`.

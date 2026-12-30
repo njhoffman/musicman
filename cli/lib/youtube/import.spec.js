@@ -9,6 +9,9 @@ const {
   artistGrouping,
   genreGrouping,
   downloadAndImport,
+  downloadLeftovers,
+  execOutput,
+  runShown,
   downloadArgs,
   downloadFrames,
   libraryPaths,
@@ -252,6 +255,9 @@ describe('YouTube import', () => {
       const run = sinon.spy(async (command, args) => {
         const info = JSON.parse(fs.readFileSync(args[args.indexOf('--load-info-json') + 1]));
         if (info.id === 'fail0000000') {
+          // what it saved before it failed
+          fs.writeFileSync(path.join(youtube, 'fail0000000.webm.part'), 'half');
+          fs.writeFileSync(path.join(youtube, 'fail0000000.jpg'), 'thumbnail');
           throw new Error('yt-dlp exited with 1');
         }
         fs.writeFileSync(path.join(youtube, `${info.id}.mp3`), 'audio');
@@ -277,8 +283,36 @@ describe('YouTube import', () => {
       expect(result.imported.map(({ id }) => id)).to.deep.equal(['good0000000']);
       expect(result.skipped.map(({ id }) => id)).to.deep.equal(['skip0000000']);
       expect(items[1]).to.include({ status: 'failed', reason: 'yt-dlp exited with 1' });
-      // the info files are removed
-      expect(fs.readdirSync(youtube).filter(name => name.endsWith('.json'))).to.deep.equal([]);
+      // the info files and the failed video's partial files are removed, the skipped mp3 stays
+      expect(fs.readdirSync(youtube).filter(name => !name.endsWith('.log'))).to.deep.equal([
+        'skip0000000.mp3'
+      ]);
+      expect(downloadLeftovers(config)).to.deep.equal([
+        path.join(youtube, 'beets-import.log'),
+        path.join(youtube, 'skip0000000.mp3')
+      ]);
+    });
+
+    it('should list the youtube and discography leftovers', () => {
+      const config = { sync: { downloadDirectory: directory } };
+      expect(downloadLeftovers(config)).to.deep.equal([]);
+      fs.mkdirSync(path.join(directory, 'youtube'));
+      fs.mkdirSync(path.join(directory, 'discography', 'rg-1'), { recursive: true });
+      fs.writeFileSync(path.join(directory, 'youtube', 'skip0000000.mp3'), 'audio');
+      expect(downloadLeftovers(config)).to.deep.equal([
+        path.join(directory, 'youtube', 'skip0000000.mp3'),
+        path.join(directory, 'discography', 'rg-1')
+      ]);
+    });
+
+    it('should stop a yt-dlp that takes too long', async () => {
+      const started = Date.now();
+      const looked = await execOutput('sleep', ['5'], { timeoutMs: 100 }).catch(err => err);
+      expect(looked.message).to.equal('sleep was stopped after 0 s');
+      const shown = await runShown('sleep', ['5'], { timeoutMs: 100 }).catch(err => err);
+      expect(shown.message).to.equal('sleep was stopped after 0 s');
+      expect(Date.now() - started).to.be.below(3000);
+      expect(await execOutput('echo', ['ok'])).to.equal('ok\n');
     });
 
     it('should not run beets when no download succeeded', async () => {

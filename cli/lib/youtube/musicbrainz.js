@@ -72,7 +72,7 @@ const wait = ms =>
  */
 const lookupRelease = async (
   { artist, title, duration },
-  { fetchImpl = fetch, retries = 2, retryMs = 1500, sleep = wait } = {}
+  { fetchImpl = fetch, retries = 2, retryMs = 1500, sleep = wait, timeoutMs = 30000 } = {}
 ) => {
   if (!artist || !title) {
     return null;
@@ -80,7 +80,10 @@ const lookupRelease = async (
   const query = `recording:${phrase(title)} AND artist:${phrase(artist)}`;
   const url = `${searchUrl}?fmt=json&limit=50&query=${encodeURIComponent(query)}`;
   const request = () =>
-    fetchImpl(url, { headers: { 'User-Agent': userAgent, Accept: 'application/json' } });
+    fetchImpl(url, {
+      headers: { 'User-Agent': userAgent, Accept: 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs)
+    });
   let response = await request();
   for (let attempt = 0; response.status === 503 && attempt < retries; attempt += 1) {
     await sleep(retryMs);

@@ -144,6 +144,23 @@ describe('YouTube Command', () => {
     expect(process.exitCode).to.equal(0);
   });
 
+  it('should list with --dry-run and remove with --clean what failed downloads left', async () => {
+    const youtube = path.join(directory, 'download', 'youtube');
+    const album = path.join(directory, 'download', 'discography', 'rg-1');
+    fs.mkdirSync(youtube, { recursive: true });
+    fs.mkdirSync(album, { recursive: true });
+    fs.writeFileSync(path.join(youtube, 'skip0000000.mp3'), 'audio');
+    fs.writeFileSync(path.join(album, 'a.mp3'), 'audio');
+    const clean = switches =>
+      youtubeCommand.func({ options: { terms: [], switches }, config: config() });
+    expect((await clean({ clean: true, dryRun: true })).left).to.have.length(2);
+    expect(fs.existsSync(album)).to.equal(true);
+    await clean({ clean: true });
+    expect(fs.readdirSync(youtube)).to.deep.equal([]);
+    expect(fs.existsSync(album)).to.equal(false);
+    expect((await clean({ clean: true })).left).to.deep.equal([]);
+  });
+
   it('should stop without fzx or a beets config', async () => {
     expect(
       await youtubeCommand.func({

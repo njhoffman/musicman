@@ -147,12 +147,20 @@ describe('discography download', () => {
 
     it('should import nothing when a song fails, and tell when beets leaves them', async () => {
       const runBeet = sinon.stub().resolves();
-      const failing = sinon.stub().rejects(new Error('yt-dlp exited with 1'));
+      // a download that leaves its partial file behind
+      const failing = sinon.spy(async (command, args) => {
+        fs.writeFileSync(
+          args[args.length - 1].replace('%(id)s.%(ext)s', `${current}.webm.part`),
+          'half'
+        );
+        throw new Error('yt-dlp exited with 1');
+      });
       const sleep = sinon.stub().resolves();
       const deps = { config, readVideo, runBeet, sleep, writeTags: () => true };
       let err = await importAlbum(item, found, { ...deps, run: failing }).catch(e => e);
       expect(err.message).to.equal('yt-dlp exited with 1');
       expect(failing.callCount).to.equal(4);
+      expect(fs.readdirSync(path.join(directory, 'discography', item.id))).to.deep.equal([]);
       expect(runBeet.called).to.equal(false);
       err = await importAlbum(item, found, { ...deps, run }).catch(e => e);
       expect(err.message).to.match(/^beets left 2 of 2 songs/);

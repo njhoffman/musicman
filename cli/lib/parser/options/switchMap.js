@@ -267,6 +267,12 @@ module.exports = {
     alias: '-G',
     func: () => ({ readmit: true })
   },
+  clean: {
+    description:
+      'With youtube, remove what failed and skipped downloads left in the download folder (with --dry-run, list it)',
+    alias: '-cn',
+    func: () => ({ clean: true })
+  },
   videos: {
     description:
       "With youtube, find the music video or live performance of the library's songs (those matching the terms) and write its url to video_url",

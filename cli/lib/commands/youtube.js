@@ -9,7 +9,12 @@ const { openLibrary, updateDatabase } = require('../db/index.js');
 const { readBeetsConfig } = require('../spotify/beets.js');
 const { unsortedFolder } = require('../beets/sort.js');
 const { queueNext, updateFolder } = require('../clients/mpd.js');
-const { downloadAndImport, libraryPaths, prepareVideos } = require('../youtube/import.js');
+const {
+  downloadAndImport,
+  downloadLeftovers,
+  libraryPaths,
+  prepareVideos
+} = require('../youtube/import.js');
 const { videoIdOf, videoIdsIn } = require('../youtube/links.js');
 const { saveSearch, songIdAt } = require('../youtube/library.js');
 const { reviewVideos, searchLibrary } = require('./youtubeVideos.js');
@@ -55,6 +60,27 @@ const describeTags = ({ tags, hint, copies, lookupError, video }) =>
   ]).join('  ');
 
 /**
+ * musicman youtube --clean: removes what failed and skipped downloads left in the youtube and discography
+ * download folders (the mp3s beets skipped, yt-dlp's partial files, unfinished albums); with dryRun, only
+ * lists it. Resolves to the paths found.
+ */
+const cleanDownloads = (config, { dryRun = false } = {}) => {
+  const left = downloadLeftovers(config);
+  if (left.length === 0) {
+    logger.info('Nothing left in the download folder');
+    return { left };
+  }
+  _.each(left, file => logger.info(`  ${path.relative(config.sync.downloadDirectory, file)}`));
+  if (dryRun) {
+    logger.info(`Dry run: would remove ${left.length} left from failed or skipped downloads`);
+    return { left };
+  }
+  _.each(left, file => fs.rmSync(file, { recursive: true, force: true }));
+  logger.info(`Removed ${left.length} left from failed or skipped downloads`);
+  return { left };
+};
+
+/**
  * musicman youtube [url | search terms...]: YouTube videos into the library as unsorted singles, then
  * queued after the current MPD song for tagging and rating in the menu. --videos finds the videos of songs
  * in the library instead (youtubeVideos.js).
@@ -76,6 +102,9 @@ const youtubeCommand = async ({
   videos = { search: searchLibrary, review: reviewVideos }
 }) => {
   const switches = options.switches || {};
+  if (switches.clean) {
+    return cleanDownloads(config, { dryRun: Boolean(switches.dryRun) });
+  }
   if (switches.videos) {
     return switches.review
       ? videos.review({ options, config })
@@ -185,7 +214,7 @@ module.exports = {
   name: 'youtube',
   // the terms are urls or a search, never filters
   ownTerms: true,
-  switches: ['dry-run', 'videos', 'limit', 'refresh', 'review'],
+  switches: ['dry-run', 'videos', 'limit', 'refresh', 'review', 'clean'],
   completes: ['filters'],
   func: reportErrors(youtubeCommand),
   archive: true,

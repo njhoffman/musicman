@@ -6,7 +6,13 @@ const NodeId3 = require('node-id3');
 const { execBeet, groupingHintFrame, sortedGroupings } = require('../beets/sort.js');
 const { updateTags } = require('../metadata/write.js');
 const { importConfigArgs } = require('../sync/import.js');
-const { downloadArgs, execOutput, readInfo, runShown } = require('../youtube/import.js');
+const {
+  downloadArgs,
+  execOutput,
+  readInfo,
+  removeVideoFiles,
+  runShown
+} = require('../youtube/import.js');
 const { videoUrl } = require('../youtube/videos.js');
 const { nameKey } = require('./library.js');
 
@@ -186,6 +192,8 @@ const download = async (id, directory, { run, readVideo, sleep }) => {
       return;
     } catch (err) {
       if (attempt >= attempts) {
+        // the half saved files; the songs saved whole wait for the next run
+        removeVideoFiles(directory, id);
         throw err;
       }
       await sleep(5000 * attempt);

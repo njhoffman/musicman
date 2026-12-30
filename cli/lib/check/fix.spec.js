@@ -487,7 +487,7 @@ describe('check --fix', () => {
   });
 
   describe('artwork', () => {
-    const image = Buffer.from('cover');
+    const image = testImage('cover', { type: 'jpeg', width: 640, height: 640 });
     const fakeFetch = calls => async url => {
       calls.push(url);
       return {

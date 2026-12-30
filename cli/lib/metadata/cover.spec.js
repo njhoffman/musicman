@@ -87,20 +87,34 @@ describe('Covers', () => {
   });
 
   it('should download a cover marked as from Spotify, each URL once, failures as null', async () => {
-    const cover = await downloadCover('https://i/1', async () => response(Buffer.from('png')));
-    expect(cover).to.deep.include({ mime: 'image/png', description: spotifyCoverDescription });
+    const jpeg = testImage('a', { type: 'jpeg', width: 300, height: 300 });
+    let signal = null;
+    // the type is the image's own, whatever the server calls it
+    const cover = await downloadCover('https://i/1', async (url, options) => {
+      ({ signal } = options);
+      return response(jpeg);
+    });
+    expect(cover).to.deep.include({ mime: 'image/jpeg', description: spotifyCoverDescription });
+    expect(signal).to.be.an.instanceof(AbortSignal);
     let error = null;
     await downloadCover('https://i/2', async () => response(null, false)).catch(err => {
       error = err;
     });
     expect(error.message).to.equal('cover https://i/2: HTTP 404');
+    // an error page with a 200 is not embedded as a cover
+    error = await downloadCover('https://i/3', async () =>
+      response(Buffer.from('<html>rate limited</html>'))
+    ).catch(err => err);
+    expect(error.message).to.equal('cover https://i/3: not a PNG or JPEG image');
 
     const calls = [];
     const download = coverDownloader(async url => {
       calls.push(url);
-      return response(Buffer.from(url), url !== 'https://i/bad');
+      return response(testImage(url), url !== 'https://i/bad');
     });
-    expect((await download('https://i/1')).imageBuffer.toString()).to.equal('https://i/1');
+    expect((await download('https://i/1')).imageBuffer.equals(testImage('https://i/1'))).to.equal(
+      true
+    );
     await download('https://i/1');
     expect(await download('https://i/bad')).to.equal(null);
     expect(calls).to.deep.equal(['https://i/1', 'https://i/bad']);
