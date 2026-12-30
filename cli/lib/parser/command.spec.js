@@ -56,27 +56,69 @@ describe('Command assignment', () => {
     expect(parser({ args: ['view', 'artist:Doors'], config }).command).to.include({ name: 'view' });
   });
 
-  it('Should edit command if first argument is a rating number current song playing', () => {
-    const test1 = parser({ args: ['4', 'other', 'args'], config, currentSong });
-    const test2 = parser({ args: ['4.5'], config, currentSong });
-    expect(test1.command).to.include({ name: 'edit' });
-    expect(test2.command).to.include({ name: 'edit' });
+  it('Should rate the song playing with a number alone, switches aside', () => {
+    expect(parser({ args: ['4.5'], config, currentSong }).command).to.include({ name: 'edit' });
+    const dry = parser({ args: ['4', '-n'], config, currentSong });
+    expect(dry.command).to.include({ name: 'edit' });
+    expect(dry.options.assignments).to.deep.equal({ rating: '4' });
   });
 
-  it('Should return view command if first argument is a rating and no song playing', () => {
-    const test1 = parser({ args: ['4', 'other', 'args'], config });
-    const test2 = parser({ args: ['4.5'], config });
-    expect(test1.command).to.include({ name: 'view' });
-    expect(test2.command).to.include({ name: 'view' });
+  it('Should take a number with other words as a rating filter, whether a song plays or not', () => {
+    const playing = parser({ args: ['4', 'test/data/sandbox'], config, currentSong });
+    expect(playing.command).to.include({ name: 'view' });
+    expect(playing.options.filters.rating).to.include({ min: '4' });
+    expect(parser({ args: ['4', 'artist:Doors'], config, currentSong }).command).to.include({
+      name: 'view'
+    });
+    expect(parser({ args: ['4.5'], config }).command).to.include({ name: 'view' });
+  });
+
+  it('Should edit when a number comes with an assignment', () => {
+    const test1 = parser({ args: ['4', 'field=value'], config, currentSong });
+    expect(test1.command).to.include({ name: 'edit' });
+    expect(test1.options.assignments).to.deep.equal({ rating: '4', field: 'value' });
   });
 
   it('Should return edit command if any args contain assignment (=) operator', () => {
-    const test1 = parser({ args: ['any', 'other', 'field=value', 'filter:value', 'args'], config });
+    const test1 = parser({ args: ['field=value', 'filter:value'], config, currentSong });
     expect(test1.command).to.include({ name: 'edit' });
   });
 
   it('Should return view command if any args contain filter (:) and none with (=) operators', () => {
-    const test1 = parser({ args: ['view', 'any', 'other', 'field:value', 'args'], config });
+    const test1 = parser({ args: ['view', 'field:value'], config });
     expect(test1.command).to.include({ name: 'view' });
+  });
+
+  it('Should refuse a word view, edit or playlist would drop', () => {
+    const refusal = (...args) => {
+      try {
+        parser({ args, config, currentSong });
+      } catch (err) {
+        return err.message;
+      }
+      return null;
+    };
+    // a mistyped path would have edited the song playing
+    expect(refusal('edit', 'Rated/Jazz/typo.mp3', 'field=x')).to.equal(
+      'No such file or folder: Rated/Jazz/typo.mp3'
+    );
+    expect(refusal('Rated/typo', 'field=x')).to.equal('No such file or folder: Rated/typo');
+    expect(refusal('playlist', 'Rated/typo')).to.equal('No such file or folder: Rated/typo');
+    // the rest of an unquoted value
+    expect(refusal('view', 'artist:Daft', 'Punk')).to.equal(
+      'musicman view does not take \'Punk\': it takes a path, field:value filters and a rating (quote a value with spaces: artist:"Daft Punk")'
+    );
+    expect(refusal('edit', 'field=a', 'b')).to.match(/field=value assignments and a rating/);
+    expect(refusal('view', 'test/data/sandbox', 'test/data/source')).to.equal(
+      "musicman view takes one path; 'test/data/source' is a second one"
+    );
+    // search reads its own words
+    expect(refusal('search', 'daft', 'punk')).to.equal(null);
+  });
+
+  it('Should refuse an edit that assigns nothing, which would rewrite every file', () => {
+    expect(() =>
+      parser({ args: ['edit', 'test/data/sandbox', 'artist:Doors'], config, currentSong })
+    ).to.throw('musicman edit needs field=value or a rating to write (field:value is a filter)');
   });
 });

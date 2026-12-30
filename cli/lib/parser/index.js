@@ -12,6 +12,7 @@ const commands = require('../commands/index.js');
 const { filterProblems } = require('musicman-common/config/validator.js');
 const { checkExists } = require('../utils/files.js');
 const parseSwitches = require('./options/switches.js');
+const switchMap = require('./options/switchMap.js');
 
 /**
  * Error for a first argument that is a plain word but not a command, a path, a filter, or a rating, which
@@ -57,28 +58,88 @@ const checkFilterFields = (terms, config, command) => {
   }
 };
 
-/**
- * Refuses switches the command does not have, which it would ignore: a --dry-run it does not know, or a
- * mistyped one, would change files.
- */
-const checkSwitches = ({ names, unknown }, command) => {
-  const own = command.switches || [];
-  const refused = [
-    ..._.map(_.difference(names, own), name => `--${name}`),
-    ..._.map(unknown, word => word.replace(/=.*$/, ''))
-  ][0];
-  if (!refused) {
-    return;
+// what a single dash word that is no switch may have meant: the long switch of that name (-dry-run), or
+// the command's short switches it runs together (-rn), which are given one by one
+const dashHint = (word, own) => {
+  const name = word.slice(1);
+  if (own.includes(name)) {
+    return `did you mean --${name}?`;
   }
-  const known = own.includes(refused.slice(2));
-  const hint = known
-    ? 'which takes no value'
-    : own.length > 0
+  const aliases = new Set(_.compact(_.map(own, name => _.get(switchMap, [name, 'alias']))));
+  const letters = _.map(name.split(''), letter => `-${letter}`);
+  return letters.length > 1 && _.every(letters, letter => aliases.has(letter))
+    ? `short switches go one by one: ${letters.join(' ')}`
+    : null;
+};
+
+/**
+ * Refuses switches the command does not have, which it would ignore: a --dry-run it does not know, a
+ * mistyped one, or a single dash word that is no short form (-dry-run, -rn), would change files.
+ */
+const checkSwitches = ({ names, unknown, typed = {} }, command) => {
+  const own = command.switches || [];
+  const ownHint =
+    own.length > 0
       ? `its switches are ${_.map(own, name => `--${name}`).join(' ')}`
       : 'it has no switches';
+  const notOwn = _.difference(names, own)[0];
+  if (notOwn) {
+    const form = typed[notOwn] || `--${notOwn}`;
+    const shown = form === `--${notOwn}` ? `'${form}'` : `'${form}' (--${notOwn})`;
+    throw new Error(`musicman ${command.name} does not take ${shown}, ${ownHint}`);
+  }
+  const [word] = unknown;
+  if (!word) {
+    return;
+  }
+  const refused = word.replace(/=.*$/, '');
+  if (!/^--/.test(refused)) {
+    throw new Error(
+      `musicman ${command.name} does not take '${refused}', ${dashHint(refused, own) || ownHint}`
+    );
+  }
+  const known = own.includes(refused.slice(2));
   throw new Error(
-    `musicman ${command.name} does not take '${known ? `${refused}=` : refused}', ${hint}`
+    `musicman ${command.name} does not take '${known ? `${refused}=` : refused}', ${
+      known ? 'which takes no value' : ownHint
+    }`
   );
+};
+
+// the commands whose words are a path, filters, assignments and ratings, and nothing else
+const strictTerms = ['view', 'edit', 'playlist'];
+const isTerm = term =>
+  /^~?[\w-]+:/.test(term) || /^\w[\w-]*=/.test(term) || /^\d+(?:\.\d+)?$/.test(term);
+
+/**
+ * Refuses a word view, edit or playlist would drop: a path that does not exist (which would leave the
+ * target the song playing, or the whole library), a second path, or a word that is no filter,
+ * assignment or rating (the rest of an unquoted value: artist:Daft Punk). And an edit that assigns
+ * nothing, which would rewrite every file it matches.
+ */
+const checkTerms = (options, command) => {
+  if (!strictTerms.includes(command.name)) {
+    return;
+  }
+  const stray = _.find(options.terms, term => !isTerm(term));
+  if (stray !== undefined) {
+    if (checkExists(stray)) {
+      throw new Error(`musicman ${command.name} takes one path; '${stray}' is a second one`);
+    }
+    if (/\/|\.mp3$/i.test(stray) || /^[.~]/.test(stray)) {
+      throw new Error(`No such file or folder: ${stray}`);
+    }
+    throw new Error(
+      `musicman ${command.name} does not take '${stray}': it takes a path, field:value filters${
+        command.name === 'edit' ? ', field=value assignments' : ''
+      } and a rating (quote a value with spaces: artist:"Daft Punk")`
+    );
+  }
+  if (command.name === 'edit' && _.isEmpty(options.assignments)) {
+    throw new Error(
+      'musicman edit needs field=value or a rating to write (field:value is a filter)'
+    );
+  }
 };
 
 const parser = ({ args, currentSong, config }) => {
@@ -108,6 +169,7 @@ const parser = ({ args, currentSong, config }) => {
   checkSwitches(given, command);
   const options = { ...parsed, targetGiven };
   checkFilterFields(options.terms, config, command);
+  checkTerms(options, command);
   // commands that take only switches reject other words, e.g. sync push for sync --push
   const takesTerms =
     typeof command.terms === 'function' ? command.terms(options.switches || {}) : command.terms;

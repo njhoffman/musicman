@@ -1,12 +1,16 @@
+const _ = require('lodash');
 const { expect } = require('chai');
 const chalk = require('chalk').default;
-const { emitFormatted, songColumns, songOneline, songRecords } = require('./emit.js');
+const { emitFormatted, songColumns, songOneline, songRecords, withIncluded } = require('./emit.js');
 const { stripAnsi } = require('../utils/logger.js');
 
 describe('Formatted Output', () => {
   const config = {
     delimiter: ';',
     rating: { color: '#BBDDFF' },
+    library: {
+      tags: _.map(['artist', 'title', 'album', 'mood', 'genre', 'es_bpm'], name => ({ name }))
+    },
     views: {
       table: {
         tags: [
@@ -43,17 +47,35 @@ describe('Formatted Output', () => {
     chalk.level = originalLevel;
   });
 
-  it('should use the view table tags after --include or --exclude', () => {
+  it('should use the view table tags after --exclude, the fields of --include as given', () => {
     expect(songColumns(config)).to.deep.equal(['rating', 'artist', 'title', 'album', 'mood']);
-    expect(songColumns(config, { include: ['title', 'artist'] })).to.deep.equal([
+    // in the order given, also fields the view does not list
+    expect(songColumns(config, { include: ['title', 'artist', ' es_bpm'] })).to.deep.equal([
+      'title',
       'artist',
-      'title'
+      'es_bpm'
     ]);
+    expect(() => songColumns(config, { include: ['artist', 'yaer'] })).to.throw(
+      "--include: no field 'yaer': fields are rating, album, artist, es_bpm, genre, mood, title"
+    );
     expect(songColumns(config, { exclude: ['mood', 'album'] })).to.deep.equal([
       'rating',
       'artist',
       'title'
     ]);
+  });
+
+  it('should make the fields of --include the columns of the table and list views', () => {
+    const shown = withIncluded(
+      { ...config, views: { ...config.views, table: { ...config.views.table, color: 'x' } } },
+      ['genre', 'mood']
+    );
+    expect(shown.views.table).to.deep.equal({
+      color: 'x',
+      tags: [{ name: 'genre' }, { name: 'mood' }]
+    });
+    expect(shown.views.list.tags).to.deep.equal([{ name: 'genre' }, { name: 'mood' }]);
+    expect(withIncluded(config, [])).to.equal(config);
   });
 
   it('should build song records with the path and view tags only', () => {

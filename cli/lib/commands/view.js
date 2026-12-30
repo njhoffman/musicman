@@ -1,6 +1,12 @@
 const _ = require('lodash');
 const { outputMetadata } = require('../output/index.js');
-const { emitFormatted, songColumns, songOneline, songRecords } = require('../output/emit.js');
+const {
+  emitFormatted,
+  songColumns,
+  songOneline,
+  songRecords,
+  withIncluded
+} = require('../output/emit.js');
 const { outputFormat } = require('../output/formats.js');
 const { previewCommand } = require('../output/fzf.js');
 const { checkExists } = require('../utils/files.js');
@@ -12,7 +18,10 @@ const viewCommand = async ({ target, options, config }) => {
     throw new Error(`Target does not exist: ${target}`);
   }
 
-  const { exclude = [], include = [] } = options.switches;
+  const { exclude = [] } = options.switches;
+  const include = _.compact(_.map(options.switches.include, _.trim));
+  // an unknown --include field is refused before the files are read
+  withIncluded(config, include);
 
   const filtered = await getFilteredFiles({ target, options: libraryScanOptions(options), config });
 

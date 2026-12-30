@@ -7,8 +7,9 @@ const getCommand = (args, currentSong) => {
   const viewCommand = _.find(commands, { name: 'view' });
   const editCommand = _.find(commands, { name: 'edit' });
 
-  if (/^\d+(?:\.\d+)?$/.test(firstArg)) {
-    // if first argument is numeric, it is a rating, editing if current song playing
+  // a number alone (switches aside) rates the song playing; with other words it filters ratings,
+  // unless an assignment among them makes it an edit
+  if (/^\d+(?:\.\d+)?$/.test(firstArg) && _.every(args.slice(1), arg => /^-/.test(arg))) {
     return currentSong ? editCommand : viewCommand;
   }
 

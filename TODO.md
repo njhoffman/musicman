@@ -174,27 +174,27 @@ Reviewed: 2026-12-29
 
 ## 4. Command line and output
 
-- [ ] **A mistyped path edits the song playing instead.** (p1) [bug] (added 2026-12-29) `getTarget`
+- [x] **A mistyped path edits the song playing instead.** (p1) [bug] (added 2026-12-29) (done 2026-12-29 22:12) `getTarget`
       (`parser/target.js:14-37`) takes a word as the target only when it exists, else the song MPD plays (edit, view,
       history) or the whole library (playlist); the typo stays an unchecked term. `musicman edit Rated/Jazz/typo.mp3
       mood=Chill` edits the playing song; `musicman playlist Rated/typo -w x` overwrites `x.m3u` with the library.
       Refuse leftover terms for view, edit and playlist that are not filters, assignments or ratings; at least a word
       with `/` or `.mp3` that does not exist.
-- [ ] **Single-dash words like `-dry-run` are ignored, so edit writes for real.** (p1) [bug] (added 2026-12-29) Only
+- [x] **Single-dash words like `-dry-run` are ignored, so edit writes for real.** (p1) [bug] (added 2026-12-29) (done 2026-12-29 22:12) Only
       `/^--\w/` words are reported unknown (`parser/options/switches.js:49`): combined short forms (`-rn`, `-nN`) and
       single-dash long names (`-dry-run`, `-yes`) become terms that view, edit and playlist drop, so `edit DIR
       rating=5 -dry-run` writes. Refuse any `^-[A-Za-z]` word that is not a short form, suggesting the nearest switch;
       the refusal names the long form even for a short one (`-N`).
-- [ ] **A bare number with a target edits whenever MPD plays.** (p2) [bug] (added 2026-12-29)
+- [x] **A bare number with a target edits whenever MPD plays.** (p2) [bug] (added 2026-12-29) (done 2026-12-29 22:12)
       `parser/command.js:10-13` picks edit for any numeric first word while MPD has a song: `musicman 4 Rated/Jazz`
       rates the folder 4, `musicman 4 mood:Chill` rates the playing song; with MPD stopped both are views, and
       `describe.js:59` says a bare number filters ratings. Pick edit only for `musicman 4` alone or an explicit
       `edit`.
-- [ ] **`edit` without an assignment rewrites every file.** (p2) [bug] (added 2026-12-29) Nothing checks
+- [x] **`edit` without an assignment rewrites every file.** (p2) [bug] (added 2026-12-29) (done 2026-12-29 22:12) Nothing checks
       `options.assignments` (`commands/edit.js:20-75`): `musicman edit Rated/Rock genre:Rock` (`:` for `=`) asks, then
       rewrites every file with `updateTags({ TXXX: [] })` (new mtime, v2.4 tags to v2.3), records a run and says N
       files updated. Refuse: edit needs field=value or a rating; field:value is a filter.
-- [ ] **`-i/--include` cannot show fields outside the view's columns.** (p2) [bug] (added 2026-12-29) Columns come
+- [x] **`-i/--include` cannot show fields outside the view's columns.** (p2) [bug] (added 2026-12-29) (done 2026-12-29 22:12) Columns come
       from `views.table.tags` / `views.list.tags` and `--include` only narrows them (`output/emit.js:27-33`), so
       `search mood:Chill -i artist,title,year -o csv` drops year and `-i es_bpm` shows nothing, though the switch says
       it shows those fields. With `--include`, use its names (library tags and rating) as the columns, in order.

@@ -41,7 +41,7 @@ module.exports = {
   edit: {
     description: 'Write field=value assignments, or a rating, to files',
     details:
-      'A bare number is a rating: musicman 4.5 rates the song playing in MPD. field=a,b sets the values of a multi value field, field=+a,-b adds and removes one.',
+      'A bare number alone rates the song playing in MPD (musicman 4.5); among other words it filters ratings, unless an assignment makes it an edit. field=a,b sets the values of a multi value field, field=+a,-b adds and removes one.',
     usage: ['musicman edit [TARGET] [FILTER ...] field=value ... [switches]', 'musicman RATING'],
     args: [
       ['TARGET', 'A file or directory (default: the song playing in MPD)'],

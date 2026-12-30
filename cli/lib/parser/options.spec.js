@@ -68,8 +68,10 @@ describe('Options assignment', () => {
     });
 
     it('Should not treat bare words named like switches as switches', () => {
-      const test1 = parser({ args: ['view', 'files', 'recursive'], config });
-      expect(test1.options.switches).to.deep.equal({});
+      // they are refused as words view does not take, not taken as --files and --recursive
+      expect(() => parser({ args: ['view', 'files', 'recursive'], config })).to.throw(
+        "musicman view does not take 'files'"
+      );
     });
 
     it('Should parse backup switch', () => {
@@ -98,7 +100,19 @@ describe('Options assignment', () => {
       expect(refusal('stats', '--dry-run')).to.equal(
         "musicman stats does not take '--dry-run', its switches are --recursive --norecursive --files --format --fzf"
       );
-      expect(refusal('stats', '-n')).to.match(/does not take '--dry-run'/);
+      // the form typed, and the switch it is
+      expect(refusal('stats', '-n')).to.match(/does not take '-n' \(--dry-run\), its switches/);
+      // single dash words that are no short form: edit would have dropped them and written
+      expect(refusal('edit', 'rating=5', '-dry-run')).to.equal(
+        "musicman edit does not take '-dry-run', did you mean --dry-run?"
+      );
+      expect(refusal('edit', 'rating=5', '-nr')).to.equal(null);
+      expect(refusal('edit', 'rating=5', '-rn')).to.equal(
+        "musicman edit does not take '-rn', short switches go one by one: -r -n"
+      );
+      expect(refusal('edit', 'rating=5', '-yes')).to.match(
+        /^musicman edit does not take '-yes', its switches are/
+      );
       expect(refusal('ui', '--files')).to.equal(
         "musicman ui does not take '--files', it has no switches"
       );

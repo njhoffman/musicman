@@ -56,7 +56,10 @@ const program = {
     ['field:value', 'Songs whose field contains the value; field: alone means empty'],
     ['~field:value', 'Leave songs with the value out'],
     ['field:a|b', 'Either value (quote the | in a shell); a,b both, for multi value fields'],
-    ['rating:4.5', 'Rated 4.5 or higher; rating:3-4 is a range; a bare number filters ratings'],
+    [
+      'rating:4.5',
+      'Rated 4.5 or higher; rating:3-4 is a range; so is a bare number among other words'
+    ],
     ['field=value', 'Assign a value (edit); field=a,b for multi value fields, +a,-b to add, remove']
   ],
   files: [

@@ -6,6 +6,25 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `musicman view`, `edit` and `playlist` refuse a word they would drop: a path that does not exist (a mistyped
+  path used to edit the song playing, or write the whole library to the playlist), a second path, or a word
+  that is no filter, assignment or rating (`artist:Daft Punk` unquoted dropped `Punk`).
+- A single dash word that is no short switch is refused: `-dry-run` (did you mean `--dry-run`?) and run
+  together short switches (`-rn`: give them one by one) were dropped, so `edit` wrote for real. A switch the
+  command lacks is named in the form typed (`-n (--dry-run)`).
+- `musicman edit` without an assignment or rating is refused (`field:value` is a filter); it rewrote every file
+  it matched.
+- `-i/--include` shows the fields it names, in that order, also fields the table and list views do not list;
+  an unknown field is refused.
+
+### Changed
+
+- A bare number rates the song playing only when it is alone (`musicman 4.5`, switches aside); among other words
+  it filters ratings, whether MPD plays or not, unless an assignment makes it an edit. `musicman 4 Rated/Jazz`
+  rated the whole folder while a song played.
+
 ## [1.160.1] - 2026-12-29
 
 ### Fixed

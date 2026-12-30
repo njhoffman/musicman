@@ -24,6 +24,8 @@ const parseSwitches = args => {
   const words = end === -1 ? [] : args.slice(end + 1);
 
   const given = [];
+  // the form each switch was given in (-N or --reject), for messages
+  const typed = {};
   for (let i = 0; i < optionList.length; i += 1) {
     const option = optionList[i];
     // long form (--update) matches the switch name, short form (-u) matches the alias; bare words
@@ -39,6 +41,7 @@ const parseSwitches = args => {
       throw new Error(`--${name} needs a value: --${name}=<${value}>`);
     }
     names.push(name);
+    typed[name] = typed[name] || option;
     _.merge(switches, func([], optionList, i));
     if (value) {
       i += 1;
@@ -46,8 +49,9 @@ const parseSwitches = args => {
   }
 
   // a mistyped switch (--dryrun) or one given a value it does not take, for the parser to refuse
-  const unknown = _.filter(given, option => /^--\w/.test(option));
-  return { remaining: [...given, ...words], switches, names: _.uniq(names), unknown };
+  // also a single dash word that is no short form (-dry-run, -rn): it would be dropped as a term
+  const unknown = _.filter(given, option => /^--\w/.test(option) || /^-[A-Za-z]/.test(option));
+  return { remaining: [...given, ...words], switches, names: _.uniq(names), unknown, typed };
 };
 
 module.exports = parseSwitches;

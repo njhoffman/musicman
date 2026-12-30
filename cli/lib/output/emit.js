@@ -23,12 +23,44 @@ const withColors = (format, fn) => {
 const ratingText = (rating, config) =>
   _.isEmpty(rating) ? dim('-.-') : chalk.hex(_.get(config, 'rating.color', '#BBDDFF'))(rating);
 
-// view table tags, after --include or --exclude
+// the field names of an --include, refused when one is not rating or a library tag
+const includedNames = (config, include = []) => {
+  const names = _.compact(_.map(include, _.trim));
+  const fields = ['rating', ..._.map(_.get(config, 'library.tags'), 'name')];
+  const unknown = _.find(names, name => !fields.includes(name));
+  if (unknown !== undefined) {
+    throw new Error(
+      `--include: no field '${unknown}': fields are rating, ${_.sortBy(_.tail(fields)).join(', ')}`
+    );
+  }
+  return names;
+};
+
+/**
+ * The config with an --include's fields as the columns of the table and list views, in the order given
+ * (a view's own settings of a field kept), so any field shows, not only those the views list.
+ */
+const withIncluded = (config, include = []) => {
+  const names = includedNames(config, include);
+  if (names.length === 0) {
+    return config;
+  }
+  const view = kind => {
+    const own = _.get(config, ['views', kind], {});
+    return { ...own, tags: _.map(names, name => _.find(own.tags, { name }) || { name }) };
+  };
+  return {
+    ...config,
+    views: { ..._.get(config, 'views'), table: view('table'), list: view('list') }
+  };
+};
+
+// view table tags, or the fields of --include, after --exclude
 const songColumns = (config, { include = [], exclude = [] } = {}) => {
-  const names = _.map(_.get(config, 'views.table.tags'), 'name');
-  return include.length > 0
-    ? _.filter(names, name => include.includes(name))
-    : _.difference(names, exclude);
+  const names = includedNames(config, include);
+  return names.length > 0
+    ? names
+    : _.difference(_.map(_.get(config, 'views.table.tags'), 'name'), exclude);
 };
 
 // { path, ...view tags } for [file, meta] pairs
@@ -101,4 +133,12 @@ const emitFormatted = ({
   return { format };
 };
 
-module.exports = { dim, emitFormatted, ratingText, songColumns, songOneline, songRecords };
+module.exports = {
+  dim,
+  emitFormatted,
+  ratingText,
+  songColumns,
+  songOneline,
+  songRecords,
+  withIncluded
+};

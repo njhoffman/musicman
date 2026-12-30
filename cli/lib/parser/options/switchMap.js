@@ -10,7 +10,7 @@ module.exports = {
     func: () => ({ recursive: false })
   },
   include: {
-    description: 'Only show these comma-separated field names in output',
+    description: 'Show these comma-separated fields, in this order, as the columns',
     alias: '-i',
     value: 'fields',
     examples: ['-i artist,title', '-i "artist,album type"'],

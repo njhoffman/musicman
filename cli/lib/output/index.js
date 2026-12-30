@@ -7,6 +7,7 @@ const { outputTable } = require('./table.js');
 const { outputList } = require('./list.js');
 const { outputDifferences } = require('./differences.js');
 const { outputStats } = require('./stats.js');
+const { withIncluded } = require('./emit.js');
 
 const inspectOptions = { compact: true, colors: true };
 
@@ -26,8 +27,10 @@ const outputNotFound = (filters, target) => {
   return output;
 };
 
-const outputMetadata = ({ metadata, target, options, config, format }) => {
+const outputMetadata = ({ metadata, target, options, config: given, format }) => {
   const { filters } = options;
+  // --include's fields are the columns, whatever the views list
+  const config = withIncluded(given, _.get(options, 'switches.include'));
 
   let output;
   if (metadata && metadata.length === 0) {
