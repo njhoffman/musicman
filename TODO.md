@@ -40,10 +40,13 @@ Reviewed: 2026-12-29
       not `failed`, so it is not asked again. Accept an error body only on a 404, throw on 429/5xx, do not cache
       rejections. Then look again at the ids the 1.156.0 repair removed (runs `20261229-202326-check` and
       `20261229-205025-check` hold their values) for ones MusicBrainz does link.
-- [~] **Look again at the MusicBrainz ids the 1.156.0 repair removed.** (p3) [chore] (added 2026-12-29) a busy
+- [ ] **Look again at the MusicBrainz ids the 1.156.0 repair removed.** (p3) [chore] (added 2026-12-29) a busy
       MusicBrainz (503) counted as "nothing linked" then, so some Spotify ids may have been removed where MusicBrainz
       links a real id. The runs `20261229-202326-check` and `20261229-205025-check` hold every removed value
-      (`tag_changes`); ask MusicBrainz again for those and write the ids it links.
+      (`tag_changes`); ask MusicBrainz again for those and write the ids it links. The script for it is
+      `cli/scripts/mbid-relook.js 20261229-202326-check 20261229-205025-check` (dry run; `--write` writes, as a run
+      `musicman undo` reverses), from the installed build. On 2026-12-30 MusicBrainz answered most requests with
+      503 (busy): run it when it answers, and again for the files it lists as not asked.
 - [x] **check musicbrainz-ids would delete MusicBrainz Disc Ids.** (p2) [bug] (added 2026-12-29) (done 2026-12-29 22:54) `isIdDescription`
       (`/^musicbrainz[ _].*id$/i`) matches `MusicBrainz Disc Id`, whose value (28 characters from Picard) is not a
       UUID, so `repairIds` would remove it; the library holds none today (2026-12-29). Check only fields that hold
