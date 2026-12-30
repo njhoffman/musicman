@@ -774,6 +774,197 @@ Charon and minerva both keep the full library; a change log in S3 keeps them the
       build (matches and history come along), `sync --hosts --init` on both; then rate a song on each and
       check both hosts end up with both ratings.
 
+## 19. Deep scan (2026-12-29)
+
+Found by a read of the whole code base in four parts (host sync and history; commands, help and the UI; tags,
+checks and lookups; the daemon, players and menu), each finding checked against the code. Most host sync items
+matter only once host sync is started (`--init`), which has not happened yet.
+
+- [ ] **A missing or moved file stops host sync for good.** (p1) [bug] (added 2026-12-29) `editWrite`
+      (`hostSync/command.js:48`) reads the tag with `readTagBuffer`, which throws ENOENT when the database path is
+      stale (beets moved the song, no `db --update` since); `applyPull` (`pull.js:275`) does not catch it, so
+      `pullChanges` rejects before `hostSync.pulled` moves on. Every later run throws at the same entry: the daemon
+      warns every 15 minutes and `sync --push` refuses without `--force`. A malformed `match` value (`JSON.parse` in
+      `applyMatch`, `pull.js:232`) stops it the same way. Catch per song, and keep the entries (next item).
+- [ ] **Host sync drops the entries whose write failed.** (p1) [bug] (added 2026-12-29) A song whose write returns an
+      Error (read-only file, `replaceFile`'s changed-meanwhile, EACCES on CIFS) is in `failed`, but its entries stay
+      in `plan.apply`: they are deleted from `host_sync_pending` and `hostSync.pulled` moves past them
+      (`pull.js:276-296`, `:328`), so the other host's change is never applied and the hosts stay different. Keep them
+      pending with reason `failed`, count it in `--status`; an Error with `written: true` counts as applied. Test the
+      failure paths (`pull.spec.js` checks only the report).
+- [ ] **A mistyped path edits the song playing instead.** (p1) [bug] (added 2026-12-29) `getTarget`
+      (`parser/target.js:14-37`) takes a word as the target only when it exists, else the song MPD plays (edit, view,
+      history) or the whole library (playlist); the typo stays an unchecked term. `musicman edit Rated/Jazz/typo.mp3
+      mood=Chill` edits the playing song; `musicman playlist Rated/typo -w x` overwrites `x.m3u` with the library.
+      Refuse leftover terms for view, edit and playlist that are not filters, assignments or ratings; at least a word
+      with `/` or `.mp3` that does not exist.
+- [ ] **Single-dash words like `-dry-run` are ignored, so edit writes for real.** (p1) [bug] (added 2026-12-29) Only
+      `/^--\w/` words are reported unknown (`parser/options/switches.js:49`): combined short forms (`-rn`, `-nN`) and
+      single-dash long names (`-dry-run`, `-yes`) become terms that view, edit and playlist drop, so `edit DIR
+      rating=5 -dry-run` writes. Refuse any `^-[A-Za-z]` word that is not a short form, suggesting the nearest switch;
+      the refusal names the long form even for a short one (`-N`).
+- [ ] **Host sync sends the fields analyze and Spotify sync fill in.** (p2) [risk] (added 2026-12-29) `es_*`, `sp_*`,
+      `rb_*`, `mx_*`, `video_url` are library tags, so push sends their rows and `writableFields` (`pull.js:120`)
+      applies them: one background analyze on charon (about 10 entries a song) makes minerva rewrite every mp3, update
+      the db and run the beets sort. `compactChanges` (`history/changes.js:148-166`) meanwhile deletes those rows
+      after 14 days whether pushed or not, and a host without a field (no `features.fields`) keeps them `unsupported`
+      for ever. Decide one policy: leave `isFilledField` fields out of push and pull (each host fills its own), or
+      compact only pushed rows.
+- [ ] **Host sync scans the whole changes table for each entry.** (p2) [perf] (added 2026-12-29) `SELECT 1 FROM
+      changes WHERE origin = ?` (`pull.js:151`) has no index on `origin`, and `newerHere`'s `(song_hash = ? OR
+      song_path = ?)` (`:127`) cannot use `changes_song_hash` (no `song_path` index): two full scans of 162k+ rows per
+      entry. Add `changes_origin` (partial, origin not null) and a `song_path` index or a UNION, or load the applied
+      origins once per pull.
+- [ ] **Host sync has no lock across processes.** (p2) [risk] (added 2026-12-29) The daemon guards only its own runs
+      (`notify/hostSync.js:73-100`). A manual `sync --hosts` or `sync --push` (pullFirst) at the same time can push
+      the same first id twice, the later `put` holding fewer rows, so an entry never reaches the bucket
+      (`push.js:141-150`); and two processes can apply the same entries to the same file and run beets on it. Every
+      publish restarts the daemon, killing a run mid `afterEdit`, and the new daemon starts one at once. Take a lock
+      (flock, or skip when `runningRuns` shows a sync), delay the first tick a minute or two, and consider
+      `KillMode=mixed`.
+- [ ] **Host sync entries without an audio hash can never be applied.** (p2) [bug] (added 2026-12-29) `songIdentity`
+      gives `hash: null` for a song not in the database yet or not hashed (rating a fresh download before `db
+      --update`); `entryOf` drops the path, so it goes out as `song: {}` and waits as `unknown-song` on the other host
+      for ever (`history/changes.js:66-85`, `push.js:27-45`). Fill a missing hash and ids from `songs` by `song_path`
+      at push time; hold back rows still without one and show them in `--status`.
+- [ ] **The daemon's host sync pushes out the user's sync reports and undo history.** (p2) [bug] (added 2026-12-29)
+      Every tick is an archived `sync` run (`commands/sync.js:1742`), 96 a day, even when nothing moved: `pruneRuns`
+      keeps 200 `sync` runs, so reports of `sync --push`, `--pull` and `--import` go after about two days, each tick
+      calls `autoBackup`, and pulls that apply count against `history.keep` (50), pushing the user's own edits out of
+      `musicman undo`. Archive a hosts run only when it pulled or pushed something, or name it `sync-hosts` with its
+      own keep, and count it apart in `pruneHistory` as menu presses are.
+- [ ] **The weekly digest can crash the daemon.** (p2) [bug] (added 2026-12-29) `digestWeek` opens the library before
+      its `try` (`notify-daemon.js:189-191`); `openLibrary` throws on a changed field definition, a newer schema or
+      SQLITE_BUSY, the rejection is unhandled, and the handler exits 1: with `report.notify` on, the service
+      crash-loops at start and notifications, scrobbling and host sync all stop. Open inside the `try`, or catch both
+      calls.
+- [ ] **A busy MusicBrainz counts as "nothing linked".** (p2) [bug] (added 2026-12-29) `jsonFetcher`
+      (`recommend/sources.js:70-78`) returns any error body with an `error` field as an answer once its two retries
+      are spent, so a 503 rate limit looks like a 404: `spotifyLookup` (`metadata/musicbrainzIds.js`) then removes a
+      Spotify id it could have replaced, and caches that for the run; `musicBrainzBySpotify` marks an artist `none`,
+      not `failed`, so it is not asked again. Accept an error body only on a 404, throw on 429/5xx, do not cache
+      rejections. Then look again at the ids the 1.156.0 repair removed (runs `20261229-202326-check` and
+      `20261229-205025-check` hold their values) for ones MusicBrainz does link.
+- [ ] **check musicbrainz-ids would delete MusicBrainz Disc Ids.** (p2) [bug] (added 2026-12-29) `isIdDescription`
+      (`/^musicbrainz[ _].*id$/i`) matches `MusicBrainz Disc Id`, whose value (28 characters from Picard) is not a
+      UUID, so `repairIds` would remove it; the library holds none today (2026-12-29). Check only fields that hold
+      UUIDs (an allow-list), or flag only parts matching the Spotify id pattern; a spec case for Disc Id.
+- [ ] **A bare number with a target edits whenever MPD plays.** (p2) [bug] (added 2026-12-29)
+      `parser/command.js:10-13` picks edit for any numeric first word while MPD has a song: `musicman 4 Rated/Jazz`
+      rates the folder 4, `musicman 4 mood:Chill` rates the playing song; with MPD stopped both are views, and
+      `describe.js:59` says a bare number filters ratings. Pick edit only for `musicman 4` alone or an explicit
+      `edit`.
+- [ ] **`edit` without an assignment rewrites every file.** (p2) [bug] (added 2026-12-29) Nothing checks
+      `options.assignments` (`commands/edit.js:20-75`): `musicman edit Rated/Rock genre:Rock` (`:` for `=`) asks, then
+      rewrites every file with `updateTags({ TXXX: [] })` (new mtime, v2.4 tags to v2.3), records a run and says N
+      files updated. Refuse: edit needs field=value or a rating; field:value is a filter.
+- [ ] **`-i/--include` cannot show fields outside the view's columns.** (p2) [bug] (added 2026-12-29) Columns come
+      from `views.table.tags` / `views.list.tags` and `--include` only narrows them (`output/emit.js:27-33`), so
+      `search mood:Chill -i artist,title,year -o csv` drops year and `-i es_bpm` shows nothing, though the switch says
+      it shows those fields. With `--include`, use its names (library tags and rating) as the columns, in order.
+- [ ] **Host sync's waiting entries never expire and cannot be listed.** (p3) [feature] (added 2026-12-29) Every pull
+      parses all `host_sync_pending` rows and looks each song up again (`pull.js:85-89`, `:284-292`); no limit on
+      tries or age, `--status` only counts by reason, nothing drops them, and `ON CONFLICT` never updates the stored
+      entry. A try or age limit to a given-up state, `--status --verbose` listing them, a way to drop them, and
+      `unsupported` ones re-checked only after a config change.
+- [ ] **Host sync on a copied database reports the other host's rows as lost.** (p3) [bug] (added 2026-12-29) After
+      minerva's `--init` on a copy of charon's database, `newerHere` (`pull.js:127`) counts charon's own rows in the
+      copy as changes made here, so charon's later changes are listed as lost (the end state is right); `initHost`
+      keeps charon's pending rows and `lastPull`. Add `host = <this host>` to `newerHere`; clear those on a copy.
+- [ ] **Host sync misses conflicts on non-ASCII values.** (p3) [bug] (added 2026-12-29) `lower(value) = lower(?)`
+      (`pull.js:135`) folds ASCII only, while `songAssignments` and `mergeAssignments` use `_.toLower`: a newer local
+      `mood=+Energique` with an accent does not beat an older remote remove of it. Compare in JS, or store a folded
+      value.
+- [ ] **A large `hostSync.interval` runs host sync every millisecond.** (p3) [bug] (added 2026-12-29) Above 35791
+      minutes `setInterval` overflows and fires every 1 ms (`notify/hostSync.js:66`); the validator sets no maximum
+      (`common/config/validator.js`). Add `max: 1440` and clamp in `intervalOf`.
+- [ ] **Without playerctl the daemon restarts it every 5 seconds.** (p3) [bug] (added 2026-12-29) On ENOENT
+      `notify/notification.js:422-435` logs an error and `close` restarts it after 5 s for ever (17,000 lines a day).
+      Stop after ENOENT, or back off and log once.
+- [ ] **The cover cache is never pruned and keeps copies (1.6 GB).** (p3) [perf] (added 2026-12-29)
+      `menu/cover.js:61-90` keys saved embedded art by `file:mtimeMs`, so every tag write saves another copy:
+      `~/.cache/musicman/covers` holds 4864 files, 1.6 GB (2026-12-29). Key by a hash of the image bytes and prune by
+      age or size, from the daemon once a day.
+- [ ] **A daemon restart can lose the scrobble of the song playing.** (p3) [bug] (added 2026-12-29) After a restart
+      (every publish) the song playing counts from that moment (`scrobble/scrobbler.js:142-169`): restarted at 3:00 of
+      a 4:00 song, it never reaches half. Credit `min(position, needed)` on the first look, or save the play in
+      progress on SIGTERM.
+- [ ] **The MPD idle watcher misses a silently dropped connection.** (p3) [risk] (added 2026-12-29) No TCP keepalive
+      (`common/mpd/MpdClient.js:26-40`): a half-open connection to a remote MPD (suspend, network change) never
+      closes, and notifications, scrobbling, `backWhenDone` and `oneAtATime` stop until a restart while the polling
+      bar hides it; after an `error` the old socket is not destroyed (`notify/notification.js:348-375`).
+      `setKeepAlive(true, 30000)`, destroy the socket, optionally a periodic ping.
+- [ ] **The weekly digest is marked sent when its notice failed.** (p3) [bug] (added 2026-12-29)
+      `report/weekly.js:55-62` ignores the `notify-send` error and `:80-81` sets `report.notified` anyway: on a Monday
+      login before the notification server is up, that week's digest is lost. Set the meta only on success; maybe
+      `After=graphical-session.target` in the unit.
+- [ ] **`musicman.log` grows without limit.** (p3) [cleanup] (added 2026-12-29) Every run and the daemon append to it
+      at debug level (39.7 MB, `utils/logger.js:158-167`), and the daemon keeps its descriptor, so an outside
+      logrotate leaves it writing to a deleted file. Rotate past a size, reopen in the daemon when the file was moved,
+      maybe info level for the daemon.
+- [ ] **One MPD state read is two connections that can disagree.** (p3) [perf] (added 2026-12-29)
+      `player/players.js:169-175` sends `status` then `currentsong`, each on a new connection: about 8 connections per
+      MPD event in the daemon, and at a track change `elapsed`/`duration` can be one song's and `file` the next's
+      (wrong scrobble length, bar time). Send both as one command list.
+- [ ] **check --fix's trashed duplicates are never deleted.** (p3) [risk] (added 2026-12-29) Copies go whole to
+      `<db.backupDirectory>/trash/<runId>/` (`check/duplicates.js:398-405`); `pruneHistory` drops the run and its
+      `file_changes`, so once pruned they can neither be restored nor found, and nothing deletes them. Delete
+      `trash/<runId>` with its run, or `db --prune-trash`, and show the trash size in `db`.
+- [ ] **Artist picture files stay on disk when their rows go.** (p3) [risk] (added 2026-12-29) `mergeArtist` and
+      `setBanned` (`artists/store.js:84-90`, `:160-166`) never delete files, and a source that changes an image's URL
+      leaves the old file after `--refresh`; nothing under `artists/` unlinks. Delete the files musicman downloaded
+      (never the artist's own) on merge and ban, or a prune of files no row names.
+- [ ] **Artists whose lookup keeps failing are asked again on every fetch.** (p3) [bug] (added 2026-12-29) One stale
+      image URL (a 404 in `download`) marks the artist `failed` (`artists/fetch.js:96-104`), and `artistsToCheck`
+      always takes failed ones, so every `artists fetch` asks all sources again, at TheAudioDB's 2.1 s a request, for
+      ever. A 404 on one picture skips that picture; or back off by `checked_at` and a failure count.
+- [ ] **Some network calls and yt-dlp runs have no timeout; covers are not checked.** (p3) [risk] (added 2026-12-29)
+      `metadata/cover.js:146-156` (`check --fix` covers), `youtube/musicbrainz.js:82-83` and
+      `youtube/import.js:110-112` (`execOutput`, also used by discography) can hang for ever; `downloadCover` embeds
+      any 200 body, which check then reports as a broken cover. Add `AbortSignal.timeout`, an exec timeout, and refuse
+      a body `imageInfo` cannot read.
+- [ ] **A hung Essentia worker blocks background analysis.** (p3) [risk] (added 2026-12-29) A worker stuck on a file
+      is never killed (`analyze/essentia.js:205-282`): `analyze --idle` stays alive holding `analyze.lock` and every
+      later timer run says another analyze is running. A per-file timeout that kills the child and records the file as
+      crashed, so `failures.js` skips it.
+- [ ] **Sorting through `beet import` ignores `sync.importLyrics` and the log.** (p3) [bug] (added 2026-12-29)
+      `beets/sort.js:100-127` runs `beet import -s -q -A` without `importConfigArgs(config)` or `-l`, so lyrics are
+      fetched with `importLyrics: false`, and a file beets quietly skips counts as sorted. Use the import config and a
+      log; a file still there or skipped in the log is failed.
+- [ ] **A duplicate leaves beets before its file is moved.** (p3) [risk] (added 2026-12-29)
+      `check/duplicates.js:598-611` runs `beet remove` and then the move; a failed move leaves the file in the library
+      unknown to beets, with no undo record of the removal. Move first, then remove (moving back if that fails), or
+      record the removal first.
+- [ ] **Failed and skipped YouTube downloads stay in the download folder.** (p3) [cleanup] (added 2026-12-29) mp3s
+      beets skipped and yt-dlp leftovers (`.part`, `.webm`, thumbnails) stay in `<downloadDirectory>/youtube`
+      (`youtube/import.js:240-300`), and a discography release folder whose import keeps failing is never cleaned.
+      Remove the partial files of failed items; list what is left with a `--clean`.
+- [ ] **`values` refuses rating, which its completion offers first.** (p3) [bug] (added 2026-12-29)
+      `commands/values.js:19-31` accepts library tags only; rating is POPM, so `musicman values rating` fails while
+      `completion/model.js:46` lists it. Count songs by rating step from the database (a useful view), or leave it out
+      of the completion.
+- [ ] **`db` silently runs one of several action switches.** (p3) [bug] (added 2026-12-29) `commands/db.js:316-372`
+      checks backup, excluded, compact, readmit, update in order: `db --backup --update` only backs up. Refuse more
+      than one; `db --compact` removes history but is not archived (`:404`).
+- [ ] **A switch before the command word runs view.** (p3) [bug] (added 2026-12-29) `parser/command.js:15-26` looks
+      only at the first word: `musicman -o json sync` views the playing song. Take the first word that is not a switch
+      or its value, or refuse a command name elsewhere.
+- [ ] **Plain errors print as Unhandled Rejection with a stack.** (p3) [cleanup] (added 2026-12-29) Errors thrown by
+      view, edit, db, history, playlist, sort, undo, logs, stats, values, search, analyze and menu reach `cli.js`'s
+      `unhandledRejection` handler (`cli.js:156-158`): `musicman edit rating=5` with MPD stopped prints "Unhandled
+      Rejection Error: No target specified" and a stack. Catch in `run()`, print the message (stack at debug), exit 1.
+- [ ] **`sort` exits 0 when beets fails, and a dry run is archived.** (p3) [bug] (added 2026-12-29)
+      `commands/sort.js:80-91` only warns on `result.failed`, and `archive: true` (`:105`) starts a run and a backup
+      for `--dry-run`. Exit 1 on failures; archive unless dry run.
+- [ ] **Help-format v1 gaps.** (p3) [docs] (added 2026-12-29) `logs latest` usage says `[switches]` but its page lists
+      none (`--format`, `--fzf`); `recommend list` and `recommend save` have switches but one example; `player bogus
+      --help` (also smart, recommend, artists) prints the command's help and exits 0 instead of an error; the
+      manpage's EXIT STATUS leaves out 2; the help cache key (`helpCache.js:21-29`) misses `helpLayout.js` and
+      `helpExamples.js` (stale help in a checkout only).
+- [ ] **`playlist` empties the playlist when nothing matched.** (p3) [bug] (added 2026-12-29) With no matches
+      `commands/playlist.js:24-42` writes an empty `default.m3u` or `-w` file, so a filter value nobody has
+      (`context:Studdy`) wipes it. Warn and leave the file, or need `--yes`.
+
 ## Completed
 
 ### 18. Completion data (2026-12-12) (completed 2026-12-12)
