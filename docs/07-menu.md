@@ -118,8 +118,8 @@ menu of the shuffle modes, reshuffle and the repeat modes. Their own keys work w
   name is never changed. Spotify gets the songs that have a Spotify id.
 
 Smart Shuffle is shown but cannot be set from here: the Web API only says whether it is on (with Spotify's
-shuffle reported off). Once seen it stays shown until shuffle is set from the menu or the command line,
-which ends it; `L` from it turns plain shuffle on.
+shuffle reported off). Once seen it stays shown until shuffle is set from the menu or the command line, or
+Spotify reports plain shuffle on, which ends it; `L` from it turns plain shuffle on.
 
 ### Following the song
 

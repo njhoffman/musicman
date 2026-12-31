@@ -13,9 +13,11 @@ const spotifyContextOf = (getClient, { onSmart = null } = {}) => {
     const client = getClient();
     const playing = await client.get('/me/player');
     // Spotify's smart shuffle, which only the Web API shows (smart_shuffle, with shuffle_state false);
-    // onSmart(seen) keeps it once seen and answers whether it is kept
+    // onSmart(seen, plain) keeps it once seen, forgets it when plain shuffle is on instead, and answers
+    // whether it is kept
     const seen = Boolean(playing && playing.smart_shuffle);
-    const smart = (onSmart && playing ? onSmart(seen) : seen) ? { smartShuffle: true } : {};
+    const plain = Boolean(playing && playing.shuffle_state && !seen);
+    const smart = (onSmart && playing ? onSmart(seen, plain) : seen) ? { smartShuffle: true } : {};
     const context = playing && playing.context;
     if (!context || !context.uri) {
       return null;
@@ -82,8 +84,8 @@ const withShuffleSource = (contextOf, readShuffle) => async track => {
 /**
  * For the notify daemon: whether Smart Shuffle added the Spotify track that plays, as
  * { smartShuffle: true, added } or null. It asks Spotify (contextOf, GET /me/player) only while Smart
- * Shuffle is kept as on and a shuffle is known; readShuffle(db) gives what withShuffleSource reads, and
- * openDb() the library database (null without one).
+ * Shuffle is kept as on and a shuffle is known; readShuffle(db) gives what withShuffleSource reads, read
+ * again after the answer, which can end Smart Shuffle, and openDb() the library database (null without one).
  */
 const smartShuffleAdded =
   ({ openDb, contextOf, readShuffle }) =>
@@ -91,21 +93,28 @@ const smartShuffleAdded =
     if (player.source !== 'spotify' || !track || !track.trackId) {
       return null;
     }
-    const db = openDb();
-    if (!db) {
-      return null;
-    }
-    let shuffle;
-    try {
-      shuffle = readShuffle(db);
-    } finally {
-      db.close();
-    }
+    const read = () => {
+      const db = openDb();
+      if (!db) {
+        return null;
+      }
+      try {
+        return readShuffle(db);
+      } finally {
+        db.close();
+      }
+    };
+    let shuffle = read();
     if (!shuffle || !shuffle.smart) {
       return null;
     }
-    const context = await withShuffleSource(contextOf, () => shuffle)(track);
-    return { smartShuffle: true, added: Boolean(context && context.added) };
+    const context = await withShuffleSource(contextOf, () => {
+      shuffle = read();
+      return shuffle;
+    })(track);
+    return shuffle && shuffle.smart
+      ? { smartShuffle: true, added: Boolean(context && context.added) }
+      : null;
   };
 
 module.exports = { smartShuffleAdded, spotifyContextOf, withShuffleSource };

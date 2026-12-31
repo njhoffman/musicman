@@ -16,7 +16,7 @@ const { autoBackup, getMeta, openLibrary } = require('../db/index.js');
 const {
   forgetSmartShuffle,
   keptSmartShuffle,
-  noteSmartShuffle
+  noteShuffleReading
 } = require('../status/smartShuffle.js');
 const playerCommand = require('./player.js');
 const shuffleCommand = require('./shuffle.js');
@@ -476,7 +476,9 @@ const createMenu = ({ config, players, view, songActions, env, fork = 0 }) => {
   const meta = key => (readDb() ? getMeta(readDb(), key) : null);
   const contextOf = keepAnswer(
     withShuffleSource(
-      spotifyContextOf(client, { onSmart: seen => noteSmartShuffle(readDb(), seen) }),
+      spotifyContextOf(client, {
+        onSmart: (smart, plain) => noteShuffleReading(readDb(), { smart, plain })
+      }),
       () => ({
         source: meta(shuffleCommand.lastSourceKey),
         playlistId: meta(shuffleCommand.playlistIdKey),

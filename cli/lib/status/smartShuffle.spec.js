@@ -8,6 +8,7 @@ const { nowPlaying } = require('./nowPlaying.js');
 const {
   forgetSmartShuffle,
   keptSmartShuffle,
+  noteShuffleReading,
   noteSmartShuffle,
   smartShuffleKey
 } = require('./smartShuffle.js');
@@ -40,7 +41,17 @@ describe('Smart Shuffle', () => {
       expect(forgetSmartShuffle(db)).to.equal(false);
     });
 
+    it('should end when Spotify reports plain shuffle on, and only then', () => {
+      expect(noteShuffleReading(db, { smart: true, plain: false })).to.equal(true);
+      expect(noteShuffleReading(db, { smart: false, plain: false })).to.equal(true);
+      expect(noteShuffleReading(db, { smart: true, plain: true })).to.equal(true);
+      expect(noteShuffleReading(db, { smart: false, plain: true })).to.equal(false);
+      expect(keptSmartShuffle(db)).to.equal(false);
+      expect(noteShuffleReading(db, { smart: false, plain: false })).to.equal(false);
+    });
+
     it('should do nothing without a database', () => {
+      expect(noteShuffleReading(null, { smart: false, plain: true })).to.equal(false);
       expect(noteSmartShuffle(null, true)).to.equal(false);
       expect(keptSmartShuffle(null)).to.equal(false);
     });
@@ -78,6 +89,23 @@ describe('Smart Shuffle', () => {
       });
       expect(off).to.not.have.property('smartShuffle');
       expect(seen).to.deep.equal([true, false, false]);
+    });
+
+    it('should tell onSmart of plain shuffle, also when nothing names a context', async () => {
+      const seen = [];
+      const ask = playing =>
+        spotifyContextOf(() => ({ get: async () => playing }), {
+          onSmart: (...args) => seen.push(args) && false
+        })({ trackId: 't9' });
+      await ask({ shuffle_state: true, smart_shuffle: false });
+      await ask({ shuffle_state: false, smart_shuffle: false });
+      await ask({ shuffle_state: true, smart_shuffle: true });
+      await ask(null);
+      expect(seen).to.deep.equal([
+        [false, true],
+        [false, false],
+        [true, false]
+      ]);
     });
 
     const shuffled = {
@@ -183,6 +211,24 @@ describe('Smart Shuffle', () => {
       ).to.equal(null);
       expect(asked).to.equal(2);
     });
+  });
+
+  it('should mark nothing in a notification once the answer ended Smart Shuffle', async () => {
+    let smart = true;
+    const added = smartShuffleAdded({
+      openDb: () => ({ close: () => {} }),
+      readShuffle: () => ({
+        source: { name: 'Liked Songs' },
+        playlistId: 'p',
+        order: ['t1'],
+        smart
+      }),
+      contextOf: async () => {
+        smart = false;
+        return { type: 'playlist', name: 'Mix', uri: 'spotify:playlist:p' };
+      }
+    });
+    expect(await added({ player: { source: 'spotify' }, track: { trackId: 'x' } })).to.equal(null);
   });
 
   describe('what status shows', () => {

@@ -9,7 +9,7 @@ const { renderStatus } = require('../output/status.js');
 const { choosePlayer, mpdPlayer, spotifyPlayer } = require('../player/players.js');
 const { spotifyContextOf, withShuffleSource } = require('../status/context.js');
 const { getMeta } = require('../db/database.js');
-const { keptSmartShuffle, noteSmartShuffle } = require('../status/smartShuffle.js');
+const { keptSmartShuffle, noteShuffleReading } = require('../status/smartShuffle.js');
 const shuffleCommand = require('./shuffle.js');
 const { nowPlaying } = require('../status/nowPlaying.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
@@ -130,10 +130,12 @@ const statusCommand = async ({
     throw new Error('status --watch needs a terminal and the default view');
   }
   const db = givenDb === undefined ? openDb(config) : givenDb;
-  // Smart Shuffle, once seen, is kept as on (status/smartShuffle.js)
+  // Smart Shuffle, once seen, is kept as on until plain shuffle is (status/smartShuffle.js)
   const contextOf =
     givenContextOf ||
-    spotifyContextOf(lazyUserClient(config, env), { onSmart: seen => noteSmartShuffle(db, seen) });
+    spotifyContextOf(lazyUserClient(config, env), {
+      onSmart: (smart, plain) => noteShuffleReading(db, { smart, plain })
+    });
   const icons = _.get(config, 'status.icons', true) !== false;
   const render = status =>
     renderStatus(status, {

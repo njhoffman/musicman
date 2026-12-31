@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Smart Shuffle, kept as on once seen, ends when Spotify reports plain shuffle on. Before, it stayed on until
+  shuffle was set through musicman, though it had been turned off in the app.
+
 ## [1.167.1] - 2026-12-30
 
 ### Fixed
