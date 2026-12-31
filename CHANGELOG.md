@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.167.2] - 2026-12-30
+
 ### Fixed
 
 - Smart Shuffle, kept as on once seen, ends when Spotify reports plain shuffle on. Before, it stayed on until
@@ -3055,7 +3057,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.167.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.167.2...HEAD
+[1.167.2]: https://github.com/njhoffman/musicman/compare/v1.167.1...v1.167.2
 [1.167.1]: https://github.com/njhoffman/musicman/compare/v1.167.0...v1.167.1
 [1.167.0]: https://github.com/njhoffman/musicman/compare/v1.166.0...v1.167.0
 [1.166.0]: https://github.com/njhoffman/musicman/compare/v1.165.1...v1.166.0
