@@ -102,6 +102,21 @@ describe('Smart Shuffle', () => {
       expect(await contextOf({ trackId: 't1' })).to.not.have.property('added');
     });
 
+    it('should not call a track added while the shuffle order is unknown', async () => {
+      for (const order of [null, []]) {
+        const contextOf = withShuffleSource(
+          async () => playlist('shuffle1'),
+          () => ({ ...shuffled, order, smart: true })
+        );
+        expect(await contextOf({ trackId: 't1' })).to.deep.equal({
+          type: 'shuffle',
+          name: 'Liked Songs',
+          uri: 'spotify:playlist:shuffle1',
+          smartShuffle: true
+        });
+      }
+    });
+
     it('should not call a track added without Smart Shuffle, and mark other contexts kept on', async () => {
       const plain = withShuffleSource(
         async () => playlist('shuffle1'),

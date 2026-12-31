@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Notifications, status and the menu called every song of the shuffle playlist "added by Smart Shuffle", liked
+  and library songs too, when the last `musicman shuffle` was from before its order was kept. Without a
+  known order no song is marked now; the next `musicman shuffle` keeps one.
+
 ## [1.167.0] - 2026-12-30
 
 ### Added

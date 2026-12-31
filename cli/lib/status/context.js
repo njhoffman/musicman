@@ -46,8 +46,8 @@ const spotifyContextOf = (getClient, { onSmart = null } = {}) => {
  * { type: 'shuffle', name } with the name of the shuffled source. readShuffle() gives { source, playlistId,
  * order, smart } (the last source, the shuffle playlist id, the shuffled track ids, each null when
  * unknown, and whether Smart Shuffle is kept as on). Under Smart Shuffle a track of the shuffle playlist
- * outside the order is one Spotify added: added is true. Other contexts, and every context when no shuffle
- * is known, are those of contextOf, with smartShuffle when it is kept.
+ * outside the order is one Spotify added: added is true, never while the order is unknown. Other contexts,
+ * and every context when no shuffle is known, are those of contextOf, with smartShuffle when it is kept.
  */
 const withShuffleSource = (contextOf, readShuffle) => async track => {
   const context = await contextOf(track).catch(() => null);
@@ -63,8 +63,13 @@ const withShuffleSource = (contextOf, readShuffle) => async track => {
   if (!shufflePlaylist && !shuffledList) {
     return context && smart ? { ...context, smartShuffle: true } : context;
   }
+  // a shuffle from before orders were kept has none: no track can be told apart then
   const added =
-    smart && shufflePlaylist && Boolean(track.trackId) && !_.includes(order || [], track.trackId);
+    smart &&
+    shufflePlaylist &&
+    !_.isEmpty(order) &&
+    Boolean(track.trackId) &&
+    !_.includes(order, track.trackId);
   return {
     type: 'shuffle',
     name: source.name,

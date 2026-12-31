@@ -682,6 +682,10 @@ Docs: `docs/04-spotify-pull.md`, `docs/06-spotify-sync-runbook.md`.
 
 Docs: `docs/07-menu.md`, README "Spotify shuffle".
 
+- [ ] **End the remembered Smart Shuffle when Spotify reports plain shuffle.** (p3) [bug] (added 2026-12-30) Kept as on
+      since 2026-12-12 though Spotify now reports plain shuffle on. `noteSmartShuffle` (cli/lib/status/smartShuffle.js)
+      ignores every reading without `smart_shuffle`; one with `shuffle_state` true contradicts Smart Shuffle (which
+      comes with it false) and could end it. Decide first: it was chosen to stay on until turned off through musicman.
 - [x] **Tags submenu: a pinned key rofi already binds.** (p1) [bug] (added 2026-12-08) (done 2026-12-09 20:58) A pinned button is bound as
       `Alt+<key>`, and rofi already binds `Alt+b` and `Alt+f` (and the Alt keys listed in docs/07-menu.md "rofi
       contract"), so it exits 65 before drawing and the submenu fails with "rofi exited with code 65" (checked
