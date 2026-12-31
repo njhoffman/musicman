@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.167.1] - 2026-12-30
+
 ### Fixed
 
 - Notifications, status and the menu called every song of the shuffle playlist "added by Smart Shuffle", liked
@@ -3048,7 +3050,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.167.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.167.1...HEAD
+[1.167.1]: https://github.com/njhoffman/musicman/compare/v1.167.0...v1.167.1
 [1.167.0]: https://github.com/njhoffman/musicman/compare/v1.166.0...v1.167.0
 [1.166.0]: https://github.com/njhoffman/musicman/compare/v1.165.1...v1.166.0
 [1.165.1]: https://github.com/njhoffman/musicman/compare/v1.165.0...v1.165.1
