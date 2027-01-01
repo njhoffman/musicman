@@ -852,7 +852,8 @@ describe('musicman ui', () => {
         complete: true,
         files: 1,
         matches: 1,
-        moves: 0
+        moves: 0,
+        spotify: 0
       });
       expect((await post('/api/history/gone/undo', {})).status).to.equal(404);
       expect(calls).to.deep.equal([

@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Edits in `musicman ui` go to Spotify right away, as from the menu: a song joins and leaves the playlists and Liked
+  Songs its tags put it in, and rating a recommended song accepts it. An edit of more than 50 songs waits for the next
+  sync, and so does what Spotify did not take. Needs `musicman sync --login`.
+- The History page undoes runs that changed Spotify too, up to 500 changes there.
+
+### Changed
+
+- Undoing Spotify changes first saves the playlists it changes, not all of them, so it takes a moment instead of a
+  request per playlist (`musicman undo` too).
+
 ## [1.171.0] - 2027-01-01
 
 ### Added

@@ -20,7 +20,7 @@ const {
 const { pathLayouts } = require('../beets/layout.js');
 const { readBeetsConfig } = require('../spotify/beets.js');
 const { finishRun, runningRuns, runsDirectory, startRun } = require('../utils/runs.js');
-const { editRun, maxSongs } = require('./edit.js');
+const { editRun, undoBlocked } = require('./edit.js');
 const { applyUndo, findHistoryRun, listHistory, planUndo } = require('../history/undo.js');
 
 /**
@@ -81,7 +81,7 @@ const knownLimit = 1000;
  * scored against what the page showed; the details come from Spotify, never from the page. beet runs
  * the beets command (execBeet when not given) for duplicates taken out of beets and put back.
  */
-const reviewActions = ({ db, config, getClient, beet }) => {
+const reviewActions = ({ db, config, getClient, getUserClient = () => null, beet }) => {
   let queue = Promise.resolve();
   const known = new Map();
   const remember = candidates => {
@@ -140,7 +140,7 @@ const reviewActions = ({ db, config, getClient, beet }) => {
     return err;
   };
 
-  // a run that can be undone here: recorded, over, not undone yet, without Spotify changes
+  // a run that can be undone here: recorded, over, not undone yet, and not too much
   const undoableRun = runId => {
     const run = _.find(listHistory(db), { id: runId });
     if (!run) {
@@ -149,14 +149,12 @@ const reviewActions = ({ db, config, getClient, beet }) => {
     if (_.some(runningRuns(runsDirectory(config)), { id: runId })) {
       throw fail(409, `${runId} is still going`);
     }
-    if (run.files > maxSongs) {
-      throw fail(409, `${runId} changed ${run.files} files, undo it with musicman undo ${runId}`);
-    }
     if (run.undoneBy) {
       throw fail(409, `${runId} was already undone by ${run.undoneBy}`);
     }
-    if (run.spotify > 0) {
-      throw fail(409, `${runId} changed Spotify playlists, undo it with musicman undo`);
+    const blocked = undoBlocked(run, Boolean(run.spotify && getUserClient()));
+    if (blocked) {
+      throw fail(409, `${blocked}: musicman undo ${runId}`);
     }
     return run;
   };
@@ -203,7 +201,16 @@ const reviewActions = ({ db, config, getClient, beet }) => {
           force,
           baseDirectory: path.resolve(config.mpd.baseDirectory)
         });
-        const result = await applyUndo({ db, config, client: null, plan, beet });
+        const client = plan.spotify.length > 0 ? getUserClient() : null;
+        let result;
+        try {
+          result = await applyUndo({ db, config, client, plan, beet });
+        } catch (err) {
+          // the tags come first, so they are back; what is done already is passed over the next time
+          throw client
+            ? fail(502, `Not all of it was undone, undo it again for the rest: ${err.message}`)
+            : err;
+        }
         return { ...result, failed: [...result.moves.failed, ...result.tags.failed] };
       };
       return recorded(['undo', runId], undo, { command: command === 'ui' ? 'ui' : editRun });

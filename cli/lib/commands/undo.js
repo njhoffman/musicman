@@ -238,7 +238,7 @@ const undoCommand = async ({
     }
     if (spotify.snapshot) {
       logger.info(
-        `Saved Liked Songs and playlists as they were before the undo to ${spotify.snapshot}`
+        `Saved what it changed on Spotify, as it was before the undo, to ${spotify.snapshot}`
       );
     }
     if (spotify.removed.length > 0) {

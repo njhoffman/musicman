@@ -19,6 +19,7 @@ const { listHistory } = require('../history/undo.js');
 const { parseMetadata } = require('../metadata/read.js');
 const parseAssignments = require('../parser/options/assignments.js');
 const { HttpError } = require('./http.js');
+const { maxPushed, pushEdits } = require('./spotifyEdits.js');
 
 // the command its runs are recorded as: counted apart from others when old runs are pruned (pruneHistory)
 const editRun = 'ui-edit';
@@ -26,6 +27,8 @@ const editRun = 'ui-edit';
 // the most songs of one edit, and of a run undone in the page: writing and undoing hold up the server
 const maxSongs = 2000;
 const maxLength = 1000;
+// the most playlist changes the page undoes: each can take a request
+const maxSpotify = 500;
 // files written before other requests get a turn
 const writeChunk = 20;
 // changes of a run listed in the page
@@ -104,12 +107,28 @@ const songIds = ids => {
 const itemsOf = value =>
   _.compact(_.map(_.isArray(value) ? value : `${value ?? ''}`.split(','), _.trim));
 
+// why the page cannot undo a run of listHistory, null when it can; loggedIn on Spotify
+const undoBlocked = ({ files, spotify }, loggedIn) =>
+  (files > maxSongs && 'It changed too many files for the page') ||
+  (spotify > maxSpotify && 'It changed too much on Spotify for the page') ||
+  (spotify > 0 && !loggedIn && 'It changed Spotify, which needs musicman sync --login') ||
+  null;
+
 /**
  * Edits from the page, written as musicman edit does: only the fields assigned, to the files as they are
  * then, the database updated, and songs in the unsorted folder that got a rating and grouping filed by
- * beets. Each is one run for musicman undo. recorded is reviewActions', so runs go one after another.
+ * beets. They go to Spotify right away, as from the menu (pushEdits). Each is one run for musicman undo. recorded is reviewActions', so runs go one after another.
+ * getUserClient() gives the Spotify client of the logged in user, null without one.
  */
-const editService = ({ db, config, library, recorded, sort = sortReady }) => {
+const editService = ({
+  db,
+  config,
+  library,
+  recorded,
+  getUserClient = () => null,
+  sort = sortReady,
+  push = pushEdits
+}) => {
   const baseDirectory = path.resolve(config.mpd.baseDirectory);
   const multi = new Set(_.map(_.filter(_.get(config, 'library.tags'), 'multi'), 'name'));
 
@@ -167,6 +186,8 @@ const editService = ({ db, config, library, recorded, sort = sortReady }) => {
     };
   };
 
+  const pathOf = id => _.get(db.prepare('SELECT path FROM songs WHERE id = ?').get(id), 'path');
+
   const nameOf = ([file, { artist, title }]) => ({
     title: title || path.basename(file, path.extname(file)),
     artist: artist || null
@@ -204,19 +225,33 @@ const editService = ({ db, config, library, recorded, sort = sortReady }) => {
           await updateDatabase(db, { config, files, record: false });
           sorted = await sort({ db, config, files });
         }
+        const written = _.reject(wanted, ({ id }) => _.some(failed, { id }));
+        const client = written.length > 0 ? getUserClient() : null;
+        const spotify = client
+          ? await push({
+              db,
+              config,
+              client,
+              // beets may have moved them
+              songs: _.map(written, ({ id, pair }) => ({
+                file: path.join(baseDirectory, pathOf(id)),
+                before: pair[1]
+              })),
+              rated: 'rating' in assignments
+            })
+          : null;
         return {
           runId: files.length > 0 ? activeRun() : null,
           newFiles: files,
           changed: wanted.length - failed.length,
           unchanged: songs.length - wanted.length,
           failed: [...failed, ..._.map(missing, gone)],
+          spotify,
           sorted: _.map(sorted, item => _.pick(item, ['from', 'to', 'status', 'error']))
         };
       },
       { command: editRun, discard: ({ newFiles }) => newFiles.length === 0 }
     ).then(result => _.omit(result, 'newFiles'));
-
-  const pathOf = id => _.get(db.prepare('SELECT path FROM songs WHERE id = ?').get(id), 'path');
 
   const changesOf = id => {
     if (!pathOf(id)) {
@@ -248,10 +283,7 @@ const editService = ({ db, config, library, recorded, sort = sortReady }) => {
       'undoneBy'
     ]),
     // why the page cannot undo it, null when it can
-    blocked:
-      (item.spotify > 0 && 'It changed Spotify playlists') ||
-      (item.files > maxSongs && 'It changed too many files for the page') ||
-      null
+    blocked: undoBlocked(item, Boolean(item.spotify && getUserClient()))
   });
 
   return {
@@ -277,6 +309,8 @@ const editService = ({ db, config, library, recorded, sort = sortReady }) => {
       return {
         songs: changed,
         unchanged: all.length - changed.length,
+        // Spotify gets them with the next sync
+        later: changed.length > maxPushed && Boolean(getUserClient()),
         missing: _.map(missing, gone)
       };
     },
@@ -339,4 +373,4 @@ const editService = ({ db, config, library, recorded, sort = sortReady }) => {
   };
 };
 
-module.exports = { assignmentsOf, editRun, editService, maxSongs };
+module.exports = { assignmentsOf, editRun, editService, maxSongs, undoBlocked };

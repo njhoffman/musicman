@@ -144,6 +144,10 @@ const Preview = ({ preview }) =>
       preview.missing.length > 0 &&
       html`<p class="error">${plural(preview.missing.length, 'song')} without a file.</p>`
     }
+    ${
+      preview.later &&
+      html`<p class="dim">Spotify gets a change of this many songs with the next sync.</p>`
+    }
     <ol>
       ${preview.songs.slice(0, listedSongs).map(
         song =>
@@ -358,13 +362,39 @@ export const PickedPanel = ({ ids, edits, onClear }) => {
   </aside>`;
 };
 
+// what an edit did on Spotify, in a few words; null when nothing
+const spotifyText = spotify => {
+  if (!spotify) {
+    return null;
+  }
+  const { changes, later, error } = spotify;
+  const names = action => [
+    ...new Set(changes.filter(change => change.action === action).map(({ name }) => name))
+  ];
+  const listed = list => (list.length > 3 ? plural(list.length, 'playlist') : list.join(', '));
+  const [added, removed, skipped] = ['add', 'remove', 'skip'].map(names);
+  return (
+    [
+      added.length > 0 && `Added to ${listed(added)} on Spotify`,
+      removed.length > 0 && `Removed from ${listed(removed)} on Spotify`,
+      skipped.length > 0 &&
+        `Not added to ${listed(skipped)}: copies of it belong in different playlists there`,
+      later && 'Spotify gets this with the next sync',
+      error && `Spotify does not have all of it until the next sync: ${error}`
+    ]
+      .filter(Boolean)
+      .join('. ') || null
+  );
+};
+
 // what an edit did, in a line
-const savedText = ({ changed, failed, sorted }) => {
+const savedText = ({ changed, failed, sorted, spotify }) => {
   const moved = sorted.filter(({ status }) => status === 'sorted').length;
   const stuck = sorted.filter(({ status }) => status !== 'sorted');
   return [
     changed > 0 ? `${plural(changed, 'song')} changed` : failed.length === 0 && 'Nothing to change',
     moved > 0 && `${moved} filed by beets`,
+    spotifyText(spotify),
     stuck.length > 0 && `${stuck.length} not filed: ${stuck[0].error}`,
     failed.length > 0 && `${failed.length} failed: ${failed[0].title}, ${failed[0].error}`
   ]
@@ -401,7 +431,10 @@ export const useEdits = ({ version, refresh }) => {
   const saved = result => ({
     text: savedText(result),
     runId: result.runId,
-    error: result.failed.length > 0 || result.sorted.some(({ status }) => status !== 'sorted')
+    error:
+      result.failed.length > 0 ||
+      Boolean(result.spotify && result.spotify.error) ||
+      result.sorted.some(({ status }) => status !== 'sorted')
   });
 
   return {
@@ -416,9 +449,9 @@ export const useEdits = ({ version, refresh }) => {
     undo: runId =>
       act(
         () => api(`/api/history/${encodeURIComponent(runId)}/undo`, {}),
-        ({ complete, files }) => ({
+        ({ complete, files, spotify }) => ({
           text: complete
-            ? `Undone${files ? `, ${plural(files, 'song')} as before` : ''}`
+            ? `Undone${files ? `, ${plural(files, 'song')} as before` : ''}${spotify ? `, ${plural(spotify, 'change')} taken back on Spotify` : ''}`
             : `Undone in part, ${plural(files, 'song')} as before: what changed since, or is gone, was left`
         })
       )

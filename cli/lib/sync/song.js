@@ -125,9 +125,19 @@ const markSynced = (db, { targetId, trackId, synced = true }) =>
  * there; another release of the song in the target counts as it (cachedReleases). Playlists are refreshed first so a track is never added twice; Liked Songs is taken from the
  * cache. Songs without a Spotify id or outside sync.scope are left alone. A track is not added to a
  * rating or grouping playlist its copies disagree on (conflictingTargets), like sync --push; that
- * comes back as { action: 'skip' }. Returns the changes made.
+ * comes back as { action: 'skip' }. refreshed holds the playlists refreshed already, for several songs in a
+ * row. Returns the changes made.
  */
-const pushSong = async ({ db, client, config, file, before, after, readSongs }) => {
+const pushSong = async ({
+  db,
+  client,
+  config,
+  file,
+  before,
+  after,
+  readSongs,
+  refreshed = new Set()
+}) => {
   const ids = localSpotifyIds(db, config);
   const songFile = path.resolve(file);
   const trackId = ids.get(songFile);
@@ -159,8 +169,9 @@ const pushSong = async ({ db, client, config, file, before, after, readSongs }) 
   const results = [];
   for (const targetId of changed) {
     const belongs = now.targets.includes(targetId) || kept.has(targetId);
-    if (targetId !== likedId) {
+    if (targetId !== likedId && !refreshed.has(targetId)) {
       await refreshPlaylist(db, client, targetId);
+      refreshed.add(targetId);
     }
     const there = cachedReleases(db, { targetId, trackId, releases, others });
     const present = there.length > 0;

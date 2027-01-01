@@ -359,7 +359,7 @@ const snapshotTracks = file => {
 /**
  * Reverses a plan's Spotify changes: tracks the run added are removed, tracks it removed are added back,
  * at their old playlist position when the snapshot saved before the run has it (Liked Songs get a new
- * added date). Spotify is saved as it is first (saveSnapshot); tracks already as they were before the
+ * added date). What it changes is saved as it is first (saveSnapshot); tracks already as they were before the
  * run are left alone. The playlist cache and spotify_synced follow each change (recordChange, and the
  * snapshot_id of each answer), so the next sync sees the undo as a local change, not one made on
  * Spotify, and does not read the playlist back as Spotify still shows it for a while after a write
@@ -370,8 +370,10 @@ const undoSpotify = async ({ db, config, client, plan }) => {
   if (plan.spotify.length === 0) {
     return result;
   }
-  const playlists = _.without(_.uniq(_.map(plan.spotify, 'targetId')), likedId);
-  const saved = await saveSnapshot(client, config, { db, playlists });
+  const saved = await saveSnapshot(client, config, {
+    db,
+    only: _.uniq(_.map(plan.spotify, 'targetId'))
+  });
   // only sync's own targets count as synced; a smart or saved playlist is cached, not synced
   const synced = new Set([likedId, ..._.map(playlistTargets(config), 'id')]);
   result.snapshot = saved.file;

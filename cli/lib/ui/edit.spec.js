@@ -16,6 +16,7 @@ const { artistPictures } = require('./artistPictures.js');
 const { assignmentsOf, editService, maxSongs } = require('./edit.js');
 const { libraryService } = require('./library.js');
 const { createHandler, startServer } = require('./server.js');
+const { maxPushed, pushEdits } = require('./spotifyEdits.js');
 
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -259,6 +260,152 @@ describe('musicman ui edits', () => {
     pruneHistory(db, 2);
     expect(_.map(listHistory(db), 'id')).to.deep.equal(['ui-edit-4', 'ui-edit-3', 'ui-0']);
     beginJournal({ run: { id: 'x', command: 'x', args: [], startedAt: new Date() }, config, db });
+  });
+
+  describe('on Spotify', () => {
+    const playlist = 'DarkPlaylist0000000000';
+    const offered = 'Recommended00000000000';
+    const accepted = 'Accepted00000000000000';
+    const trackId = '0Q7a3AbWpEr162RRDyz5u6';
+    let spotify;
+    let requests;
+    let refuse;
+    let client;
+
+    beforeEach(async () => {
+      config.sync = { likedRating: 4.5, playlists: [{ filter: 'mood:Dark', playlist }] };
+      NodeId3.update(
+        {
+          userDefinedText: [{ description: 'sp_track_id', value: trackId }],
+          // 3.0 of 5
+          popularimeter: { email: 'Default', rating: 153, counter: 0 }
+        },
+        file(one)
+      );
+      await updateDatabase(db, { config, target: config.mpd.baseDirectory });
+      spotify = { liked: [], [playlist]: [], [offered]: [], [accepted]: [] };
+      requests = [];
+      refuse = () => false;
+      client = {
+        get: async url => {
+          requests.push(['GET', url]);
+          const id = url.split(/[/?]/)[2];
+          return { name: id, snapshot_id: `${id}:${spotify[id].join()}` };
+        },
+        paginate: async url => {
+          const [list, key] = url.startsWith('/me/tracks')
+            ? ['liked', 'track']
+            : [url.split('/')[2], 'item'];
+          return spotify[list].map(id => ({ [key]: { id }, added_at: null }));
+        },
+        request: async (method, url, body) => {
+          if (refuse(method, url)) {
+            throw new Error('Spotify is away');
+          }
+          requests.push([method, url]);
+          const list = url === '/me/tracks' ? 'liked' : url.split('/')[2];
+          const ids =
+            body.ids || _.map(body.items || body.uris, item => (item.uri || item).split(':')[2]);
+          spotify[list] =
+            method === 'DELETE' ? _.difference(spotify[list], ids) : _.union(spotify[list], ids);
+          return { snapshot_id: `${list}:${spotify[list].join()}` };
+        }
+      };
+      const getUserClient = () => client;
+      actions = reviewActions({ db, config, getClient: () => null, getUserClient });
+      edits = editService({
+        db,
+        config,
+        library,
+        recorded: actions.recorded,
+        getUserClient,
+        sort: async () => []
+      });
+    });
+
+    const edit = (changes = { rating: '5.0', mood: { add: ['Dark'] } }) =>
+      edits.edit({ ids: [songId(one)], changes });
+
+    it('should add a song where its tags put it, take that back with undo, and redo it', async () => {
+      const result = await edit();
+      expect(result.spotify).to.include({ later: false, error: null });
+      expect(_.map(result.spotify.changes, 'action')).to.deep.equal(['add', 'add']);
+      expect(spotify).to.deep.include({ liked: [trackId], [playlist]: [trackId] });
+      expect(edits.run(result.runId)).to.include({ spotify: 2, blocked: null });
+
+      requests = [];
+      const undone = await actions.undo(result.runId);
+      expect(undone.complete).to.equal(true);
+      expect(undone.spotify.removed).to.have.lengthOf(2);
+      expect(spotify).to.deep.include({ liked: [], [playlist]: [] });
+      expect(custom(one, 'Mood')).to.equal('Calm,Warm');
+      // only the playlist of the run is looked at before, not every one of sync
+      expect(_.filter(requests, { 0: 'GET' })).to.have.lengthOf(1);
+
+      await actions.undo(_.find(edits.runs().runs, { undoes: result.runId }).id);
+      expect(spotify).to.deep.include({ liked: [trackId], [playlist]: [trackId] });
+    });
+
+    it('should take a song out again when a change is put back', async () => {
+      await edit({ mood: { add: ['Dark'] } });
+      const id = songId(one);
+      const result = await edits.putBack(id, edits.songHistory(id).changes[0].id);
+      expect(_.map(result.spotify.changes, 'action')).to.deep.equal(['remove']);
+      expect(spotify[playlist]).to.deep.equal([]);
+    });
+
+    it('should keep the edit when Spotify fails, and say so', async () => {
+      refuse = () => true;
+      const result = await edit();
+      expect(result).to.include({ changed: 1 });
+      expect(result.failed).to.deep.equal([]);
+      expect(result.spotify.error).to.equal('Spotify is away');
+      expect(custom(one, 'Mood')).to.equal('Dark,Calm,Warm');
+    });
+
+    it('should finish an undo that Spotify broke off the next time', async () => {
+      const { runId } = await edit();
+      refuse = (method, url) => url !== '/me/tracks';
+      await refused(actions.undo(runId), 502, /undo it again for the rest: Spotify is away/);
+      expect(edits.run(runId)).to.include({ undoneBy: null });
+      refuse = () => false;
+      expect(await actions.undo(runId)).to.include({ complete: true });
+      expect(spotify).to.deep.include({ liked: [], [playlist]: [] });
+    });
+
+    it('should accept a recommended song that is rated', async () => {
+      const add = db.prepare('INSERT INTO recommend_playlists (id, name, kind) VALUES (?, ?, ?)');
+      add.run(offered, 'Recommended', 'recommended');
+      add.run(accepted, 'Accepted', 'accepted');
+      spotify[offered] = [trackId];
+      db.prepare("INSERT INTO spotify_playlists (id, name) VALUES (?, 'Recommended')").run(offered);
+      db.prepare('INSERT INTO spotify_playlist_tracks (playlist_id, track_id) VALUES (?, ?)').run(
+        offered,
+        trackId
+      );
+      await edit({ mood: { add: ['Dark'] } });
+      expect(spotify[offered]).to.deep.equal([trackId]);
+      await edit({ rating: '4.0' });
+      expect(spotify).to.deep.include({ [offered]: [], [accepted]: [trackId], liked: [] });
+    });
+
+    it('should leave many songs to the next sync', async () => {
+      const songs = _.times(maxPushed + 1, () => ({ file: file(one), before: {} }));
+      expect(await pushEdits({ db, config, client, songs, rated: true })).to.deep.equal({
+        changes: [],
+        later: true,
+        error: null
+      });
+      expect(requests).to.deep.equal([]);
+    });
+
+    it('should do without Spotify when not logged in, and not undo there', async () => {
+      const { runId } = await edit();
+      client = null;
+      expect(edits.run(runId).blocked).to.match(/sync --login/);
+      expect(() => actions.undo(runId)).to.throw(/sync --login/);
+      expect((await edit({ title: 'x' })).spotify).to.equal(null);
+    });
   });
 
   describe('server', () => {

@@ -55,27 +55,28 @@ const compressOld = directory => {
  * <db.backupDirectory>/spotify/<time>.json.gz (<time>-2.json.gz for another in the same second): per target
  * its name, snapshot id, and tracks in order with their id, name, artists, album, and when they were added.
  * With db, a target whose snapshot id is the one cached is taken from the cache (refreshCache just fetched
- * it, or a change musicman made kept it in step) instead of fetched again. Returns the file and per target
- * counts.
+ * it, or a change musicman made kept it in step) instead of fetched again. only (undo) names the targets to
+ * save, any playlist, in place of all. Returns the file and per target counts.
  */
 const saveSnapshot = async (
   client,
   config,
-  { db = null, now = new Date(), onTarget = _.noop, playlists = [] } = {}
+  { db = null, now = new Date(), onTarget = _.noop, only = null } = {}
 ) => {
   const targets = [];
-  const liked = await fetchLiked(client, config, { known: db && cachedSnapshot(db, likedId) });
-  const likedRows = liked.unchanged ? cachedRows(db, likedId) : liked.rows;
-  targets.push({
-    id: likedId,
-    name: 'Liked Songs',
-    snapshotId: liked.snapshotId,
-    tracks: likedRows
-  });
-  onTarget(likedId, likedRows.length);
+  if (!only || only.includes(likedId)) {
+    const liked = await fetchLiked(client, config, { known: db && cachedSnapshot(db, likedId) });
+    const likedRows = liked.unchanged ? cachedRows(db, likedId) : liked.rows;
+    targets.push({
+      id: likedId,
+      name: 'Liked Songs',
+      snapshotId: liked.snapshotId,
+      tracks: likedRows
+    });
+    onTarget(likedId, likedRows.length);
+  }
 
-  // playlists is more to save (undo: the smart and saved playlists a run changed)
-  for (const id of _.uniq([..._.map(playlistTargets(config), 'id'), ...playlists])) {
+  for (const id of _.without(only || _.map(playlistTargets(config), 'id'), likedId)) {
     const playlist = await client.get(`/playlists/${id}?fields=name,snapshot_id`);
     const cached = db && playlist.snapshot_id && playlist.snapshot_id === cachedSnapshot(db, id);
     const tracks = cached

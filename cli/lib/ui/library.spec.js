@@ -462,8 +462,19 @@ describe('musicman ui library', () => {
       await until(() => $('.row'), 'the song');
       $('.row').click();
       await until(() => $('.panel .chips'), 'its tags');
+      posted = () => ({
+        runId: 'run-9',
+        changed: 1,
+        unchanged: 0,
+        failed: [],
+        sorted: [],
+        spotify: { changes: [{ name: 'Liked Songs', action: 'add' }], later: false, error: null }
+      });
       $('[aria-label="Rate 5.0"]').click();
-      await until(() => /1 song changed/.test($('.message').textContent), 'the message');
+      await until(
+        () => /1 song changed. Added to Liked Songs on Spotify/.test($('.message').textContent),
+        'the message'
+      );
       expect(posts).to.deep.equal([
         ['/api/library/edit', { ids: [ids.second], changes: { rating: '5.0' } }]
       ]);
@@ -472,9 +483,12 @@ describe('musicman ui library', () => {
       await until(() => posts.length === 2, 'the tag');
       expect(posts[1][1].changes).to.deep.equal({ mood: { remove: ['Calm'] } });
       await until(() => !button('Undo', '.message').disabled, 'undo');
-      posted = () => ({ complete: true, files: 1 });
+      posted = () => ({ complete: true, files: 1, spotify: 2 });
       button('Undo', '.message').click();
-      await until(() => /Undone, 1 song/.test($('.message').textContent), 'undone');
+      await until(
+        () => /Undone, 1 song.*2 changes taken back/s.test($('.message').textContent),
+        'undone'
+      );
       expect(posts[2][0]).to.equal('/api/history/run-9/undo');
     });
 

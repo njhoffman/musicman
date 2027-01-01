@@ -183,7 +183,7 @@ const trackIdOf = body => {
  *   POST /api/downloads/cancel           stop the download the page started
  *   POST /api/spotify/refresh            refresh the cached Spotify playlists, as sync does first
  *   GET  /api/history                    the runs of the page with what undoing each would do
- *   POST /api/history/<run id>/undo      { force } undo a run that did not change Spotify
+ *   POST /api/history/<run id>/undo      { force } undo a run, its Spotify changes too
  * Only requests from the page itself are answered (checkOrigin), so another site can neither read
  * the access token nor act. getUserToken() resolves to { accessToken, scope } of the logged in user.
  * Dependencies: db, config, actions (reviewActions), getClient() a Spotify app client or null without
@@ -445,7 +445,9 @@ const createHandler = ({
           complete: _.get(result, 'complete', true),
           files: _.get(result, 'tags.restored.length', 0),
           matches: _.get(result, 'matches.length', 0),
-          moves: _.get(result, 'moves.restored.length', 0)
+          moves: _.get(result, 'moves.restored.length', 0),
+          spotify:
+            _.get(result, 'spotify.removed.length', 0) + _.get(result, 'spotify.added.length', 0)
         };
       }
     ],

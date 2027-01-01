@@ -72,14 +72,19 @@ const uiCommand = async ({
 
   const db = openLibrary(config);
   const userClient = lazyUserClient(config, env);
-  const actions = reviewActions({ db, config, getClient });
+  // for changing playlists: null until musicman sync --login
+  const getUserClient = () =>
+    missingCredentials(credentials).length === 0 && readTokens(tokenPath(env))
+      ? userClient()
+      : null;
+  const actions = reviewActions({ db, config, getClient, getUserClient });
   const library = libraryService({ db, config });
   const handler = createHandler({
     db,
     library,
     config,
     actions,
-    edits: editService({ db, config, library, recorded: actions.recorded }),
+    edits: editService({ db, config, library, recorded: actions.recorded, getUserClient }),
     artistPictures: artistPictures({ db, config, env }),
     getClient,
     librarySongs: async () =>

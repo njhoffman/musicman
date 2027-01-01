@@ -61,7 +61,10 @@ Agreed on 2027-01-01; built in phases, each a release. Status: phase 2.
   time. `pruneHistory` counts them apart from other commands.
 - **Many songs**: at most 2,000 in an edit, and in a run undone here. The preview comes from the database, and from the
   files that changed since.
-- **Undo** takes any run that is over and did not change Spotify. What changed since is kept, and the page says so;
+- **Spotify** (`ui/spotifyEdits.js`) gets an edit right away through `pushSong`, as from the menu, with a request or two
+  per change at 5 a second. Edits of more than 50 songs are left to the next sync. A failure leaves the tags written and
+  is told in the page; the next sync does the rest.
+- **Undo** takes any run that is over, its Spotify changes too (up to 500, when logged in). What changed since is kept, and the page says so;
   `musicman undo --force` restores that too. A file beets moved stays in its new place.
 - **Pictures** (`ui/artistPictures.js`) go through `musicman artists`. A ban is not a run, it is taken back with Unban.
 
