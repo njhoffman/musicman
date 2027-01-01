@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.169.2] - 2027-01-01
+
 ### Fixed
 
 - `prev` also starts the song again when Spotify refuses to go back on another device (a phone, a speaker), instead
@@ -3100,7 +3102,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.169.1...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.169.2...HEAD
+[1.169.2]: https://github.com/njhoffman/musicman/compare/v1.169.1...v1.169.2
 [1.169.1]: https://github.com/njhoffman/musicman/compare/v1.169.0...v1.169.1
 [1.169.0]: https://github.com/njhoffman/musicman/compare/v1.168.0...v1.169.0
 [1.168.0]: https://github.com/njhoffman/musicman/compare/v1.167.2...v1.168.0
