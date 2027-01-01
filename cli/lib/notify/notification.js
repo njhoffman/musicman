@@ -19,6 +19,9 @@ const defaultFields = ['context', 'mood', 'picks'];
 // the app name notification daemons see (rules match on it); the player goes in the x-musicman-player hint
 const appName = 'musicman';
 
+// foreground and background of the suggested tags, a color no field's tags have (chipColors)
+const suggestedColors = ['#5fd7c4', '#10262a'];
+
 // the hint notifyd draws at the right end of the title line
 const titleEndHint = 'x-notifyd-title-end';
 
@@ -80,13 +83,17 @@ const titleEnd = (notice, colors = barSettings({}).colors, font = defaultGlyphFo
   ]).join(' ');
 };
 
+// a tag as a colored chip (Pango markup)
+const tagChip = (value, [foreground, background]) =>
+  `<span foreground="${foreground}" background="${background}"> ${escapeMarkup(value)} </span>`;
+
 /**
  * The command and arguments that show a song notification: the title as the summary, with the heart
  * and rating right of it (titleEnd, in notifyd's x-notifyd-title-end hint, which other daemons
  * leave out), and as the body (Pango markup) the artist and album, 'not in library' for a song outside
- * it, then each of daemon.fields as colored
- * tags. The app name is musicman and the player (mpd, spotify) goes in the x-musicman-player hint, so
- * daemon rules can match songs; daemon.duration, when set, asks for a display time (else the daemon
+ * it, then each of daemon.fields as colored tags, and on a line of their own, in one color, the tags
+ * suggested for the song. The app name is musicman and the player (mpd, spotify) goes in the
+ * x-musicman-player hint, so daemon rules can match songs; daemon.duration, when set, asks for a display time (else the daemon
  * decides). The cover, when daemon.icon is on, goes in the image-path hint, which daemons show as the
  * notification's image (--icon is only the small app icon). replaceId replaces the last notification,
  * and --print-id reports the id of this one. colors are the bar's (barSettings), and the heart is
@@ -101,13 +108,11 @@ const buildNotification = (
   const end = titleEnd(notice, colors, glyphFont);
   const shown = fields || defaultFields;
   const tags = _.flatMap(shown, field =>
-    _.map(valuesOf(notice.meta && notice.meta[field]), value => {
-      const [foreground, background] = chipColors[field] || defaultChip;
-      return `<span foreground="${foreground}" background="${background}"> ${escapeMarkup(
-        value
-      )} </span>`;
-    })
+    _.map(valuesOf(notice.meta && notice.meta[field]), value =>
+      tagChip(value, chipColors[field] || defaultChip)
+    )
   );
+  const suggested = _.map(notice.suggested, ({ value }) => tagChip(value, suggestedColors));
   const body = _.compact([
     _.compact([
       notice.artist && `<b>${escapeMarkup(notice.artist)}</b>`,
@@ -117,7 +122,8 @@ const buildNotification = (
     notice.addedBySmartShuffle
       ? `<span foreground="${tones.rating}"><i>added by Smart Shuffle</i></span>`
       : null,
-    tags.length ? tags.join(' ') : null
+    tags.length ? tags.join(' ') : null,
+    suggested.length ? suggested.join(' ') : null
   ]).join('\n');
   const args = [
     `--urgency=${_.toLower(urgency || 'low')}`,
@@ -149,6 +155,16 @@ const answerWithin = (ask, trackId, ms) =>
       .finally(() => clearTimeout(timer));
   });
 
+// the tags suggest(meta) gives for a library song; a failure leaves them out, not the notification
+const suggestedFor = (meta, suggest) => {
+  try {
+    return meta && suggest ? suggest(meta) : [];
+  } catch (err) {
+    logger.debug(`No suggested tags: ${err.message}`);
+    return [];
+  }
+};
+
 /**
  * What a notification shows for a player's track: the track, and for a song in the library (MPD's file,
  * the one linked to the Spotify track, or the one a Spotify local file was made from) its tags and
@@ -160,7 +176,8 @@ const answerWithin = (ask, trackId, ms) =>
  * smartShuffleAdded), learn(trackId) (optional) fetching and keeping the ISRC of a Spotify track the library
  * does not know (sync/releases.js learnIsrc), resolving to whether it kept one, and for tests
  * confirmedLiked(file). lyrics(context, { file }) (optional) resolves to how its lyrics are timed, as { kind, source }
- * or null. A track found nowhere waits up to likedWait ms for its ISRC, so another release
+ * or null. suggest(meta) (optional) is the tags suggested for a library song, as [{ field, value }]
+ * (menu/suggestions.js). A track found nowhere waits up to likedWait ms for its ISRC, so another release
  * of a library song shows as that song the first time it plays.
  */
 const songNotice = async (
@@ -175,6 +192,7 @@ const songNotice = async (
     learn = null,
     lyrics = null,
     smart = null,
+    suggest = null,
     confirmedLiked = undefined,
     likedWait = likedWaitMs
   }
@@ -236,6 +254,7 @@ const songNotice = async (
     liked: isHearted(known, likes),
     releaseLiked: isReleaseHearted(known, likes),
     meta,
+    suggested: suggestedFor(meta, suggest),
     cover: art,
     file,
     lyrics: _.get(timed, 'kind', null),
@@ -463,7 +482,8 @@ const watchSpotify = (
 /**
  * Notifies about each new track MPD or the Spotify desktop app plays, starting with the ones playing now.
  * Dependencies: players { mpd, spotify } (player objects with state()), openDb, readSong, liked and likes
- * for the heart, lyrics for the icon of timed lyrics, and learn for the ISRC of a track the library does not know (songNotice), and the watchers, notify-send runner and cover lookup for tests. onEvent
+ * for the heart, lyrics for the icon of timed lyrics, learn for the ISRC of a track the library does not
+ * know, and suggest for the suggested tags (songNotice), and the watchers, notify-send runner and cover lookup for tests. onEvent
  * (optional) is told of each player event, with the player it came from (mpd or spotify).
  */
 const watchSongs = async (
@@ -480,6 +500,7 @@ const watchSongs = async (
     learn = null,
     lyrics = null,
     smart = null,
+    suggest = null,
     onTrack = null,
     onEvent = _.noop,
     mpdWatcher = watchMpd,
@@ -488,7 +509,18 @@ const watchSongs = async (
 ) => {
   const notifier = createNotifier({
     describe: context =>
-      songNotice(context, { config, openDb, readSong, cover, liked, likes, learn, lyrics, smart }),
+      songNotice(context, {
+        config,
+        openDb,
+        readSong,
+        cover,
+        liked,
+        likes,
+        learn,
+        lyrics,
+        smart,
+        suggest
+      }),
     send,
     later: lyrics && lyricsLater(lyrics),
     onTrack

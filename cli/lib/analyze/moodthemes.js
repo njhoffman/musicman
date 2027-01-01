@@ -1,6 +1,6 @@
 const _ = require('lodash');
 
-const { moodthemeScoresName, parseStyleScores } = require('./essentia.js');
+const { eachStyleScore, moodthemeScoresName, parseStyleScores } = require('./essentia.js');
 
 /**
  * New moods from Essentia's MTG-Jamendo mood and theme labels (es_moodtheme_scores, every label's
@@ -58,16 +58,21 @@ const labelStats = (db, { minSongs = defaultMoodthemeSettings.minSongs } = {}) =
   if (rows.length < minSongs) {
     return null;
   }
-  const sums = {};
+  // a Map: as an object's keys, the labels cut from the text cost most of the time
+  const sums = new Map();
   _.each(rows, ({ value }) => {
-    _.each(parseStyleScores(value), ([label, score]) => {
-      const sum = sums[label] || (sums[label] = { n: 0, total: 0, squares: 0 });
+    eachStyleScore(value, (label, score) => {
+      let sum = sums.get(label);
+      if (!sum) {
+        sum = { n: 0, total: 0, squares: 0 };
+        sums.set(label, sum);
+      }
       sum.n += 1;
       sum.total += score;
       sum.squares += score * score;
     });
   });
-  const labels = _.mapValues(sums, ({ n, total, squares }) => {
+  const labels = _.mapValues(Object.fromEntries(sums), ({ n, total, squares }) => {
     const mean = total / n;
     return { mean, std: Math.sqrt(Math.max(0, squares / n - mean * mean)) };
   });

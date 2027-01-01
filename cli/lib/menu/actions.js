@@ -4,11 +4,13 @@ const fs = require('fs');
 const { chipColors, clock, defaultChip, icons, stars, tones } = require('./menu.js');
 const { escapeMarkup, reservedKeys } = require('./rofi.js');
 const {
-  labelStats,
-  lyricsMoods,
-  moodthemeSettings,
-  notableMoods
-} = require('../analyze/moodthemes.js');
+  createSuggester,
+  hasValue,
+  libraryTagValues,
+  moodFieldOf,
+  offeredTags,
+  valuesOf
+} = require('./suggestions.js');
 const { shownAlbum } = require('../status/album.js');
 const parseFilters = require('../parser/options/filters.js');
 const {
@@ -165,36 +167,6 @@ const extraTags = (config, fields) =>
   });
 
 /**
- * The values of fields used in the library as { field, value, count }, most used first. Values that
- * differ only in case are one, spelled the way most songs spell it.
- */
-const libraryTagValues = (db, fields) => {
-  if (!fields.length) {
-    return [];
-  }
-  const byId = _.keyBy(fields, 'id');
-  const rows = db
-    .prepare(
-      `SELECT frame_id, value, COUNT(*) AS count FROM song_tags
-       WHERE frame_id IN (${_.map(fields, () => '?').join(', ')})
-       GROUP BY frame_id, value`
-    )
-    .all(..._.map(fields, 'id'));
-  const merged = _.map(
-    _.groupBy(
-      _.filter(rows, ({ value }) => _.trim(value)),
-      ({ frame_id: id, value }) => `${id}\u0000${_.toLower(_.trim(value))}`
-    ),
-    group => ({
-      field: byId[group[0].frame_id].name,
-      value: _.trim(_.maxBy(group, 'count').value),
-      count: _.sumBy(group, 'count')
-    })
-  );
-  return _.orderBy(merged, ['count', 'value'], ['desc', 'asc']);
-};
-
-/**
  * The tags listed in the tags submenu, as { field, value, pinned }: the pinned ones (menu.buttons)
  * first, then per field (in menu.tagFields order) the values on at least minSongs songs, most used
  * first, then the song's own values and menu.extraTags not listed yet. Each tag is listed once.
@@ -213,16 +185,6 @@ const tagList = ({ pinned, fields, values, extras, songTags, minSongs }) => {
   });
   return listed;
 };
-
-const hasValue = (meta, { field, value }) =>
-  _.some(
-    `${(meta && meta[field]) || ''}`.split(','),
-    item => _.toLower(item.trim()) === _.toLower(value)
-  );
-
-// the values of a multi value field; stored values can carry empty items (a trailing comma)
-const valuesOf = (meta, field) =>
-  _.compact(_.map(`${(meta && meta[field]) || ''}`.split(','), _.trim));
 
 // spaces inside a chip are no-break spaces, so rofi wraps the details only between chips, never
 // between a tag's icon and its name or inside a name of several words
@@ -255,12 +217,9 @@ const songDetails = (meta, fields, { moodField = 'mood', newMoods = [] } = {}) =
   const chips = _.flatMap(fields, field =>
     _.map(valuesOf(meta, field), value => chip(field, value))
   );
-  const suggested = _.reject(valuesOf(meta, 'es_mood_suggested'), value =>
-    hasValue(meta, { field: moodField, value })
-  );
   const caption = text => `<span alpha="65%">${text}</span>`;
-  const [known, unknown] = _.partition(newMoods, 'known');
-  const offered = [..._.map(suggested, value => ({ field: moodField, value })), ...known];
+  const offered = offeredTags(meta, { moodField, newMoods });
+  const unknown = _.reject(newMoods, 'known');
   const suggestions = [
     ...(offered.length
       ? [caption('suggested'), ..._.map(offered, ({ field, value }) => chip(field, value))]
@@ -434,64 +393,12 @@ const songActions = ({
     }
   };
 
-  // the mood field (analyze.moods.field) and what new moods are judged by: the labels' library means
-  // (labelStats) and the moods the library uses, read once a menu session
-  const moodField = _.get(config, 'analyze.moods.field') || 'mood';
-  const moodFrame = _.get(_.find(_.get(config, 'library.tags'), { name: moodField }), 'id');
-  const moodthemes = moodthemeSettings(config);
-  let newMoodBasis = null;
+  // the mood field (analyze.moods.field) and the moods suggested for a song (menu/suggestions.js), judged
+  // by figures of the library read once a menu session
+  const moodField = moodFieldOf(config);
+  const suggester = createSuggester({ config, fields, openDb });
   // the tags of the song the tags menu was last drawn for, with those it had in the drawings before
   let shownBefore = { songKey: null, tags: [] };
-  const newMoodsOf = async meta => {
-    const lyrics = valuesOf(meta, 'mx_moods');
-    if (!moodFrame || !(_.get(meta, 'es_moodtheme_scores') || lyrics.length)) {
-      return [];
-    }
-    if (!newMoodBasis) {
-      newMoodBasis = await withDb(db => ({
-        stats: labelStats(db, moodthemes),
-        // a row can hold a comma list of moods
-        used: _.flatMap(libraryTagValues(db, [{ name: moodField, id: moodFrame }]), ({ value }) =>
-          _.map(value.split(','), _.trim)
-        ),
-        tags: libraryTagValues(db, fields),
-        // songs with each of Musixmatch's moods
-        lyrics: _.mapValues(
-          _.keyBy(libraryTagValues(db, [{ name: 'mx_moods', id: 'TXXX.mx_moods' }]), ({ value }) =>
-            _.toLower(value)
-          ),
-          'count'
-        )
-      }));
-    }
-    // a label with a synonym is the tag of that name, in whichever field the library has it
-    const synonyms = _.mapKeys(moodthemes.synonyms, (value, label) => _.toLower(label));
-    const tagOf = mood => {
-      const value = synonyms[_.toLower(mood)] || mood;
-      const known = _.find(newMoodBasis.tags, tag => _.toLower(tag.value) === _.toLower(value));
-      return known
-        ? { field: known.field, value: known.value, known: true }
-        : { field: moodField, value };
-    };
-    const given = _.filter(_.keys(synonyms), label =>
-      _.some([moodField, ...fieldNames], field => hasValue(meta, { ...tagOf(label), field }))
-    );
-    const own = [...valuesOf(meta, moodField), ...valuesOf(meta, 'es_mood_suggested'), ...given];
-    const moods = [
-      ...notableMoods(meta.es_moodtheme_scores, newMoodBasis.stats, moodthemes, [
-        ..._.reject(newMoodBasis.used, value => synonyms[_.toLower(value)]),
-        ...own
-      ]),
-      // a mood of the lyrics the library uses is suggested too, unless the song has that tag
-      ...lyricsMoods(
-        _.reject(lyrics, mood => hasValue(meta, tagOf(mood))),
-        newMoodBasis.lyrics,
-        moodthemes,
-        own
-      )
-    ];
-    return _.uniqBy(_.map(moods, tagOf), ({ field, value }) => `${field}:${_.toLower(value)}`);
-  };
 
   // the local file of the playing song (MPD's, the first linked to the Spotify track, or the one a
   // Spotify local file was made from) and its tags
@@ -515,7 +422,7 @@ const songActions = ({
         status: ['not in library']
       };
     }
-    const newMoods = await newMoodsOf(meta);
+    const newMoods = suggester.newMoods(meta);
     return {
       file,
       meta: meta || {},

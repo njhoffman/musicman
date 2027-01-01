@@ -92,21 +92,26 @@ const pickStyles = (
 const styleScoresText = (scores, places = 2) =>
   _.map(scores, ([name, score]) => `${name}=${score.toFixed(places)}`).join('; ');
 
+// calls each(name, score) for every item of es_style_scores (or es_moodtheme_scores) that parses, in the
+// order written; unsorted, it is several times faster than parseStyleScores over the whole library
+const eachStyleScore = (text, each) => {
+  for (const item of `${text || ''}`.split(';')) {
+    const at = item.lastIndexOf('=');
+    const name = item.slice(0, at).trim();
+    const score = Number(item.slice(at + 1));
+    if (at > 0 && name && Number.isFinite(score)) {
+      each(name, score);
+    }
+  }
+};
+
 // es_style_scores (or es_moodtheme_scores) back to [name, score] pairs, best first; items that do not
 // parse are left out
-const parseStyleScores = text =>
-  _.orderBy(
-    _.compact(
-      _.map(`${text || ''}`.split(';'), item => {
-        const at = item.lastIndexOf('=');
-        const name = item.slice(0, at).trim();
-        const score = Number(item.slice(at + 1));
-        return at > 0 && name && Number.isFinite(score) ? [name, score] : null;
-      })
-    ),
-    [([, score]) => score],
-    ['desc']
-  );
+const parseStyleScores = text => {
+  const scores = [];
+  eachStyleScore(text, (name, score) => scores.push([name, score]));
+  return _.orderBy(scores, [([, score]) => score], ['desc']);
+};
 
 // Essentia names some keys with flats; TKEY gets the sharps ReccoBeats' keys are written with
 const sharps = { Db: 'C#', Eb: 'D#', Gb: 'F#', Ab: 'G#', Bb: 'A#' };
@@ -403,6 +408,7 @@ module.exports = {
   moodthemeScoresName,
   moodthemesName,
   keyName,
+  eachStyleScore,
   parseStyleScores,
   pickStyles,
   restyledSongs,

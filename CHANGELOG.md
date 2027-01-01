@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Song notifications show the tags suggested for a library song, the ones on the menu's `suggested` line, on a
+  line of their own in teal.
+
+### Changed
+
+- The menu opens faster on a song with mood and theme labels: the scan of the library's labels takes about
+  half as long.
+
 ## [1.168.0] - 2026-12-31
 
 ### Added

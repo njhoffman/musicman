@@ -105,6 +105,25 @@ describe('Notify Daemon', () => {
       expect(remote[remote.length - 1]).to.include('<i>not in library</i>');
     });
 
+    it('should show the suggested tags on a line of their own, in their own color', () => {
+      const suggested = [
+        { field: 'mood', value: 'Calm & Low' },
+        { field: 'context', value: 'Relax' }
+      ];
+      const lines = given => {
+        const { args } = buildNotification({ ...notice, ...given }, daemon);
+        return args[args.length - 1].split('\n');
+      };
+      const chip = text => `<span foreground="#5fd7c4" background="#10262a"> ${text} </span>`;
+      const shown = lines({ suggested });
+      expect(shown).to.have.length(3);
+      expect(shown[1]).to.not.include('#5fd7c4');
+      expect(shown[2]).to.equal(`${chip('Calm &amp; Low')} ${chip('Relax')}`);
+      // also for a song without tags, and no empty line without suggestions
+      expect(lines({ suggested, meta: {} })).to.have.length(2);
+      expect(lines({ suggested: [] })).to.have.length(2);
+    });
+
     it('should show context, mood and picks without daemon.fields', () => {
       const { args } = buildNotification(notice, { ...daemon, fields: undefined });
       expect(args[args.length - 1]).to.include(' Nick </span>');
@@ -314,6 +333,31 @@ describe('Notify Daemon', () => {
         }
       });
       expect(failed).to.include({ title: 'A', lyrics: null });
+    });
+
+    it('should ask for the suggested tags of a library song only, and do without them', async () => {
+      const mpd = { source: 'mpd', name: 'MPD' };
+      const known = { player: mpd, track: { file: '/music/a.mp3', title: 'A' } };
+      const asked = [];
+      const suggest = meta => {
+        asked.push(meta);
+        return [{ field: 'mood', value: 'Mellow' }];
+      };
+      const result = await songNotice(known, { ...deps(), suggest });
+      expect(result.suggested).to.deep.equal([{ field: 'mood', value: 'Mellow' }]);
+      const remote = await songNotice(
+        { player: { source: 'spotify', name: 'Spotify' }, track: { trackId: 'tz', title: 'Z' } },
+        { ...deps(), suggest }
+      );
+      expect(remote.suggested).to.deep.equal([]);
+      expect(asked).to.deep.equal([tags['/music/a.mp3']]);
+      const failed = await songNotice(known, {
+        ...deps(),
+        suggest: () => {
+          throw new Error('database is locked');
+        }
+      });
+      expect(failed).to.deep.include({ title: 'A', suggested: [] });
     });
 
     it('should find the library song of a Spotify track, else use its own cover', async () => {

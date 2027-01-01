@@ -12,6 +12,8 @@ const { lyricsReader } = require('./menu/lyrics.js');
 const { startBar } = require('./notify/barPublisher.js');
 const { likedOnSpotify, localLikes, sharedAnswers } = require('./notify/liked.js');
 const { libraryDb, watchSongs } = require('./notify/notification.js');
+const { tagFields } = require('./menu/actions.js');
+const { createSuggester } = require('./menu/suggestions.js');
 const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('./player/players.js');
 const { createScrobbler } = require('./scrobble/scrobbler.js');
 const { pollHandoff, shuffleHandoff } = require('./notify/shuffleHandoff.js');
@@ -52,6 +54,20 @@ const handoff = openDb => {
     remote: spotifyConnectPlayer({ client })
   });
   return onTrack;
+};
+
+// how long the library figures behind the suggested tags are used before they are read again
+const suggestKeepMs = 60 * 60 * 1000;
+
+// the tags suggested for a song, as the menu suggests them; none with menu.tagFields misconfigured
+const suggestedTags = openDb => {
+  try {
+    return createSuggester({ config, fields: tagFields(config), openDb, keepMs: suggestKeepMs })
+      .suggested;
+  } catch (err) {
+    logger.warn(`Notifications show no suggested tags: ${err.message}`);
+    return null;
+  }
 };
 
 // the bar publisher, stopped on the way out so bars do not keep showing a song
@@ -122,6 +138,7 @@ const run = () => {
     likes,
     learn,
     lyrics,
+    suggest: suggestedTags(openDb),
     // a song Smart Shuffle added says so: GET /me/player only while it is kept as on
     smart: smartShuffleAdded({
       openDb,
