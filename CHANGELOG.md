@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.173.0] - 2027-01-01
+
 ### Added
 
 - A player bar on the library pages of `musicman ui`: what MPD or Spotify plays (on another device too), play and pause,
@@ -3163,7 +3165,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.172.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.173.0...HEAD
+[1.173.0]: https://github.com/njhoffman/musicman/compare/v1.172.0...v1.173.0
 [1.172.0]: https://github.com/njhoffman/musicman/compare/v1.171.0...v1.172.0
 [1.171.0]: https://github.com/njhoffman/musicman/compare/v1.170.0...v1.171.0
 [1.170.0]: https://github.com/njhoffman/musicman/compare/v1.169.2...v1.170.0
