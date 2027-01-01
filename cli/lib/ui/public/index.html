@@ -6,29 +6,11 @@
     <title>musicman</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/library.css" />
   </head>
-  <body>
-    <header>
-      <h1>musicman</h1>
-      <nav id="tabs" role="tablist" aria-label="Lists"></nav>
-      <nav aria-label="Pages"><a href="/smart.html">Smart playlists</a></nav>
-      <input
-        id="filter"
-        type="search"
-        placeholder="Filter by artist, title, album, or path ( / )"
-        aria-label="Filter"
-      />
-    </header>
-    <p id="runs" role="alert" hidden></p>
-    <p id="message" role="status" hidden></p>
-    <p id="announce" class="visually-hidden" aria-live="polite"></p>
-    <main>
-      <section id="list" role="tabpanel">
-        <div id="list-head"></div>
-        <div id="list-body"></div>
-      </section>
-      <aside id="compare" aria-label="Compare" hidden></aside>
-    </main>
-    <script type="module" src="/app.js"></script>
+  <body class="library">
+    <div id="app"></div>
+    <noscript>The library page needs JavaScript.</noscript>
+    <script type="module" src="/library/main.js"></script>
   </body>
 </html>

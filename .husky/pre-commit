@@ -2,7 +2,7 @@
 # and lists them (fix them, stage them again). What is staged is checked, never rewritten.
 files=$(git diff --cached --name-only --diff-filter=ACMR |
   grep -E '^((cli/(lib|test|scripts)|common/(config|mpd)|scripts)/.+|eslint\.config)\.js$' |
-  grep -v '^cli/test/data/' || true)
+  grep -v -E '^cli/(test/data|lib/ui/public/vendor)/' || true)
 [ -z "$files" ] && exit 0
 bin="$(git rev-parse --show-toplevel)/node_modules/.bin"
 failed=""

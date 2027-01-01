@@ -33,12 +33,12 @@ const artistFolder = /^(.*?(?:^|\/)Artists\/[^/]+)\//;
 const mostCommon = values => _.first(_.maxBy(_.entries(_.countBy(_.compact(values))), 1)) || null;
 
 /**
- * Every artist of the library: [{ name, mbid, spotifyId, songs, folders }], the songs grouped by MusicBrainz
+ * Every artist of the library: [{ name, mbid, spotifyId, songs, songIds, folders }], the songs grouped by MusicBrainz
  * id, else Spotify id, else name; folders the artist's folders of albums (relative paths), where its own
  * pictures (artist.jpg, fanart.jpg, extrafanart/) are looked for. Songs with neither id nor artist name are left
  * out.
  */
-const libraryArtists = db => {
+const artistGroups = db => {
   const names = _.keys(frames);
   const songs = new Map();
   _.each(
@@ -50,7 +50,7 @@ const libraryArtists = db => {
       .all(...names),
     ({ id, path: file, frame, value }) => {
       if (!songs.has(id)) {
-        songs.set(id, { path: file });
+        songs.set(id, { id, path: file });
       }
       songs.get(id)[frames[frame]] = value;
     }
@@ -65,7 +65,7 @@ const libraryArtists = db => {
         return null;
       }
       const [, folder = null] = artistFolder.exec(song.path) || [];
-      return { name, mbid, spotifyId, folder };
+      return { id: song.id, name, mbid, spotifyId, folder };
     })
   );
   // an artist is known by any of its ids or its name: songs sharing one belong together, also through a song
@@ -101,14 +101,25 @@ const libraryArtists = db => {
       mbid: mostCommon(_.map(group, 'mbid')),
       spotifyId: mostCommon(_.map(group, 'spotifyId')),
       songs: group.length,
+      songIds: _.map(group, 'id'),
       folders: _.uniq(_.compact(_.map(group, 'folder'))).sort()
     })),
     ({ name }) => nameKey(name)
   );
 };
 
+// artistGroups without the ids of the songs
+const libraryArtists = db => _.map(artistGroups(db), artist => _.omit(artist, 'songIds'));
+
 // an artist's folders of albums, absolute
 const artistFolders = (artist, baseDirectory) =>
   _.map(artist.folders, folder => path.join(baseDirectory, folder));
 
-module.exports = { artistFolders, firstMbid, firstName, firstSpotifyId, libraryArtists };
+module.exports = {
+  artistFolders,
+  artistGroups,
+  firstMbid,
+  firstName,
+  firstSpotifyId,
+  libraryArtists
+};

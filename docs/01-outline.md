@@ -34,7 +34,7 @@ cli/                      the musicman command (package musicman-cli)
 │   ├── player/           MPD, the Spotify desktop app (MPRIS), and Spotify Connect (Web API)
 │   ├── status/           now playing and what Spotify plays it from
 │   ├── notify/           song change notifications (the musicman-notify daemon)
-│   ├── ui/               musicman ui, the local management page (server and public/)
+│   ├── ui/               musicman ui, the local web page (server, library index, and public/)
 │   ├── output/           table, list, stats, review, and progress output
 │   ├── completion/       zsh and bash completion (help.js, helpCache.js and manpage.js: --help and the manpage)
 │   ├── clients/          the MPD connection

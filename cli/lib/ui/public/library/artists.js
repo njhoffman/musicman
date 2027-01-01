@@ -1,0 +1,114 @@
+import { html, useMemo } from '../vendor/htm-preact.js';
+import { includesText, pictureUrl, plural, sortBy } from './format.js';
+import { AlbumCard, ArtistCard, Image, Note, TrackTable, pending, useApi } from './parts.js';
+
+const sorts = {
+  name: { label: 'Name' },
+  songs: { label: 'Most songs', descending: true },
+  rating: { label: 'Highest rated', descending: true }
+};
+
+export const ArtistsPage = ({ params, version, onParams }) => {
+  const state = useApi('/api/library/artists', version);
+  const sort = sorts[params.sort] ? params.sort : 'name';
+  const artists = useMemo(
+    () =>
+      sortBy(
+        (state.data ? state.data.artists : []).filter(({ name }) =>
+          includesText(name, params.q || '')
+        ),
+        sort,
+        sorts[sort].descending
+      ),
+    [state.data, params.q, sort]
+  );
+  return html`<div class="tools">
+      <input
+        type="search"
+        id="search"
+        value=${params.q || ''}
+        onInput=${event => onParams({ ...params, q: event.target.value })}
+        placeholder="Artist"
+        aria-label="Search artists"
+      />
+      <label>
+        Sort by
+        <select
+          value=${sort}
+          onChange=${event => onParams({ ...params, sort: event.target.value })}
+        >
+          ${Object.entries(sorts).map(
+            ([key, { label }]) =>
+              html`<option key=${key} value=${key} selected=${key === sort}>${label}</option>`
+          )}
+        </select>
+      </label>
+      <span role="status">${state.data && plural(artists.length, 'artist')}</span>
+    </div>
+    ${
+      pending(state) ||
+      (artists.length === 0
+        ? html`<${Note}>No artists match.<//>`
+        : html`<div class="grid">
+            ${artists.map(artist => html`<${ArtistCard} key=${artist.key} artist=${artist} />`)}
+          </div>`)
+    }`;
+};
+
+export const ArtistPage = ({ id, version, selected, onOpen }) => {
+  const state = useApi(`/api/library/artists/${id}`, version);
+  const artist = state.data && state.data.key === id ? state.data : null;
+  if (!artist) {
+    return pending({ ...state, data: null });
+  }
+  const background = artist.pictures.find(({ kind }) => kind === 'background');
+  return html`<article class="artist-page">
+    <header class=${background ? 'pictured' : ''}>
+      ${background && html`<img src=${pictureUrl(background.id)} alt="" />`}
+      <div>
+        <h1>${artist.name}</h1>
+        <p>
+          ${plural(artist.songs, 'song')}${
+            artist.albums.length > 0 && html`, ${plural(artist.albums.length, 'album')}`
+          }
+        </p>
+      </div>
+    </header>
+    ${
+      artist.albums.length > 0 &&
+      html`<section>
+        <h2>Albums</h2>
+        <div class="grid">
+          ${artist.albums.map(
+            album => html`<${AlbumCard} key=${album.key} album=${album} artist=${false} />`
+          )}
+        </div>
+      </section>`
+    }
+    <section>
+      <h2>Songs</h2>
+      <${TrackTable} tracks=${artist.tracks} selected=${selected} onOpen=${onOpen} />
+    </section>
+    ${
+      artist.pictures.length > 0 &&
+      html`<section>
+        <h2>Pictures</h2>
+        <div class="pictures">
+          ${artist.pictures.map(
+            picture =>
+              html`<a
+                key=${picture.id}
+                class=${picture.kind}
+                href=${pictureUrl(picture.id)}
+                target="_blank"
+                rel="noopener"
+                aria-label=${`Open ${picture.kind} ${picture.id} from ${picture.source}`}
+              >
+                <${Image} src=${pictureUrl(picture.id, 320)} />
+              </a>`
+          )}
+        </div>
+      </section>`
+    }
+  </article>`;
+};

@@ -505,7 +505,9 @@ describe('musicman ui', () => {
       const page = await fetch(`${base}/`);
       expect(page.status).to.equal(200);
       expect(page.headers.get('content-type')).to.include('text/html');
-      expect(await page.text()).to.include('<script type="module" src="/app.js">');
+      expect(await page.text()).to.include('<script type="module" src="/library/main.js">');
+      const spotify = await fetch(`${base}/spotify.html`);
+      expect(await spotify.text()).to.include('<script type="module" src="/app.js">');
       expect((await fetch(`${base}/app.js`)).headers.get('content-type')).to.include(
         'text/javascript'
       );

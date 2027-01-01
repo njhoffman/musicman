@@ -28,7 +28,7 @@ musicman charts gb                          # a country's top tracks, those in t
 musicman recommend mood:Mellow rating:4.5   # songs like these, added to the Spotify playlist Recommended
 musicman discography Radiohead --fzf        # albums the library lacks, picked ones downloaded
 musicman artists pictures Radiohead          # portraits and backgrounds of an artist, for sleeve and backdrop
-musicman ui                                 # the management page at http://127.0.0.1:6660/ (below)
+musicman ui                                 # the web page at http://127.0.0.1:6660/ (below)
 musicman scrobble                           # whether plays go to Last.fm, and the last ones
 musicman report                             # the week: rated, imported, tags, plays, Spotify, what waits
 musicman --help                             # the commands, filters and examples (or man musicman)
@@ -216,7 +216,11 @@ Spotify with their files kept, and live copies are matched to their own tracks; 
 for `musicman undo`. [docs/08-check.md](docs/08-check.md)
 lists the checks and repairs.
 
-`musicman ui` serves a management page on 127.0.0.1 (`ui.port`, 6660) until ctrl-c. It lists the Spotify
+`musicman ui` serves a web page on 127.0.0.1 (`ui.port`, 6660); the `musicman-ui` service keeps it running. It opens on
+the library: albums, artists with their pictures, and songs with the filters of `musicman search`
+([docs/17-web-interface.md](docs/17-web-interface.md)).
+
+Its Spotify page (`/spotify.html`) lists the Spotify
 matches waiting for review, accepted in review, and rejected; picking a song shows the local file and the
 Spotify track side by side with their differences marked, plays both (the file in the page, the track in
 Spotify's embedded player, full length when the browser is logged in to Spotify, full length in the page
@@ -263,6 +267,7 @@ Configuration: defaults in `common/config/defaultConfig.yml`, your overrides in 
 | Missing albums             | [docs/14-discography.md](docs/14-discography.md)                   |
 | Scrobbling to Last.fm      | [docs/15-scrobble.md](docs/15-scrobble.md)                         |
 | Artist pictures            | [docs/16-artist-pictures.md](docs/16-artist-pictures.md)           |
+| Web interface              | [docs/17-web-interface.md](docs/17-web-interface.md)               |
 | Changes by version         | [CHANGELOG.md](CHANGELOG.md)                                       |
 | Known issues and plans     | [TODO.md](TODO.md)                                                 |
 

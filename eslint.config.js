@@ -5,7 +5,13 @@ const globals = require('globals');
 
 module.exports = [
   {
-    ignores: ['**/node_modules/**', 'cli/test/data/**', 'cli/reports/**', '**/coverage/**']
+    ignores: [
+      '**/node_modules/**',
+      'cli/test/data/**',
+      'cli/reports/**',
+      '**/coverage/**',
+      'cli/lib/ui/public/vendor/**'
+    ]
   },
   js.configs.recommended,
   n.configs['flat/recommended-script'],

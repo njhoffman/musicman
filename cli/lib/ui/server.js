@@ -3,12 +3,14 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
-const { pipeline } = require('stream');
-
 const { candidateOf, looseQuery, matchSimilarity, searchQuery } = require('../spotify/match.js');
 const { addToManifest, downloadStatus } = require('../sync/pull.js');
 const { searchTracks, songFields } = require('../sync/match.js');
 const { runningRuns, runsDirectory } = require('../utils/runs.js');
+const { HttpError, sendFile } = require('./http.js');
+const { imageService } = require('./images.js');
+const { libraryService } = require('./library.js');
+const { libraryRoutes } = require('./libraryRoutes.js');
 const { smartRoutes } = require('./smart.js');
 const { downloadJobs, importJobs } = require('./download.js');
 const {
@@ -37,13 +39,6 @@ const contentTypes = {
   '.wav': 'audio/wav'
 };
 
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
 // API answers are never cached: they change with the library, and one carries an access token
 const sendJson = (res, status, body) => {
   res.writeHead(status, {
@@ -71,18 +66,6 @@ const readBody = req =>
       }
     });
     req.on('error', reject);
-  });
-
-// answers with a file, or a part of it ({ start, end }); rejects when it cannot be opened, and closes it
-// when the browser hangs up
-const sendFile = (res, file, status, headers, range = {}) =>
-  new Promise((resolve, reject) => {
-    const stream = fs.createReadStream(file, range);
-    stream.once('error', reject);
-    stream.once('open', () => {
-      res.writeHead(status, headers);
-      pipeline(stream, res, () => resolve());
-    });
   });
 
 // a file of the page, never outside the public directory
@@ -243,7 +226,9 @@ const createHandler = ({
   downloads = downloadJobs({ config, running }),
   imports = importJobs({ config, running }),
   // the smart playlists (smart/service.js), null to leave their page without data
-  smart = null
+  smart = null,
+  library = libraryService({ db, config }),
+  images = imageService()
 }) => {
   const baseDirectory = path.resolve(config.mpd.baseDirectory);
 
@@ -309,6 +294,7 @@ const createHandler = ({
   };
 
   const routes = [
+    ...libraryRoutes({ db, baseDirectory, library, images }),
     ...(smart
       ? smartRoutes({ service: smart, readBody, invalid: message => new HttpError(400, message) })
       : []),

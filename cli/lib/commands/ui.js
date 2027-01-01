@@ -11,6 +11,8 @@ const { syncPlan } = require('../sync/plan.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { ignorePlaylistId, playlistTargets, songTargets } = require('../sync/targets.js');
 const { reviewActions } = require('../ui/actions.js');
+const { pruneThumbs } = require('../ui/images.js');
+const { libraryService } = require('../ui/library.js');
 const { smartService } = require('../smart/service.js');
 const { createHandler, startServer } = require('../ui/server.js');
 const logger = require('../utils/logger.js');
@@ -28,10 +30,11 @@ const untilSignal = (signals = ['SIGINT', 'SIGTERM', 'SIGHUP']) =>
   });
 
 /**
- * ui: serves the management page on 127.0.0.1 (ui.port) until ctrl-c: the Spotify matches waiting for
+ * ui: serves the page on 127.0.0.1 (ui.port) until ctrl-c (the musicman-ui service runs it too): the
+ * library to browse (songs, albums, artists), the smart playlists, and Spotify: the matches waiting for
  * review, accepted, and rejected, with both versions to play and compare and accept or reject, and what
- * the last sync found to transfer between Spotify and the library. Accepting fetches Spotify fields
- * with the app credentials; without them the id alone is written.
+ * the last sync found to transfer between Spotify and the library. Accepting fetches Spotify fields with
+ * the app credentials; without them the id alone is written.
  */
 const uiCommand = async ({
   config,
@@ -68,8 +71,10 @@ const uiCommand = async ({
   const db = openLibrary(config);
   const userClient = lazyUserClient(config, env);
   const actions = reviewActions({ db, config, getClient });
+  const library = libraryService({ db, config });
   const handler = createHandler({
     db,
+    library,
     config,
     actions,
     getClient,
@@ -109,11 +114,25 @@ const uiCommand = async ({
     server = await startServer(handler, { port });
   } catch (err) {
     db.close();
-    throw new Error(err.code === 'EADDRINUSE' ? `Port ${port} is in use (ui.port)` : err.message, {
-      cause: err
-    });
+    throw new Error(
+      err.code === 'EADDRINUSE'
+        ? `Port ${port} is in use (ui.port): http://127.0.0.1:${port}/ may be the musicman-ui service`
+        : err.message,
+      {
+        cause: err
+      }
+    );
   }
   logger.info(`musicman ui at http://127.0.0.1:${port}/ (ctrl-c stops it)`);
+  // the first page need not wait for the library to be read
+  setImmediate(() => {
+    pruneThumbs();
+    try {
+      library.version();
+    } catch (err) {
+      logger.warn(`Could not read the library: ${err.message}`);
+    }
+  });
   await until();
   // close waits for open connections, and a browser keeps its connections open
   const closed = new Promise(resolve => server.close(resolve));

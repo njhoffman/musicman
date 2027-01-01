@@ -134,5 +134,6 @@ module.exports = {
   defaultTarget,
   targetArgs: false,
   findSongs,
+  matchesWords,
   parseTerms
 };

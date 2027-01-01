@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Installs the musicman systemd user units: the musicman-notify service, and the musicman-analyze service
-// and timer (analyze --idle every 15 minutes). `just install` runs it with --enable, which also enables
+// Installs the musicman systemd user units: the musicman-notify service, the musicman-ui service (the page
+// of musicman ui), and the musicman-analyze service and timer (analyze --idle every 15 minutes). `just install` runs it with --enable, which also enables
 // them and restarts the daemon. The units run the installed build
 // ($MUSICMAN_HOME/current, ~/.local/share/musicman/current by default, which every commit publishes),
 // never the repo being worked on, since the daemon opens the library database. The Spotify app
@@ -14,8 +14,11 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const serviceName = 'musicman-notify.service';
+const uiService = 'musicman-ui.service';
 const analyzeService = 'musicman-analyze.service';
 const analyzeTimer = 'musicman-analyze.timer';
+// what the page starts: imports, downloads, the download script's runner
+const uiPrograms = ['beet', 'spotdl', 'yt-dlp', 'uv'];
 const credentialNames = ['SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET', 'SPOTIFY_REDIRECT_URI'];
 
 // where the pieces go, under home (and MUSICMAN_HOME for the builds)
@@ -25,6 +28,7 @@ const paths = ({ home = os.homedir(), env = process.env } = {}) => {
   const units = path.join(configHome, 'systemd', 'user');
   return {
     unitPath: path.join(units, serviceName),
+    uiServicePath: path.join(units, uiService),
     analyzeServicePath: path.join(units, analyzeService),
     analyzeTimerPath: path.join(units, analyzeTimer),
     envFile: path.join(configHome, 'musicman', 'spotify.env'),
@@ -42,6 +46,30 @@ After=mpd.service
 [Service]
 ExecStart=${nodePath} ${daemonPath}
 EnvironmentFile=-${envFile}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+`;
+
+// PATH of a unit that starts other programs: user units do not get the login shell's
+const pathOf = programs =>
+  [...new Set(programs.filter(Boolean).map(program => path.dirname(program)))]
+    .concat('/usr/local/bin:/usr/bin:/bin')
+    .join(':');
+
+// musicman ui on 127.0.0.1, with the programs its buttons start (beets, spotDL) on PATH. KillMode: a
+// download or import started from the page goes on when the service is restarted, as every publish does
+const uiServiceText = ({ nodePath, cliPath, envFile, programs = [] }) => `[Unit]
+Description=musicman page at http://127.0.0.1:6660/ (ui.port)
+After=mpd.service
+
+[Service]
+ExecStart=${nodePath} ${cliPath} ui
+Environment=PATH=${pathOf([...programs, nodePath])}
+EnvironmentFile=-${envFile}
+KillMode=process
 Restart=on-failure
 RestartSec=5
 
@@ -134,10 +162,15 @@ const install = ({
   run = execFileSync,
   log = console.log
 } = {}) => {
-  const { unitPath, analyzeServicePath, analyzeTimerPath, envFile, daemonPath, cliPath } = paths({
-    home,
-    env
-  });
+  const {
+    unitPath,
+    uiServicePath,
+    analyzeServicePath,
+    analyzeTimerPath,
+    envFile,
+    daemonPath,
+    cliPath
+  } = paths({ home, env });
   if (!fs.existsSync(daemonPath)) {
     throw new Error(
       `No installed build at ${daemonPath}: commit (the post-commit hook publishes one) or run scripts/publish-local.sh`
@@ -165,18 +198,29 @@ const install = ({
   }
   fs.mkdirSync(path.dirname(unitPath), { recursive: true });
   fs.writeFileSync(unitPath, unitText({ nodePath, daemonPath, envFile }));
+  fs.writeFileSync(
+    uiServicePath,
+    uiServiceText({
+      nodePath,
+      cliPath,
+      envFile,
+      programs: uiPrograms.map(name => onPath(name, env))
+    })
+  );
   fs.writeFileSync(analyzeServicePath, analyzeServiceText({ nodePath, cliPath, uvPath }));
   fs.writeFileSync(analyzeTimerPath, analyzeTimerText());
   run('systemctl', ['--user', 'daemon-reload']);
-  log(`Installed ${unitPath}, running ${daemonPath}, and ${analyzeTimer}`);
+  log(`Installed ${unitPath}, running ${daemonPath}, ${uiService}, and ${analyzeTimer}`);
   if (enable) {
     run('systemctl', ['--user', 'enable', serviceName]);
     run('systemctl', ['--user', 'restart', serviceName]);
+    run('systemctl', ['--user', 'enable', uiService]);
+    run('systemctl', ['--user', 'restart', uiService]);
     run('systemctl', ['--user', 'enable', '--now', analyzeTimer]);
-    log(`${serviceName} enabled and restarted, ${analyzeTimer} enabled`);
+    log(`${serviceName} and ${uiService} enabled and restarted, ${analyzeTimer} enabled`);
   } else {
     log(
-      `Start with: systemctl --user enable --now ${serviceName} ${analyzeTimer} (or restart the daemon)`
+      `Start with: systemctl --user enable --now ${serviceName} ${uiService} ${analyzeTimer} (or restart the daemon)`
     );
   }
 };
@@ -198,5 +242,6 @@ module.exports = {
   onPath,
   paths,
   stableNode,
+  uiServiceText,
   unitText
 };

@@ -1,0 +1,621 @@
+/* the library pages: the artwork brings the color, the page around it stays the slate of style.css */
+
+.library {
+  --gap: 1.25rem;
+  --bar: #55708d;
+}
+
+.library > #app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.library > #app > header {
+  flex-wrap: wrap;
+}
+
+.library > #app > header nav + nav {
+  margin-left: auto;
+}
+
+.library a {
+  color: var(--accent);
+}
+
+.library nav a {
+  color: var(--dim);
+}
+
+.library nav a[aria-current='page'] {
+  color: var(--text);
+}
+
+.library :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.library .body {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.library main {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 1rem;
+}
+
+/* the songs scroll inside the page, so their filters stay */
+.library .body.fixed {
+  flex: none;
+  height: calc(100vh - 3.5rem);
+  align-items: stretch;
+}
+
+.library .fixed main {
+  overflow: hidden;
+}
+
+.library .empty {
+  padding: 3rem 1rem;
+  color: var(--dim);
+}
+
+.library .empty.error {
+  color: var(--bad);
+}
+
+.library .tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.library .tools label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--dim);
+}
+
+.library .tools [role='status'] {
+  margin-left: auto;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.library input[type='search'],
+.library select {
+  font: inherit;
+  color: var(--text);
+  background: var(--row);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.35rem 0.6rem;
+}
+
+.library input[type='search'] {
+  flex: 0 1 28rem;
+  min-width: 12rem;
+}
+
+/* images keep their place while they load */
+.library .image {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--row);
+  border-radius: 2px;
+}
+
+.library .image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.library .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 1.75rem var(--gap);
+}
+
+.library .card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 10.5rem auto 15.5rem;
+}
+
+.library .card > strong,
+.library .card > span:not(.image, .profile) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library .card > strong {
+  font-weight: 600;
+  margin-top: 0.4rem;
+}
+
+.library .card:hover > strong {
+  text-decoration: underline;
+}
+
+.library .card.artist .image {
+  border-radius: 50%;
+}
+
+.library .card.artist {
+  text-align: center;
+}
+
+/* a bar per song, as high as its rating */
+.library .profile {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 1.5rem;
+  margin-top: 0.3rem;
+}
+
+.library .profile i {
+  flex: 1 1 0;
+  min-width: 1px;
+  max-width: 0.6rem;
+  background: var(--bar);
+}
+
+.library .profile i.high {
+  background: var(--warn);
+}
+
+.library .profile i.unrated {
+  background: var(--line);
+}
+
+.library .rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.library .rating-bar {
+  width: 3rem;
+  height: 0.3rem;
+  background: linear-gradient(
+    to right,
+    var(--warn) calc(var(--rating) * 20%),
+    var(--line) calc(var(--rating) * 20%)
+  );
+}
+
+.library .rating.none {
+  color: var(--dim);
+}
+
+/* songs */
+
+.library .songs {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 12rem minmax(0, 1fr);
+  column-gap: var(--gap);
+  height: 100%;
+}
+
+.library .songs .tools {
+  grid-column: 1 / -1;
+}
+
+.library .facets {
+  overflow-y: auto;
+  padding-right: 0.5rem;
+}
+
+.library .facets h2 {
+  font-size: 1rem;
+  margin: 0 0 0.25rem;
+}
+
+.library .facets h2::first-letter,
+.library .fields dt::first-letter {
+  text-transform: uppercase;
+}
+
+.library .facets ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.library .facets section {
+  margin-bottom: 1.25rem;
+}
+
+.library .facets button,
+.library .heads button,
+.library .tracks .title,
+.library .close {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.library .facets li button {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.15rem 0.5rem;
+  border-radius: 3px;
+}
+
+.library .facets li button:hover {
+  background: var(--row-hover);
+}
+
+.library .facets li button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.library .facets button:focus-visible,
+.library .row:focus-visible {
+  outline-offset: -2px;
+}
+
+.library .facets .count {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.library .facets .more {
+  padding: 0.15rem 0.5rem;
+  color: var(--accent);
+}
+
+.library .list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.library .heads,
+.library .row {
+  display: grid;
+  grid-template-columns:
+    minmax(8rem, 3fr) minmax(6rem, 2fr) minmax(6rem, 2fr)
+    3rem 6.5rem 6rem 3.5rem;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* the cover of a row stands before its title; the scrollbar's width keeps the columns in line */
+.library .heads {
+  padding: 0 0.5rem 0.3rem 3.75rem;
+  border-bottom: 1px solid var(--line);
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  scrollbar-color: transparent transparent;
+  flex: none;
+}
+
+.library .heads button {
+  color: var(--dim);
+  padding: 0;
+}
+
+.library .heads button[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.library .heads .up::after {
+  content: ' \25b4' / '';
+}
+
+.library .heads .down::after {
+  content: ' \25be' / '';
+}
+
+.library .heads button:last-child,
+.library .length {
+  text-align: right;
+}
+
+.library .rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: scroll;
+}
+
+.library .rows > div {
+  position: relative;
+}
+
+.library .row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 48px;
+  padding: 0 0.5rem 0 3.75rem;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--panel);
+  cursor: pointer;
+}
+
+.library .row > span:not(.image) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library .row .image {
+  position: absolute;
+  left: 0.5rem;
+  top: 4px;
+  width: 40px;
+}
+
+.library .row:hover {
+  background: var(--row-hover);
+}
+
+.library .row.selected,
+.library .tracks tr.selected {
+  background: var(--row);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* an album or an artist */
+
+.library article {
+  max-width: 80rem;
+}
+
+.library article h1 {
+  color: var(--text);
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.library article h2 {
+  font-size: 1.25rem;
+  margin: 2rem 0 0.75rem;
+}
+
+.library article > header {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+  padding: 0;
+  position: relative;
+  z-index: 0;
+  border: 0;
+  background: none;
+}
+
+.library .album > header .large {
+  width: clamp(9rem, 24vw, 18rem);
+}
+
+.library .by {
+  font-size: 1.15rem;
+  margin: 0.5rem 0;
+}
+
+.library .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+  color: var(--dim);
+}
+
+.library .artist-page > header.pictured {
+  aspect-ratio: 16 / 7;
+  max-height: 60vh;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.library .artist-page > header > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+/* the name stays readable on any picture */
+.library .artist-page > header.pictured > div {
+  position: relative;
+  width: 100%;
+  padding: 5rem 1.5rem 1.25rem;
+  background: linear-gradient(to top, rgb(22 24 29 / 92%), transparent);
+}
+
+.library .artist-page > header p {
+  margin: 0.4rem 0 0;
+}
+
+.library .tracks tbody tr {
+  cursor: default;
+}
+
+.library .tracks th {
+  position: static;
+}
+
+.library .tracks td {
+  vertical-align: middle;
+}
+
+.library .tracks .number {
+  width: 3rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.library .tracks .title {
+  padding: 0;
+}
+
+.library .tracks .title:hover {
+  text-decoration: underline;
+}
+
+.library .pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.library .pictures a {
+  width: 9rem;
+}
+
+.library .pictures a.background {
+  width: 16rem;
+}
+
+.library .pictures a.background .image {
+  aspect-ratio: 16 / 9;
+}
+
+/* a song */
+
+.library .panel {
+  flex: none;
+  width: 22rem;
+  position: sticky;
+  top: 3.5rem;
+  height: calc(100vh - 3.5rem);
+  overflow-y: auto;
+  padding: 1rem;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.library .panel h2 {
+  font-size: 1.35rem;
+  line-height: 1.2;
+  margin: 1rem 0 0.25rem;
+}
+
+.library .panel p {
+  margin: 0.25rem 0;
+}
+
+.library .panel .facts {
+  margin: 0.75rem 0;
+}
+
+.library .close {
+  display: block;
+  margin: 0 0 0.75rem auto;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.library .panel audio {
+  width: 100%;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.library .fields {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0.5rem 0;
+}
+
+.library .fields dt,
+.library .path {
+  color: var(--dim);
+}
+
+.library .fields dd {
+  margin: 0;
+}
+
+.library .panel .path {
+  margin-top: 1rem;
+  font-size: 0.9em;
+}
+
+@media (max-width: 60rem) {
+  .library .panel {
+    position: fixed;
+    inset: 0 0 0 auto;
+    top: 0;
+    height: auto;
+    width: min(24rem, 100vw);
+    z-index: 2;
+  }
+
+  .library .heads,
+  .library .row {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 6.5rem;
+  }
+
+  /* title, artist and rating are left */
+  .library .heads button:not(:nth-child(1), :nth-child(2), :nth-child(5)),
+  .library .row > span:nth-child(n + 4):not(:nth-child(6)),
+  .library .tracks .tags {
+    display: none;
+  }
+}
+
+@media (max-width: 44rem) {
+  .library .songs {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .library .facets {
+    display: flex;
+    gap: 1rem;
+    overflow: auto hidden;
+    max-height: 9rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .library .facets section {
+    flex: 0 0 10rem;
+    max-height: 9rem;
+    overflow-y: auto;
+  }
+
+  .library .album > header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

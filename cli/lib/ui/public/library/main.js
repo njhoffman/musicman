@@ -1,0 +1,144 @@
+// the library pages: albums, artists and songs, by the part of the address after #
+import { html, render, useEffect, useRef, useState } from '../vendor/htm-preact.js';
+import { api } from '../dom.js';
+import { AlbumPage, AlbumsPage } from './albums.js';
+import { ArtistPage, ArtistsPage } from './artists.js';
+import { href, parseHash } from './format.js';
+import { Note } from './parts.js';
+import { SongPanel } from './song.js';
+import { SongsPage } from './songs.js';
+
+// how often a visible page asks whether the library changed
+const pollMs = 15000;
+
+const pages = [
+  { page: 'albums', label: 'Albums', List: AlbumsPage, One: AlbumPage },
+  { page: 'artists', label: 'Artists', List: ArtistsPage, One: ArtistPage },
+  { page: 'songs', label: 'Songs', List: SongsPage }
+];
+
+const useHash = () => {
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const onChange = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', onChange);
+    return () => window.removeEventListener('hashchange', onChange);
+  }, []);
+  // typing a search changes the address in place: going back leaves the page, not a letter
+  const replace = next => {
+    window.history.replaceState(null, '', next);
+    setHash(next);
+  };
+  return [hash, replace];
+};
+
+// a number that goes up when the library changed since the page was opened
+const useVersion = () => {
+  const [version, setVersion] = useState(0);
+  const seen = useRef(null);
+  useEffect(() => {
+    const ask = async () => {
+      if (document.visibilityState === 'hidden') {
+        return;
+      }
+      try {
+        const answer = await api('/api/library/version');
+        if (seen.current !== null && seen.current !== answer.version) {
+          setVersion(count => count + 1);
+        }
+        seen.current = answer.version;
+      } catch {
+        // the pages show what they have until the server is back
+      }
+    };
+    ask();
+    const timer = setInterval(ask, pollMs);
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', ask);
+    };
+  }, []);
+  return version;
+};
+
+const App = () => {
+  const [hash, replace] = useHash();
+  const version = useVersion();
+  const [song, setSong] = useState(null);
+  const { page, key, params } = parseHash(hash);
+  const current = pages.find(entry => entry.page === page);
+
+  useEffect(() => {
+    setSong(null);
+    window.scrollTo(0, 0);
+    document.title = `${current ? current.label : 'Not found'} - musicman`;
+  }, [page, key]);
+
+  useEffect(() => {
+    const onKey = event => {
+      if (event.key === '/' && !event.target.closest('input, select, textarea')) {
+        const search = document.getElementById('search');
+        if (search) {
+          event.preventDefault();
+          search.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const shared = { version, selected: song, onOpen: id => setSong(id === song ? null : id) };
+  const View = current && (key ? current.One : current.List);
+  return html`<header>
+      <h1>musicman</h1>
+      <nav aria-label="Library">
+        ${pages.map(
+          entry =>
+            html`<a
+              key=${entry.page}
+              href=${href(entry.page)}
+              aria-current=${entry.page === page ? 'page' : null}
+              >${entry.label}</a
+            >`
+        )}
+      </nav>
+      <nav aria-label="Pages">
+        <a href="/smart.html">Smart playlists</a>
+        <a href="/spotify.html">Spotify</a>
+      </nav>
+    </header>
+    <div class="body ${page === 'songs' ? 'fixed' : ''}">
+      <main>
+        ${
+          View
+            ? html`<${View}
+                key=${`${page}/${key}`}
+                ...${shared}
+                id=${key}
+                params=${params}
+                onParams=${next => replace(href(page, null, next))}
+              />`
+            : html`<${Note}>
+                There is no such page. <a href=${href('albums')}>Go to the albums</a>
+              <//>`
+        }
+      </main>
+      ${
+        song !== null &&
+        html`<${SongPanel}
+          key="panel"
+          id=${song}
+          version=${version}
+          onClose=${() => setSong(null)}
+        />`
+      }
+    </div>`;
+};
+
+const root = document.getElementById('app');
+render(html`<${App} />`, root);
+
+// for the tests: takes the page down with its timers
+export const unmount = () => render(null, root);

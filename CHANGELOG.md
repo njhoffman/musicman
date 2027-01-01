@@ -6,6 +6,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Browse the library in `musicman ui`: albums with a bar per song showing its rating, artists with their pictures, and
+  all songs with the filters of `musicman search` (`mood:Chill rating:4.5`) and counts to click. A song opens beside the
+  list with its cover, every tag, and a player to listen in the browser. Nothing can be edited there yet
+  (`docs/17-web-interface.md` has the plan).
+- The `musicman-ui` service keeps the page running at `http://127.0.0.1:6660/`; `just install` sets it up, and each new
+  build restarts it.
+
+### Changed
+
+- `http://127.0.0.1:6660/` opens the library; the Spotify review and transfer lists moved to `/spotify.html`.
+
 ## [1.169.2] - 2027-01-01
 
 ### Fixed

@@ -72,6 +72,36 @@ describe('publish-local.sh', () => {
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
+  it('should restart the services that run on the new build, and leave stopped ones alone', () => {
+    const calls = path.join(root, 'calls');
+    fs.writeFileSync(
+      path.join(root, 'bin', 'systemctl'),
+      `#!/bin/sh\n[ "$2" = is-active ] && { [ "$3" = "$STOPPED" ] && echo inactive || echo active; exit 0; }\necho "$2 $3" >>"${calls}"\n`,
+      { mode: 0o755 }
+    );
+    const restarts = () =>
+      fs.existsSync(calls)
+        ? fs
+            .readFileSync(calls, 'utf8')
+            .split('\n')
+            .filter(line => line.startsWith('restart '))
+        : [];
+    env = { ...env, MUSICMAN_RESTART_DAEMON: '1', MUSICMAN_RESTART_DELAY: '0' };
+    commit('one');
+    publish();
+    assert.deepEqual(restarts(), [
+      'restart musicman-notify.service',
+      'restart musicman-ui.service'
+    ]);
+    // the same build again restarts nothing
+    publish();
+    assert.equal(restarts().length, 2);
+    env = { ...env, STOPPED: 'musicman-ui.service' };
+    commit('two');
+    publish();
+    assert.deepEqual(restarts().slice(2), ['restart musicman-notify.service']);
+  });
+
   it('should publish the newest commit, whichever publish ends last', async () => {
     commit('one');
     const run = () =>

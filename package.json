@@ -8,8 +8,8 @@
     "test": "pnpm --filter musicman-cli test && node --test 'scripts/*.test.js'",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write \"cli/lib/**/*.js\" \"cli/test/**/*.js\" \"cli/scripts/**/*.js\" \"common/config/**/*.js\" \"common/mpd/**/*.js\" eslint.config.js \"scripts/**/*.js\" \"!cli/test/data/**\"",
-    "format:check": "prettier --check \"cli/lib/**/*.js\" \"cli/test/**/*.js\" \"cli/scripts/**/*.js\" \"common/config/**/*.js\" \"common/mpd/**/*.js\" eslint.config.js \"scripts/**/*.js\" \"!cli/test/data/**\"",
+    "format": "prettier --write \"cli/lib/**/*.js\" \"cli/test/**/*.js\" \"cli/scripts/**/*.js\" \"common/config/**/*.js\" \"common/mpd/**/*.js\" eslint.config.js \"scripts/**/*.js\" \"!cli/test/data/**\" \"!cli/lib/ui/public/vendor/**\"",
+    "format:check": "prettier --check \"cli/lib/**/*.js\" \"cli/test/**/*.js\" \"cli/scripts/**/*.js\" \"common/config/**/*.js\" \"common/mpd/**/*.js\" eslint.config.js \"scripts/**/*.js\" \"!cli/test/data/**\" \"!cli/lib/ui/public/vendor/**\"",
     "prepare": "husky",
     "publish:local": "scripts/publish-local.sh"
   },

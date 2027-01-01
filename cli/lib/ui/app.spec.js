@@ -216,7 +216,7 @@ describe('musicman ui page', () => {
         running: []
       }
     };
-    dom = new JSDOM(fs.readFileSync(path.join(publicDirectory, 'index.html'), 'utf8'), {
+    dom = new JSDOM(fs.readFileSync(path.join(publicDirectory, 'spotify.html'), 'utf8'), {
       url: 'http://127.0.0.1:6660/',
       pretendToBeVisual: true
     });

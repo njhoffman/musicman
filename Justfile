@@ -1,5 +1,5 @@
-# musicman: install publishes a build, runs its notification daemon, and sets up the background
-# analyze timer. The command itself is ~/.shell's scripts/musicman, which runs
+# musicman: install publishes a build, runs its notification daemon and its page, and sets up the
+# background analyze timer. The command itself is ~/.shell's scripts/musicman, which runs
 # ~/.local/share/musicman/current.
 
 home := env_var_or_default("MUSICMAN_HOME", env_var("HOME") / ".local/share/musicman")
@@ -10,7 +10,7 @@ unit := units / "musicman-notify.service"
 default:
     @just --list
 
-# workspace dependencies (pnpm, frozen lock), a build of HEAD as `current` (scripts/publish-local.sh), the musicman-notify unit, enabled and restarted, and the musicman-analyze timer (analyze --idle every 15 minutes), enabled
+# workspace dependencies (pnpm, frozen lock), a build of HEAD as `current` (scripts/publish-local.sh), the musicman-notify and musicman-ui units, enabled and restarted, and the musicman-analyze timer (analyze --idle every 15 minutes), enabled
 install:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -30,6 +30,8 @@ install-check:
     [[ -f "{{ unit }}" ]]
     [[ -f "{{ units }}/musicman-analyze.service" && -f "{{ units }}/musicman-analyze.timer" ]]
     systemctl --user is-enabled --quiet musicman-notify.service
+    [[ -f "{{ units }}/musicman-ui.service" ]]
+    systemctl --user is-enabled --quiet musicman-ui.service
     systemctl --user is-enabled --quiet musicman-analyze.timer
 
 # ~/.shell's test-progress, when installed, runs each step, keeps the run and shows it live

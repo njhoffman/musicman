@@ -78,8 +78,21 @@ describe('notify daemon install', () => {
       ['systemctl', ['--user', 'daemon-reload']],
       ['systemctl', ['--user', 'enable', 'musicman-notify.service']],
       ['systemctl', ['--user', 'restart', 'musicman-notify.service']],
+      ['systemctl', ['--user', 'enable', 'musicman-ui.service']],
+      ['systemctl', ['--user', 'restart', 'musicman-ui.service']],
       ['systemctl', ['--user', 'enable', '--now', 'musicman-analyze.timer']]
     ]);
+  });
+
+  it('should run the page so that what it started survives its restarts', () => {
+    const daemonPath = withBuild();
+    install({ home, env, nodePath: '/opt/node/bin/node', run: () => {}, log: () => {} });
+    const { uiServicePath, cliPath } = paths({ home, env: {} });
+    const unit = fs.readFileSync(uiServicePath, 'utf8');
+    expect(unit).to.include(`ExecStart=/opt/node/bin/node ${cliPath} ui\n`);
+    expect(path.dirname(cliPath)).to.equal(path.dirname(daemonPath));
+    expect(unit).to.include('KillMode=process');
+    expect(unit).to.include('Environment=PATH=/opt/node/bin:/usr/local/bin:/usr/bin:/bin');
   });
 
   it('should leave uv off the PATH it cannot find, and put the units under XDG_CONFIG_HOME', () => {
@@ -115,8 +128,11 @@ describe('notify daemon install', () => {
       run: () => {},
       log: () => {}
     });
-    const { unitPath, analyzeServicePath, analyzeTimerPath } = paths({ home, env: {} });
-    const units = [unitPath, analyzeServicePath, analyzeTimerPath];
+    const { unitPath, uiServicePath, analyzeServicePath, analyzeTimerPath } = paths({
+      home,
+      env: {}
+    });
+    const units = [unitPath, uiServicePath, analyzeServicePath, analyzeTimerPath];
     const result = spawnSync('systemd-analyze', ['--user', 'verify', ...units], {
       encoding: 'utf8'
     });

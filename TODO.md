@@ -61,6 +61,11 @@ Reviewed: 2026-12-29
 
 ## 4. Command line and output
 
+- [ ] **Reading the whole library takes seconds.** (p3) [perf] (added 2027-01-01) `musicman search` with a filter all 7,456
+      songs pass took 15 s (12.5 s of CPU, on a machine at load 14; `rating:5`, 1,707 songs, 5 s). `readStoredMetadata`
+      (`cli/lib/db/read.js`) stats every file and runs one `song_tags` query per song, then every song is parsed.
+      Profile it first; reading the tags of all songs in one query is the likely start. `ui` transfers, smart
+      playlist counts, `view` and `stats` read the same way.
 - [x] **A mistyped path edits the song playing instead.** (p1) [bug] (added 2026-12-29) (done 2026-12-29 22:12) `getTarget`
       (`parser/target.js:14-37`) takes a word as the target only when it exists, else the song MPD plays (edit, view,
       history) or the whole library (playlist); the typo stays an unchecked term. `musicman edit Rated/Jazz/typo.mp3
@@ -343,6 +348,21 @@ The `musicman-notify` service: `cli/lib/notify-daemon.js`, `cli/lib/notify/`.
       `player/players.js:169-175` sends `status` then `currentsong`, each on a new connection: about 8 connections per
       MPD event in the daemon, and at a track change `elapsed`/`duration` can be one song's and `file` the next's
       (wrong scrobble length, bar time). Send both as one command list.
+
+## 20. Web interface
+
+Spec: `docs/17-web-interface.md`.
+
+- [x] **Browse the library in the page.** (p2) [feature] (added 2027-01-01) (done 2027-01-01 09:31) Phase 1: songs with filters and counts, albums,
+      artists, covers and artist pictures in `musicman ui`, read-only, and the page as a user service.
+- [ ] **Edit tags and ratings in the page.** (p2) [feature] (added 2027-01-01) Phase 2: one song or many, a before/after
+      preview for many, each edit one run to undo, the history of a song; paths that change when beets sorts.
+- [ ] **Control the players from the page.** (p2) [feature] (added 2027-01-01) Phase 3: a bar for MPD and Spotify, the
+      queue, play and add songs, albums and searches, going back.
+- [ ] **Playlists in the page.** (p2) [feature] (added 2027-01-01) Phase 4: smart, MPD and Spotify playlists in one section,
+      and hand-made ones to reorder, kept as MPD playlists with an optional copy on Spotify.
+- [ ] **Discover and maintenance in the page.** (p3) [feature] (added 2027-01-01) Phase 5: rating unrated songs, shuffle,
+      recommend, discography, charts; check, sync, report, sort; analyze, youtube, musixmatch and db jobs.
 
 ## Completed
 

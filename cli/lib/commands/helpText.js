@@ -643,9 +643,9 @@ module.exports = {
     seeAlso: ['musicman menu', 'musicman player']
   },
   ui: {
-    description: 'Serve the management page: Spotify review and transfer lists',
+    description: 'Serve the web page: the library, smart playlists and Spotify review',
     details:
-      'Serves http://127.0.0.1:<ui.port>/: play and compare both versions of a Spotify match, and the transfer lists.',
+      'Serves http://127.0.0.1:<ui.port>/: albums, artists and songs with their covers and pictures, the smart playlists, and the Spotify matches and transfer lists. The musicman-ui service keeps it running; this command is for when that is stopped.',
     usage: ['musicman ui'],
     examples: [['musicman ui', 'Start the page and open it in the browser']],
     seeAlso: ['musicman sync']

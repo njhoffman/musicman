@@ -15,7 +15,7 @@ From the repo root (a pnpm workspace: `cli`, `common`):
   uncommitted ones stay under [Unreleased]), commits, tags. Refuses while anything is staged
 - The post-commit hook runs `scripts/publish-local.sh`: every commit is built into
   `~/.local/share/musicman/builds/` and `current` points at it; the `musicman` alias runs that build, and
-  the `musicman-notify` daemon is restarted on it when it runs
+  the `musicman-notify` daemon and the `musicman-ui` page are restarted on it when they run
 
 From `cli/`: `pnpm test:coverage` (c8), `pnpm config:check`,
 `pnpm download` (spotDL, `scripts/spotdl-download.js`), `pnpm daemon:install` (notify daemon service).
@@ -61,7 +61,7 @@ A single spec: `NODE_ENV=test npx mocha --no-config --require ./test/setup.js li
 | `smart/`      | smart playlist presets (`smart.yml`)                                                    |
 | `status/`     | now playing and its Spotify context                                                     |
 | `notify/`     | song change notifications (the `musicman-notify` daemon, `notify-daemon.js`)            |
-| `ui/`         | `musicman ui`: the local management page (`server.js`, `public/`)                       |
+| `ui/`         | `musicman ui`: the local web page (`server.js`, `library.js`, `public/`), docs/17       |
 | `output/`     | table, list, stats, and other formatters; `views.table` and `views.list` configure them |
 | `completion/` | zsh and bash completion; `help.js`, `helpCache.js`, `manpage.js`: `--help`, the manpage |
 | `clients/`    | the MPD connection                                                                      |

@@ -4,8 +4,8 @@
 # alias can run a stable build while the repo is being changed. Run by the post-commit hook after every
 # commit: one at a time, only on master, and current never goes back to an older commit. Given a commit, it
 # is published whatever it is. Keeps the newest $MUSICMAN_KEEP_BUILDS builds (30), and those still running. When current moves to another build, the
-# musicman-notify daemon, which runs current, is restarted if it runs or failed, once a burst of publishes
-# settles ($MUSICMAN_RESTART_DELAY seconds, 5; MUSICMAN_RESTART_DAEMON=0: never). The manpage and the zsh
+# musicman-notify daemon and the musicman-ui page, which run current, are restarted if they run or failed, once a
+# burst of publishes settles ($MUSICMAN_RESTART_DELAY seconds, 5; MUSICMAN_RESTART_DAEMON=0: never). The manpage and the zsh
 # completion of current are put where man and zsh find them.
 #
 #   scripts/publish-local.sh [commit]
@@ -128,22 +128,29 @@ fi
 # the next publish need not wait for the daemon
 exec 9>&-
 
-# the daemon keeps running the build it started with: restart it on the new one, when it runs (or failed;
-# a daemon stopped by hand is left alone). Several commits in a row publish one build each within seconds,
-# and a restart per build trips systemd's start limit, so after a pause only the build still current
-# restarts it, after clearing a failed state.
-daemon_state() { systemctl --user is-active musicman-notify.service 2>/dev/null || true; }
-if [[ "${MUSICMAN_RESTART_DAEMON:-1}" != 0 && "$previous" != "$(readlink -f "$target")" ]] &&
-  [[ "$(daemon_state)" =~ ^(active|activating|failed)$ ]]; then
+# the services (the notify daemon, the page) keep running the build they started with: restart them on the new
+# one, when they run (or failed; one stopped by hand is left alone). Several commits in a row publish one
+# build each within seconds, and a restart per build trips systemd's start limit, so after a pause only the
+# build still current restarts them, after clearing a failed state.
+state_of() { systemctl --user is-active "$1" 2>/dev/null || true; }
+running=()
+if [[ "${MUSICMAN_RESTART_DAEMON:-1}" != 0 && "$previous" != "$(readlink -f "$target")" ]]; then
+  for service in musicman-notify musicman-ui; do
+    [[ "$(state_of "$service.service")" =~ ^(active|activating|failed)$ ]] && running+=("$service")
+  done
+fi
+if [[ ${#running[@]} -gt 0 ]]; then
   sleep "${MUSICMAN_RESTART_DELAY:-5}"
-  if [[ "$(readlink -f "$root/current")" == "$(readlink -f "$target")" ]]; then
-    systemctl --user reset-failed musicman-notify.service 2>/dev/null || true
-    if systemctl --user restart musicman-notify.service 2>/dev/null; then
-      echo "restarted musicman-notify on $id"
-    else
-      echo "could not restart musicman-notify, restart it by hand" >&2
+  for service in "${running[@]}"; do
+    if [[ "$(readlink -f "$root/current")" != "$(readlink -f "$target")" ]]; then
+      echo "$service left to the newer build"
+      continue
     fi
-  else
-    echo "musicman-notify left to the newer build"
-  fi
+    systemctl --user reset-failed "$service.service" 2>/dev/null || true
+    if systemctl --user restart "$service.service" 2>/dev/null; then
+      echo "restarted $service on $id"
+    else
+      echo "could not restart $service, restart it by hand" >&2
+    fi
+  done
 fi

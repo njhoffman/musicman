@@ -1,0 +1,446 @@
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const { JSDOM } = require('jsdom');
+const { expect } = require('chai');
+
+const { saveArtist, savePicture, setBanned } = require('../artists/store.js');
+const { openDatabase } = require('../db/database.js');
+const { imageService, magickResize } = require('./images.js');
+const { libraryService, splitTerms } = require('./library.js');
+const { createHandler, startServer } = require('./server.js');
+
+const publicDirectory = path.join(__dirname, 'public');
+const mbid = '11111111-2222-3333-4444-555555555555';
+// a PNG of one pixel
+const png = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64'
+);
+
+describe('musicman ui library', () => {
+  let directory;
+  let config;
+  let db;
+  let library;
+  let ids;
+
+  const addSong = (file, { rating = null, duration = 100, ...frames }) => {
+    const { lastInsertRowid } = db
+      .prepare('INSERT INTO songs (path, mtime, size, duration, rating) VALUES (?, 1, 1, ?, ?)')
+      .run(file, duration, rating);
+    const id = Number(lastInsertRowid);
+    Object.entries(frames).forEach(([frame, values]) =>
+      []
+        .concat(values)
+        .forEach(value =>
+          db
+            .prepare('INSERT INTO song_tags (song_id, frame_id, value) VALUES (?, ?, ?)')
+            .run(id, frame, value)
+        )
+    );
+    return id;
+  };
+
+  beforeEach(() => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-library-'));
+    const beetsConfig = path.join(directory, 'beets.yaml');
+    fs.writeFileSync(
+      beetsConfig,
+      'paths:\n  "grouping:Rock.Artists": Artists/$albumartist/$year - $album/$track - $title\n  singleton: Singles/$artist - $title\n'
+    );
+    config = {
+      mpd: { baseDirectory: directory },
+      rating: { tag: 'POPM', max: 5 },
+      sync: { beetsConfig },
+      menu: { tagFields: ['mood'] },
+      library: {
+        tags: [
+          { id: 'TPE1', name: 'artist' },
+          { id: 'TIT2', name: 'title' },
+          { id: 'TALB', name: 'album' },
+          { id: 'TPE2', name: 'album_artist' },
+          { id: 'TYER', name: 'year' },
+          { id: 'TCON', name: 'genre' },
+          { id: 'TXXX.Mood', name: 'mood', multi: true }
+        ]
+      }
+    };
+    db = openDatabase(':memory:');
+    const album = {
+      TPE1: 'Low',
+      TPE2: 'Low',
+      TALB: 'Secret Name',
+      TYER: '1999',
+      'TXXX.MusicBrainz Artist Id': mbid
+    };
+    ids = {
+      second: addSong('Artists/Low/1999 - Secret Name/2 - Soon.mp3', {
+        ...album,
+        TIT2: 'Soon',
+        TRCK: '2/12',
+        rating: 4.5,
+        'TXXX.Mood': ['Calm', 'Deep Focus']
+      }),
+      tenth: addSong('Artists/Low/1999 - Secret Name/10 - Home.mp3', {
+        ...album,
+        TIT2: 'Home',
+        TRCK: '10/12',
+        'TXXX.Mood': 'Calm'
+      }),
+      single: addSong('Singles/Beck - Loser.mp3', {
+        TPE1: 'Beck',
+        TIT2: 'Loser',
+        TALB: 'Mellow Gold',
+        TCON: 'Rock',
+        rating: 3
+      })
+    };
+    library = libraryService({ db, config });
+  });
+
+  afterEach(() => {
+    db.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  const titles = query => library.songs(query).map(({ title }) => title);
+
+  describe('service', () => {
+    it('should split a query as the shell does', () => {
+      expect(splitTerms('mood:"Deep Focus"  rating:4 two words')).to.deep.equal([
+        'mood:Deep Focus',
+        'rating:4',
+        'two',
+        'words'
+      ]);
+      expect(splitTerms('')).to.deep.equal([]);
+      expect(splitTerms('mood:"Deep Fo')).to.deep.equal(['mood:Deep Fo']);
+    });
+
+    it('should find songs with the filters and words of musicman search', () => {
+      expect(titles('')).to.have.members(['Soon', 'Home', 'Loser']);
+      expect(titles('mood:"deep focus"')).to.deep.equal(['Soon']);
+      expect(titles('mood:Calm ~rating:4')).to.deep.equal(['Home']);
+      expect(titles('beck los')).to.deep.equal(['Loser']);
+      expect(titles('nothing')).to.deep.equal([]);
+    });
+
+    it('should count values with terms that find as many songs', () => {
+      const { rating, mood } = library.facets('');
+      expect(mood).to.deep.equal([
+        { value: 'Calm', count: 2, term: 'mood:Calm' },
+        { value: 'Deep Focus', count: 1, term: 'mood:"Deep Focus"' }
+      ]);
+      expect(rating.map(({ value }) => value)).to.deep.equal(['4.5', '3.0', 'Unrated']);
+      [...rating, ...mood].forEach(({ term, count }) =>
+        expect(library.songs(term), term).to.have.lengthOf(count)
+      );
+    });
+
+    it('should count every rating beside the one picked, and the tags within it', () => {
+      const { rating, mood } = library.facets('rating:4.5-4.5');
+      expect(rating).to.have.lengthOf(3);
+      expect(mood.map(({ count }) => count)).to.deep.equal([1, 1]);
+    });
+
+    it('should group albums, in track order, and tell singles from them', () => {
+      const albums = library.albums();
+      expect(albums.map(({ name, single }) => [name, single])).to.have.deep.members([
+        ['Secret Name', false],
+        ['Mellow Gold', true]
+      ]);
+      const { key } = albums.find(({ single }) => !single);
+      const album = library.album(key);
+      expect(album).to.include({ artist: 'Low', year: '1999', rating: 4.5, songs: 2 });
+      expect(album.ratings).to.deep.equal([4.5, null]);
+      expect(album.tracks.map(({ title, number }) => [title, number])).to.deep.equal([
+        ['Soon', 2],
+        ['Home', 10]
+      ]);
+      expect(library.artist(album.artistKey).name).to.equal('Low');
+      expect(() => library.album('0000000000000000')).to.throw(/not in the library/);
+    });
+
+    it('should give an artist its pictures, banned ones left out', () => {
+      const { id } = saveArtist(db, { name: 'Low', mbid, inLibrary: true });
+      ['a', 'b'].forEach(origin =>
+        savePicture(db, id, { kind: 'portrait', source: 'manual', origin, file: origin })
+      );
+      const artist = library.artists().find(({ name }) => name === 'Low');
+      expect(artist).to.include({ songs: 2, albums: 1, picture: 1 });
+      setBanned(db, [1], true);
+      expect(library.artist(artist.key).pictures.map(picture => picture.id)).to.deep.equal([2]);
+    });
+
+    it('should tell everything of a song, and refuse one that is gone', () => {
+      const song = library.song(ids.second);
+      expect(song.fields).to.deep.include({ name: 'mood', multi: true, value: 'Calm,Deep Focus' });
+      expect(song.path).to.equal('Artists/Low/1999 - Secret Name/2 - Soon.mp3');
+      expect(() => library.song(999)).to.throw(/No song 999/);
+    });
+
+    it('should see changed, added, removed and excluded songs, and keep its version otherwise', () => {
+      const before = library.version();
+      db.exec("INSERT INTO meta (key, value) VALUES ('other', '1')");
+      expect(library.version()).to.equal(before);
+
+      db.prepare("UPDATE song_tags SET value = 'Later' WHERE value = 'Soon'").run();
+      db.prepare('UPDATE songs SET mtime = 2 WHERE id = ?').run(ids.second);
+      expect(titles('')).to.have.members(['Later', 'Home', 'Loser']);
+      expect(library.version()).not.to.equal(before);
+
+      addSong('Singles/New.mp3', { TPE1: 'New', TIT2: 'Added' });
+      db.prepare('DELETE FROM songs WHERE id = ?').run(ids.tenth);
+      expect(titles('')).to.have.members(['Later', 'Added', 'Loser']);
+
+      db.prepare('INSERT INTO excluded_songs (path) VALUES (?)').run('Singles/New.mp3');
+      expect(titles('')).to.have.members(['Later', 'Loser']);
+    });
+  });
+
+  describe('images', () => {
+    let server;
+    let base;
+    let resized;
+    let thumbs;
+
+    const start = async resize => {
+      thumbs = path.join(directory, 'thumbs');
+      resized = [];
+      const handler = createHandler({
+        db,
+        config,
+        library,
+        images: imageService({
+          directory: thumbs,
+          resize: async (buffer, format, size) => {
+            resized.push([format, size]);
+            return resize();
+          }
+        })
+      });
+      server = await startServer(handler, { port: 0 });
+      base = `http://127.0.0.1:${server.address().port}`;
+    };
+
+    beforeEach(() => {
+      const folder = path.join(directory, 'Singles');
+      fs.mkdirSync(folder);
+      fs.writeFileSync(path.join(folder, 'Beck - Loser.mp3'), '');
+      fs.writeFileSync(path.join(folder, 'cover.png'), png);
+    });
+
+    afterEach(() => {
+      server.closeAllConnections();
+      server.close();
+    });
+
+    it('should make a small copy once, and answer 304 while the file is the same', async () => {
+      await start(async () => Buffer.from('small'));
+      const url = `${base}/api/songs/${ids.single}/cover?size=320`;
+      const answers = await Promise.all([fetch(url), fetch(url)]);
+      expect(await answers[0].text()).to.equal('small');
+      expect(answers[1].headers.get('content-type')).to.equal('image/jpeg');
+      expect(resized).to.deep.equal([['png', 320]]);
+      const etag = answers[0].headers.get('etag');
+      const again = await fetch(url, { headers: { 'If-None-Match': etag } });
+      expect(again.status).to.equal(304);
+    });
+
+    it('should send the original without a size, or when no small copy can be made', async () => {
+      await start(async () => {
+        throw new Error('no magick');
+      });
+      for (const query of ['', '?size=96']) {
+        const answer = await fetch(`${base}/api/songs/${ids.single}/cover${query}`);
+        expect(answer.headers.get('content-type')).to.equal('image/png');
+        expect(Buffer.from(await answer.arrayBuffer()).equals(png)).to.equal(true);
+      }
+    });
+
+    it('should send pictures that are not banned, and refuse other sizes and songs', async () => {
+      await start(async () => Buffer.from('small'));
+      const { id } = saveArtist(db, { name: 'Low', mbid });
+      const file = path.join(directory, 'low.png');
+      fs.writeFileSync(file, png);
+      savePicture(db, id, { kind: 'portrait', source: 'manual', origin: 'x', file });
+      const status = async url => (await fetch(`${base}${url}`)).status;
+      expect(await status('/api/pictures/1')).to.equal(200);
+      expect(await status('/api/pictures/1?size=5000')).to.equal(400);
+      setBanned(db, [1], true);
+      expect(await status('/api/pictures/1')).to.equal(404);
+      expect(await status('/api/songs/999/cover')).to.equal(404);
+      // its file is not there
+      expect(await status(`/api/songs/${ids.tenth}/cover?size=96`)).to.equal(404);
+      expect(await status('/library/main.js')).to.equal(200);
+      expect(await status('/api/library/songs/999')).to.equal(404);
+    });
+
+    it('should make a JPEG with ImageMagick', async function () {
+      await start(async () => Buffer.from(''));
+      let made;
+      try {
+        made = await magickResize(png, 'png', 96);
+      } catch (err) {
+        if (err.code === 'ENOENT') {
+          this.skip();
+        }
+        throw err;
+      }
+      expect(made.readUInt16BE(0)).to.equal(0xffd8);
+    });
+  });
+
+  describe('page', () => {
+    const names = [
+      'window',
+      'document',
+      'Node',
+      'fetch',
+      'requestAnimationFrame',
+      'cancelAnimationFrame'
+    ];
+    let before;
+    let dom;
+    let page;
+    let loaded = 0;
+
+    const until = async (test, what) => {
+      for (let i = 0; i < 200; i += 1) {
+        const found = test();
+        if (found) {
+          return found;
+        }
+        await new Promise(resolve => setTimeout(resolve, 5));
+      }
+      throw new Error(`Never saw ${what}`);
+    };
+    const $ = selector => dom.window.document.querySelector(selector);
+    const all = selector => [...dom.window.document.querySelectorAll(selector)];
+    const go = hash => {
+      dom.window.location.hash = hash;
+    };
+
+    beforeEach(async () => {
+      before = names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+      dom = new JSDOM(fs.readFileSync(path.join(publicDirectory, 'index.html'), 'utf8'), {
+        url: 'http://127.0.0.1:6660/',
+        pretendToBeVisual: true
+      });
+      dom.window.scrollTo = () => {};
+      const answer = url => {
+        const { pathname, searchParams } = new URL(url, 'http://127.0.0.1');
+        const [list, key] = pathname.replace('/api/library/', '').split('/');
+        const query = searchParams.get('q') || '';
+        return {
+          version: () => ({ version: library.version() }),
+          songs: () =>
+            key
+              ? library.song(Number(key))
+              : { songs: library.songs(query), facets: library.facets(query) },
+          albums: () => (key ? library.album(key) : { albums: library.albums() }),
+          artists: () => (key ? library.artist(key) : { artists: library.artists() })
+        }[list]();
+      };
+      const values = {
+        window: dom.window,
+        document: dom.window.document,
+        Node: dom.window.Node,
+        requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+        cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+        fetch: async url => {
+          try {
+            const body = answer(url);
+            return { ok: true, status: 200, json: async () => body };
+          } catch (err) {
+            return { ok: false, status: 404, json: async () => ({ error: err.message }) };
+          }
+        }
+      };
+      Object.entries(values).forEach(([name, value]) =>
+        Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+      );
+      loaded += 1;
+      const url = pathToFileURL(path.join(publicDirectory, 'library', 'main.js')).href;
+      page = await import(`${url}?test=${loaded}`);
+      await until(() => $('.card'), 'an album');
+    });
+
+    afterEach(async () => {
+      page.unmount();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      dom.window.close();
+      before.forEach(([name, descriptor]) => {
+        delete globalThis[name];
+        if (descriptor) {
+          Object.defineProperty(globalThis, name, descriptor);
+        }
+      });
+    });
+
+    it('should open on the albums, singles left out until asked for', async () => {
+      expect(all('.card strong').map(el => el.textContent)).to.deep.equal(['Secret Name']);
+      go('#/albums?singles=1');
+      await until(() => all('.card').length === 2, 'the single');
+    });
+
+    it('should open an album and a song of it, which links to its artist', async () => {
+      $('.card').click();
+      await until(() => $('.tracks .title'), 'the tracks');
+      expect($('h1 ~ .by').textContent.trim()).to.equal('Low');
+      $('.tracks .title').click();
+      await until(() => $('.panel h2'), 'the song');
+      expect($('.panel h2').textContent).to.equal('Soon');
+      expect($('.panel .fields').textContent).to.include('Calm, Deep Focus');
+      $('.panel a').click();
+      await until(() => $('.artist-page'), 'the artist');
+      expect($('.panel')).to.equal(null);
+    });
+
+    it('should filter the songs by a value, and take the filter out again', async () => {
+      go('#/songs');
+      await until(() => all('.row').length === 3, 'the songs');
+      const calm = () => all('.facets button').find(el => el.textContent.startsWith('Calm'));
+      calm().click();
+      await until(() => all('.row').length === 2, 'the calm songs');
+      expect($('#search').value).to.equal('mood:Calm');
+      expect(dom.window.location.hash).to.equal('#/songs?q=mood%3ACalm');
+      await until(() => calm().getAttribute('aria-pressed') === 'true', 'the filter pressed');
+      calm().click();
+      await until(() => all('.row').length === 3, 'all songs again');
+    });
+
+    it('should say so when nothing matches, or an album is gone', async () => {
+      go('#/songs?q=zzz');
+      await until(() => /No songs match/.test($('main').textContent), 'the empty list');
+      go('#/albums/0000000000000000');
+      await until(() => $('[role=alert]'), 'the error');
+      expect($('[role=alert]').textContent).to.include('not in the library');
+    });
+  });
+
+  describe('texts of the page', () => {
+    let format;
+    before(async () => {
+      format = await import(pathToFileURL(path.join(publicDirectory, 'library', 'format.js')).href);
+    });
+
+    it('should add and remove terms, with one rating at most', () => {
+      const { toggleTerm } = format;
+      expect(toggleTerm('low', 'mood:"Deep Focus"')).to.equal('low mood:"Deep Focus"');
+      expect(toggleTerm('low mood:"Deep Focus"', 'mood:"Deep Focus"')).to.equal('low');
+      expect(toggleTerm('rating:4 low', 'rating:5.0-5.0')).to.equal('low rating:5.0-5.0');
+    });
+
+    it('should sort without case, accents and The, rows without a value last', () => {
+      const rows = ['Zero 7', 'The Beatles', null, 'Árstíðir'].map(name => ({ name }));
+      const sorted = descending => format.sortBy(rows, 'name', descending).map(row => row.name);
+      expect(sorted(false)).to.deep.equal(['Árstíðir', 'The Beatles', 'Zero 7', null]);
+      expect(sorted(true)).to.deep.equal(['Zero 7', 'The Beatles', 'Árstíðir', null]);
+      const rated = [{ r: null }, { r: 3 }, { r: 5 }];
+      expect(format.sortBy(rated, 'r', true).map(({ r }) => r)).to.deep.equal([5, 3, null]);
+    });
+  });
+});
