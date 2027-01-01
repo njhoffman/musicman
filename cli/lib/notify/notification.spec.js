@@ -105,7 +105,7 @@ describe('Notify Daemon', () => {
       expect(remote[remote.length - 1]).to.include('<i>not in library</i>');
     });
 
-    it('should show the suggested tags on a line of their own, in their own color', () => {
+    it("should show the suggested tags after the song's, in their own color", () => {
       const suggested = [
         { field: 'mood', value: 'Calm & Low' },
         { field: 'context', value: 'Relax' }
@@ -116,12 +116,13 @@ describe('Notify Daemon', () => {
       };
       const chip = text => `<span foreground="#5fd7c4" background="#10262a"> ${text} </span>`;
       const shown = lines({ suggested });
-      expect(shown).to.have.length(3);
-      expect(shown[1]).to.not.include('#5fd7c4');
-      expect(shown[2]).to.equal(`${chip('Calm &amp; Low')} ${chip('Relax')}`);
+      expect(shown).to.have.length(2);
+      const end = `${chip('Calm &amp; Low')} ${chip('Relax')}`;
+      expect(shown[1]).to.equal(`${lines({})[1]} ${end}`);
+      expect(lines({})[1]).to.not.include('#5fd7c4');
       // also for a song without tags, and no empty line without suggestions
-      expect(lines({ suggested, meta: {} })).to.have.length(2);
-      expect(lines({ suggested: [] })).to.have.length(2);
+      expect(lines({ suggested, meta: {} })[1]).to.equal(end);
+      expect(lines({ suggested: [], meta: {} })).to.have.length(1);
     });
 
     it('should show context, mood and picks without daemon.fields', () => {

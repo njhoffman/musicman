@@ -268,7 +268,7 @@ else it goes by the Liked Songs cached at the last sync, the local likes (`sync.
 confirmed exports. The body is the artist and album, then the song's
 `daemon.fields` (context, mood, picks by default) as tags colored like the menu's, or `not in library`
 for a Spotify song without a library match. The tags suggested for a library song, the ones on the
-menu's `suggested` line, follow on a line of their own, all in teal whatever their field; the menu's `new` moods,
+menu's `suggested` line, come after them, all in teal whatever their field; the menu's `new` moods,
 which no song has yet, are left out. A Spotify track matches by its Spotify id; for another release
 of a library song, such as a compilation copy, by its ISRC (the playlist cache's, else fetched from Spotify
 once, the first time the track plays, and kept in the database; the notification waits up to a second for

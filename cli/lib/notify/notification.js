@@ -91,8 +91,8 @@ const tagChip = (value, [foreground, background]) =>
  * The command and arguments that show a song notification: the title as the summary, with the heart
  * and rating right of it (titleEnd, in notifyd's x-notifyd-title-end hint, which other daemons
  * leave out), and as the body (Pango markup) the artist and album, 'not in library' for a song outside
- * it, then each of daemon.fields as colored tags, and on a line of their own, in one color, the tags
- * suggested for the song. The app name is musicman and the player (mpd, spotify) goes in the
+ * it, then each of daemon.fields as colored tags, and after them, in one color, the tags suggested for
+ * the song. The app name is musicman and the player (mpd, spotify) goes in the
  * x-musicman-player hint, so daemon rules can match songs; daemon.duration, when set, asks for a display time (else the daemon
  * decides). The cover, when daemon.icon is on, goes in the image-path hint, which daemons show as the
  * notification's image (--icon is only the small app icon). replaceId replaces the last notification,
@@ -122,8 +122,7 @@ const buildNotification = (
     notice.addedBySmartShuffle
       ? `<span foreground="${tones.rating}"><i>added by Smart Shuffle</i></span>`
       : null,
-    tags.length ? tags.join(' ') : null,
-    suggested.length ? suggested.join(' ') : null
+    [...tags, ...suggested].join(' ')
   ]).join('\n');
   const args = [
     `--urgency=${_.toLower(urgency || 'low')}`,

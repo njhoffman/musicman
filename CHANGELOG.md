@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The suggested tags in song notifications, still in teal, come at the end of the song's own tags instead of on a
+  line of their own.
+
 ## [1.169.0] - 2027-01-01
 
 ### Added
