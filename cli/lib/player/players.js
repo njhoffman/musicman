@@ -426,6 +426,9 @@ const spotifyTrackId = text => {
 // reports the same track as playing too), the desktop app, and spotifyd (librespot's receiver)
 const spotifyMprisNames = ['soloist', 'spotify', 'spotifyd'];
 
+// what playerctl says of a command the player does not allow at the moment
+const refusedPattern = /no player could handle this command/i;
+
 // one row per Spotify player playerctl -a reports: its MPRIS name and its fields
 const parseSpotifyRows = output =>
   _.map(_.compact(output.split('\n')), line => {
@@ -501,7 +504,15 @@ const spotifyPlayer = ({ run = runFile, names = spotifyMprisNames } = {}) => {
     pause: () => playerctl('pause'),
     stop: () => playerctl('stop'),
     next: () => playerctl('next'),
-    prev: () => playerctl('previous'),
+    // Spotify can say there is no song to go back to (MPRIS CanGoPrevious off), which playerctl refuses: the
+    // song starts again
+    prev: () =>
+      playerctl('previous').catch(err => {
+        if (!refusedPattern.test(err.message)) {
+          throw err;
+        }
+        return playerctl('position', '0');
+      }),
     seek: seconds => playerctl('position', `${Math.abs(seconds)}${seconds >= 0 ? '+' : '-'}`),
     // to a position in seconds from the start of the track
     seekTo: seconds => playerctl('position', `${Math.max(0, seconds)}`),

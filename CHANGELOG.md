@@ -11,6 +11,11 @@ All notable changes to this project are documented in this file. The format is b
 - The suggested tags in song notifications, still in teal, come at the end of the song's own tags instead of on a
   line of their own.
 
+### Fixed
+
+- `prev`, in the menu and as a command, starts the song again when Spotify has no song to go back to. Before, the
+  menu showed a playerctl error ("No player could handle this command").
+
 ## [1.169.0] - 2027-01-01
 
 ### Added

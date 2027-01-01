@@ -436,6 +436,31 @@ describe('Menu players', () => {
       expect(off).to.include({ shuffle: false, repeat: 'off' });
     });
 
+    it('should start the song again when there is none to go back to', async () => {
+      const calls = [];
+      const failing = message => async (bin, args) => {
+        calls.push(args.slice(2));
+        if (args[2] === 'previous') {
+          throw new Error(`playerctl -p spotify previous: ${message}`);
+        }
+        return '';
+      };
+      await spotifyPlayer({ run: failing('No player could handle this command') }).prev();
+      expect(calls).to.deep.equal([['previous'], ['position', '0']]);
+      calls.length = 0;
+      let error = null;
+      await spotifyPlayer({ run: failing('No players found') })
+        .prev()
+        .catch(err => {
+          error = err;
+        });
+      expect(error.message).to.include('No players found');
+      expect(calls).to.deep.equal([['previous']]);
+      const { calls: plain, run } = fakeRun('');
+      await spotifyPlayer({ run }).prev();
+      expect(plain).to.deep.equal([['playerctl', '-p', 'spotify', 'previous']]);
+    });
+
     it('should set shuffle, repeat, and open URIs with playerctl', async () => {
       const { calls, run } = fakeRun('');
       const player = spotifyPlayer({ run });
