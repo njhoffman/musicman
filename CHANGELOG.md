@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `musicman artists`, and its `pictures` and `fetch`, no longer take minutes with the library database on a hard disk,
+  other commands failing with "database is locked" meanwhile: the library's artists are saved together, and only those
+  with something new.
+
 ## [1.173.0] - 2027-01-01
 
 ### Added

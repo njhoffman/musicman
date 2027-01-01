@@ -5,6 +5,7 @@ const path = require('path');
 const chalk = require('chalk').default;
 
 const { reportErrors } = require('./common.js');
+const { transaction } = require('../db/database.js');
 const { openLibrary } = require('../db/index.js');
 const { lookUpArtist, pictureDirectory, resolveArtist } = require('../artists/fetch.js');
 const { imageSize, kindOfSize } = require('../artists/imageSize.js');
@@ -82,10 +83,17 @@ const spotifySearch = client => async name => {
 /** Puts the library's artists in the artists table; returns their folders by row id. */
 const syncLibrary = (db, baseDirectory) => {
   const folders = new Map();
-  _.each(libraryArtists(db), artist => {
-    const row = saveArtist(db, { ...artist, inLibrary: true });
-    folders.set(row.id, [...(folders.get(row.id) || []), ...artistFolders(artist, baseDirectory)]);
-  });
+  const artists = libraryArtists(db);
+  // one commit for them all: one each takes minutes on a hard disk, other writers waiting meanwhile
+  transaction(db, () =>
+    _.each(artists, artist => {
+      const row = saveArtist(db, { ...artist, inLibrary: true });
+      folders.set(row.id, [
+        ...(folders.get(row.id) || []),
+        ...artistFolders(artist, baseDirectory)
+      ]);
+    })
+  );
   return folders;
 };
 

@@ -156,6 +156,19 @@ describe('artist pictures', () => {
       expect(findArtist(db, { name: 'Blur' })).to.equal(null);
     });
 
+    it('should write nothing for an artist saved before with nothing new', () => {
+      const first = saveArtist(db, { name: 'Air', mbid: 'm-air', inLibrary: true });
+      const changes = () => db.prepare('SELECT total_changes() AS n').get().n;
+      const before = changes();
+      expect(saveArtist(db, { name: 'Air', mbid: 'm-air', inLibrary: true })).to.deep.equal(first);
+      expect(saveArtist(db, { name: 'Air', mbid: 'm-air' })).to.deep.equal(first);
+      expect(changes()).to.equal(before);
+      expect(saveArtist(db, { name: 'Air', mbid: 'm-air', spotifyId: 's-air' }).spotifyId).to.equal(
+        's-air'
+      );
+      expect(changes()).to.equal(before + 1);
+    });
+
     it('should add an id learned later to the same row, and keep it on the row that has it', () => {
       const first = saveArtist(db, { name: 'Radiohead', mbid: radiohead });
       const again = saveArtist(db, {

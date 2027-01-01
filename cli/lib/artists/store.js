@@ -66,15 +66,17 @@ const saveArtist = (db, { name, mbid = null, spotifyId = null, inLibrary = false
       value &&
       db.prepare(`SELECT 1 FROM artists WHERE ${column} = ? AND id <> ?`).get(value, found.id)
     );
+  const addMbid = !found.mbid && mbid && !taken('mbid', mbid) ? mbid : null;
+  const addSpotifyId =
+    !found.spotifyId && spotifyId && !taken('spotify_id', spotifyId) ? spotifyId : null;
+  // nothing new: no write, which every library artist would otherwise cost each time
+  if (!addMbid && !addSpotifyId && (found.inLibrary || !inLibrary)) {
+    return found;
+  }
   db.prepare(
     `UPDATE artists SET mbid = COALESCE(mbid, ?), spotify_id = COALESCE(spotify_id, ?),
        in_library = MAX(in_library, ?) WHERE id = ?`
-  ).run(
-    taken('mbid', mbid) ? null : mbid,
-    taken('spotify_id', spotifyId) ? null : spotifyId,
-    inLibrary ? 1 : 0,
-    found.id
-  );
+  ).run(addMbid, addSpotifyId, inLibrary ? 1 : 0, found.id);
   return byId(db, found.id);
 };
 
