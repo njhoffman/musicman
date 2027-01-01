@@ -102,6 +102,12 @@ const renderStatus = (status, { width = 80, icons = true, baseDirectory = null }
     _.each(fields, (value, field) => add(field, _.isArray(value) ? value.join(', ') : value));
   }
   add('playlists', song.playlists.length ? song.playlists.join(', ') : null);
+  // the playlists of the release the file is linked to, when another one plays: dimmed, as its heart is
+  add(
+    'playlists',
+    _.isEmpty(song.releasePlaylists) ? null : dim(song.releasePlaylists.join(', ')),
+    'other release'
+  );
   add('from', describeFrom(status.from));
   add(
     'file',

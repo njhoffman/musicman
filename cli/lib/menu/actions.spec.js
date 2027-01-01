@@ -14,6 +14,7 @@ const {
   tagFields,
   tagList
 } = require('./actions.js');
+const { tones } = require('./menu.js');
 
 describe('Menu song actions', () => {
   const study = 'StudyPlaylist000000000';
@@ -373,6 +374,59 @@ describe('Menu song actions', () => {
       const rows = (await entry.choices()).map(({ label }) => label.replace(/\s+/, ' '));
       expect(rows).to.include('spotify local file (no Spotify track)');
       expect(rows.some(row => row.startsWith('uri '))).to.equal(false);
+    });
+
+    describe('like button of another release of a library song', () => {
+      const other = {
+        player: { source: 'spotify' },
+        track: { trackId: 'tb', title: 'A', artist: 'X' }
+      };
+      const likeOf = async () => (await press(other, 'y')).entry;
+
+      beforeEach(() => {
+        metas['/music/a.mp3'].sp_track_id = 'ta';
+        db.prepare(
+          "INSERT INTO song_tags (song_id, frame_id, value) VALUES (1, 'TXXX.sp_isrc', 'US1')"
+        ).run();
+        db.prepare("INSERT INTO spotify_track_isrcs (track_id, isrc) VALUES ('tb', 'US1')").run();
+      });
+
+      afterEach(() => {
+        delete metas['/music/a.mp3'].sp_track_id;
+      });
+
+      it('should dim the heart when only the linked release is liked', async () => {
+        likedOnSpotify = new Set(['ta']);
+        expect(await likeOf()).to.include({
+          active: false,
+          disabled: true,
+          iconTone: tones.likeDim
+        });
+      });
+
+      it('should show a full heart when this release is liked, and none when neither is', async () => {
+        likedOnSpotify = new Set(['ta', 'tb']);
+        expect(await likeOf()).to.include({ active: true, iconTone: tones.like });
+        likedOnSpotify = new Set();
+        const none = await likeOf();
+        expect(none.active).to.equal(false);
+        expect(none).to.not.have.property('iconTone');
+      });
+
+      it('should go by the cache when Spotify cannot be asked', async () => {
+        cache('liked', ['ta']);
+        expect(await likeOf()).to.include({ active: false, iconTone: tones.likeDim });
+      });
+
+      it('should list the playlists of the linked release apart in the details', async () => {
+        cache(study, ['ta']);
+        cache(hot, ['ta', 'tb']);
+        const { entry } = await press(other, 'i');
+        const rows = Object.fromEntries(
+          (await entry.choices()).map(({ field, value }) => [field, value])
+        );
+        expect(rows).to.include({ playlists: hot, 'other release in': study });
+      });
     });
 
     describe('like button of a library song without a Spotify id', () => {

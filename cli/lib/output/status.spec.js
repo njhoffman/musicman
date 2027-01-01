@@ -70,6 +70,17 @@ describe('Status Output', () => {
     expect(shown[13]).to.equal('also MPD paused');
   });
 
+  it('should show the playlists of the linked release on a line of their own', () => {
+    const shown = lines({
+      ...status,
+      song: { ...status.song, playlists: ['Study'], releasePlaylists: ['Liked Songs'] }
+    });
+    expect(shown.filter(line => /^(playlists|other release) /.test(line))).to.deep.equal([
+      'playlists      Study',
+      'other release  Liked Songs'
+    ]);
+  });
+
   it('should label shuffle as random for MPD, and mark songs not in the library', () => {
     const shown = lines({
       ...status,

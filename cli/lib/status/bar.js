@@ -29,6 +29,7 @@ const barDefaults = {
     instrumental: '#7dcfff',
     lyrics: '#5a7db8',
     heart: '#ff8fc7',
+    heartDim: '#8f5673',
     unrated: '#555555',
     low: '#666666',
     star: '#c0caf5',
@@ -60,6 +61,14 @@ const starLook = ({ inLibrary, rating }, colors) => {
     return [colors.star, glyphs.starFilled];
   }
   return [value >= 4 ? colors.star : colors.low, glyphs.starOutline];
+};
+
+// the color of a song's heart: dimmed when only another release of it is liked, null without one
+const heartColor = ({ liked, releaseLiked }, colors) => {
+  if (liked) {
+    return colors.heart;
+  }
+  return releaseLiked ? colors.heartDim : null;
 };
 
 // the star of a song in polybar's color tags, or '' outside the library
@@ -96,9 +105,10 @@ const shrinkable = text => (text ? `%{S}${text}%{S-}` : '');
 
 /**
  * The polybar line of a track: its player, a pause glyph when paused, the title and artist, the time
- * left, a piano for an instrumental, the heart when in Liked Songs, and the library star. Only the title and artist
- * are cut by a bar short of room.
- * view: { source, state, title, artist, remaining, instrumental, liked, inLibrary, rating }; null renders nothing.
+ * left, a piano for an instrumental, the heart when in Liked Songs (dimmed when only another release of the
+ * song is), and the library star. Only the title and artist are cut by a bar short of room.
+ * view: { source, state, title, artist, remaining, instrumental, liked, releaseLiked, inLibrary, rating };
+ * null renders nothing.
  */
 const renderBar = (view, config) => {
   if (!view) {
@@ -110,13 +120,14 @@ const renderBar = (view, config) => {
   const title = view.title ? barText(view.title, titleLength) : '';
   const name = _.compact([title, view.artist]).join(' - ');
   const time = formatRemaining(view.remaining);
+  const heart = heartColor(view, colors);
   return _.compact([
     paint(colors[view.source], glyphs[view.source]),
     paused ? paint(colors.paused, glyphs.pause) : '',
     paint(paused ? colors.paused : colors.text, shrinkable(barText(name, maxLength))),
     time ? paint(colors.time, time) : '',
     view.instrumental ? paint(colors.instrumental, glyphs.instrumental) : '',
-    view.liked ? paint(colors.heart, glyphs.heart) : '',
+    heart ? paint(heart, glyphs.heart) : '',
     starOf(view, colors)
   ]).join(' ');
 };
@@ -127,6 +138,7 @@ module.exports = {
   barText,
   formatRemaining,
   glyphs,
+  heartColor,
   renderBar,
   starOf
 };

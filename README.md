@@ -47,7 +47,8 @@ again when the track changes or its file is written (a rating from the menu show
 
 The notify daemon (`musicman-notify`) also keeps a line for status bars in
 `$XDG_RUNTIME_DIR/musicman/now-playing`, Polybar's color tags included: the player's icon, a pause glyph, the title
-and artist, the time left, a heart when the song is in Liked Songs, and one star when its file is in the library.
+and artist, the time left, a heart when the song is in Liked Songs (dimmed when only
+another release of it is, the one its file is linked to), and one star when its file is in the library.
 The star is gray when unrated, a dim outline below 4.0, a bright outline at 4.0, filled at 4.5, and gold at 5.0.
 The title is cut at `bar.titleLength` (40) and the title and artist together at `bar.maxLength` (60).
 The polybar fork (3.7.2-nh.54 or later) cuts them further when the bar is short of room.

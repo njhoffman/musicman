@@ -17,6 +17,9 @@ const likedOnSpotify = client => async trackId => {
   return _.isBoolean(liked) ? liked : null;
 };
 
+// the answers kept: a track's own, and the one of the release its library file is linked to
+const keptAnswers = 2;
+
 /**
  * liked(trackId) shared by its askers: a question already on its way, or answered within the last ttl
  * ms, gets that answer instead of another request. A failed or unusable answer is not kept.
@@ -45,8 +48,11 @@ const sharedAnswers = (liked, { ttl = answerMs, now = Date.now } = {}) => {
           throw err;
         }
       );
-    // only the latest track's answers are worth keeping
-    answers.clear();
+    // only the latest answers are worth keeping (a Map lists the oldest first)
+    answers.delete(trackId);
+    while (answers.size >= keptAnswers) {
+      answers.delete(answers.keys().next().value);
+    }
     answers.set(trackId, entry);
     return entry.answer;
   };
@@ -102,7 +108,9 @@ const confirmedLikedFile = config => file =>
 /**
  * What decides a track's heart, from the library database (null without one): its library file, its
  * Spotify id (its own, or the one tagged on the file), whether the cached Liked Songs holds that id, the
- * file's sync --export --confirm, and for a track without its own id the tags local likes go by.
+ * file's sync --export --confirm, and for a track without its own id the tags local likes go by. When the
+ * file is linked to another release than the one playing, releaseId is that one's id and releaseLiked
+ * whether the cached Liked Songs holds it.
  */
 const likeFacts = (
   db,
@@ -113,15 +121,20 @@ const likeFacts = (
   let file = player.source === 'mpd' ? track.file || null : null;
   let trackId = track.trackId || null;
   let cached = false;
+  let releaseId = null;
   if (db) {
     file = libraryFileForPlaying(db, config, player, track);
-    trackId = trackId || (file ? trackForLibraryFile(db, config, file) : null);
+    const linked = file ? trackForLibraryFile(db, config, file) : null;
+    trackId = trackId || linked;
+    releaseId = linked && linked !== trackId ? linked : null;
     cached = trackId ? cachedIn(db, likedId, trackId) : false;
   }
   return {
     file,
     trackId,
     catalogLiked: cached,
+    releaseId,
+    releaseLiked: releaseId ? cachedIn(db, likedId, releaseId) : false,
     confirmed: file ? confirmedLiked(file) : false,
     tags: track.trackId
       ? null
@@ -144,10 +157,18 @@ const isHearted = (facts, likes = null) => {
   return known === null ? Boolean(facts.confirmed) : known;
 };
 
+/**
+ * Whether only another release of the track is liked (the one its library file is linked to), which the
+ * bar, the notifications and the menu show as a dimmed heart: Spotify itself shows this one as not liked.
+ */
+const isReleaseHearted = (facts, likes = null) =>
+  Boolean(facts.releaseLiked) && !isHearted(facts, likes);
+
 module.exports = {
   answerMs,
   confirmedLikedFile,
   isHearted,
+  isReleaseHearted,
   likeFacts,
   likedOnSpotify,
   localLikes,

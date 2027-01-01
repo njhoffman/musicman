@@ -99,6 +99,7 @@ const tones = {
   song: '#c678dd',
   rating: '#f5c542',
   like: '#e06c75',
+  likeDim: '#8a474d',
   ignore: '#7f8796'
 };
 

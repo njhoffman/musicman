@@ -131,6 +131,13 @@ describe('Notify Daemon', () => {
       expect(titleEnd({ inLibrary: false, rating: null })).to.equal('');
     });
 
+    it('should dim the heart when only another release is liked', () => {
+      const dimmed = paint(colors.heartDim, glyphs.heart);
+      expect(titleEnd({ inLibrary: true, rating: '4.5', releaseLiked: true })).to.equal(
+        `${dimmed} 4.5`
+      );
+    });
+
     it('should put the heart first for a liked song, in or out of the library', () => {
       expect(titleEnd({ inLibrary: true, rating: '4.5', liked: true })).to.equal(`${heart} 4.5`);
       expect(titleEnd({ inLibrary: false, liked: true })).to.equal(heart);
@@ -368,6 +375,19 @@ describe('Notify Daemon', () => {
         db.prepare(
           "INSERT INTO song_tags (song_id, frame_id, value) VALUES (1, 'TXXX.sp_isrc', 'US1')"
         ).run();
+      });
+
+      it('should say when only the release of the library song is liked', async () => {
+        const likes = new Set(['ta']);
+        const noticeOf = () =>
+          songNotice(
+            { player: spotify, track: other },
+            { ...deps(), learn: learnAs('US1'), liked: async id => likes.has(id) }
+          );
+        expect(await noticeOf()).to.include({ liked: false, releaseLiked: true });
+        db.prepare('DELETE FROM spotify_track_isrcs').run();
+        likes.add('tb');
+        expect(await noticeOf()).to.include({ liked: true, releaseLiked: false });
       });
 
       it('should wait for the ISRC of a track found nowhere and show its library song', async () => {

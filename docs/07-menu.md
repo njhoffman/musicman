@@ -210,6 +210,12 @@ What a tag or rating press does depends on the song:
 `like` shows whether Spotify has the track in Liked Songs now (asked each time the menu is drawn, falling
 back to the cache of the last sync), so a song liked in the app is never added twice.
 
+Spotify likes each release of a song on its own. When another release of a library song plays (the album
+track of a single you have, say), its rating and tags show as always, and the heart says which release is
+liked: a full one when the release playing is, a dimmed one when only the release the file is linked to
+(`sp_track_id`) is, as in the notifications and the status bar line. The playlists of the linked release are
+listed apart, as `other release in` in the details and `other release` in `musicman status`.
+
 `like` and `ignore` apply only to Spotify songs not in the library: songs in the library are in Liked
 Songs by their rating (`sync.likedRating`). `ignore` adds the track to `sync.ignorePlaylist`, whose tracks
 sync never lists to pull or download and never matches a song to; it is hidden without one.
@@ -250,7 +256,8 @@ service loads, for continuing a `musicman shuffle` past the tracks it started. I
 the Spotify desktop app; pausing, seeking, or the volume never notify, and each notification replaces the
 last. The summary is the title; right of it, on the same line, a dim icon when the song has timed lyrics (a microphone by word, a
 note by line, `bar.colors.lyrics`; asked of sleeve, so it can come two seconds later), the heart when the song is in Liked Songs
-(the bar's Nerd Font glyph and `bar.colors.heart`) and the rating as a number (a small grey `?` for an
+(the bar's Nerd Font glyph and `bar.colors.heart`; dimmed, `bar.colors.heartDim`, when only the release its
+library file is linked to is liked, not the one playing) and the rating as a number (a small grey `?` for an
 unrated library song, nothing for one outside the library). The icons are drawn in `daemon.glyphFont` (polybar's FiraCode Nerd Font Mono by
 default), since fonts such as Arial have symbols of their own at that code point that font fallback would
 otherwise pick. That part goes in the `x-notifyd-title-end`

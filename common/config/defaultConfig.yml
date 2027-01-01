@@ -443,6 +443,8 @@ bar:
     # the icon of timed lyrics in notifications
     lyrics: "#5a7db8"
     heart: "#ff8fc7"
+    # the heart when another release of the song is liked, not the one playing
+    heartDim: "#8f5673"
     # the star: in the library but unrated, rated below 4.0, 4.0 and 4.5, and 5.0
     unrated: "#555555"
     low: "#666666"

@@ -101,7 +101,28 @@ describe('Now playing', () => {
       inLibrary: true,
       trackId: 'track1',
       fields: { rating: '4.5', grouping: 'Ambient.Artists', context: ['Study', 'Relax'] },
-      playlists: ['Liked Songs', 'Study']
+      playlists: ['Liked Songs', 'Study'],
+      releasePlaylists: []
+    });
+  });
+
+  it('should list the playlists of the linked release apart when another one plays', async () => {
+    db.prepare(
+      "INSERT INTO song_tags (song_id, frame_id, value) VALUES (1, 'TXXX.sp_isrc', 'US1')"
+    ).run();
+    db.prepare("INSERT INTO spotify_track_isrcs (track_id, isrc) VALUES ('track2', 'US1')").run();
+    db.prepare(
+      "INSERT INTO spotify_playlist_tracks (playlist_id, track_id) VALUES ('p1', 'track2')"
+    ).run();
+    const spotify = player('spotify', {
+      state: 'playing',
+      track: { trackId: 'track2', title: 'A', artist: 'X', album: 'Best of' }
+    });
+    const status = await nowPlaying({ config, players: [spotify], db, readSong: async () => meta });
+    expect(status.song).to.deep.include({
+      trackId: 'track2',
+      playlists: ['Study'],
+      releasePlaylists: ['Liked Songs']
     });
   });
 
@@ -186,7 +207,8 @@ describe('Now playing', () => {
       inLibrary: false,
       trackId: 'other',
       fields: {},
-      playlists: []
+      playlists: [],
+      releasePlaylists: []
     });
     expect(status.from).to.equal(null);
   });

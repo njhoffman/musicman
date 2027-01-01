@@ -325,14 +325,17 @@ const withoutSeparator = text => text.replace(/\|/g, '¦');
 const captionOf = entry => withoutSeparator(String(entry.caption || entry.label));
 
 // A button: a large icon (in the entry's tone) over its key (dimmed) and caption. Highlighted buttons
-// have a bold caption, ones that do not apply to the song are drawn faded, as is the caption of one whose change
-// is going through.
+// have a bold caption, ones that do not apply to the song are drawn faded (the icon not, in its iconTone), as is
+// the caption of one whose change is going through.
 const buttonMarkup = entry => {
   const caption = escapeMarkup(captionOf(entry));
   const key = entry.key
     ? `<span alpha="55%" font_size="small">${escapeMarkup(keyLabel(entry.key))}</span>  `
     : '';
-  const tone = entry.tone && !entry.disabled ? ` foreground="${entry.tone}"` : '';
+  const color = entry.iconTone || (entry.disabled ? null : entry.tone);
+  const tone = color
+    ? ` foreground="${color}"${entry.iconTone && entry.disabled ? ' alpha="100%"' : ''}`
+    : '';
   const label = `${key}${entry.active ? `<b>${caption}</b>` : caption}`;
   const text = `<span font_size="x-large"${tone}>${entry.waiting || entry.icon || ' '}</span>\n${
     entry.waiting ? `<span alpha="45%">${label}</span>` : label
@@ -457,7 +460,7 @@ const defaultSocketPath = (env = process.env) =>
  * details and the menu's status, all set per menu with -theme-str. Entries hold a line break, so they
  * are separated by | instead; three lines of height fit the large icon and caption.
  * Menus are { title, message, status, cover, accent, columns, entries: [{ icon, label, caption, key,
- * tone, active, disabled }], keys, selected, signal }; aborting signal closes the menu to redraw it.
+ * tone, iconTone, active, disabled }], keys, selected, signal }; aborting signal closes the menu to redraw it.
  * A plain menu (submenus) is text only and shows a filter box, typing filters its buttons; disabled
  * buttons are marked urgent, which the theme fades. height sets lines of text per button, maxLines the
  * rows shown at most (the rest scroll), align 'left' left-aligns the text (lines of details), bare leaves

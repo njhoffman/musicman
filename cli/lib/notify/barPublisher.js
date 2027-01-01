@@ -13,7 +13,7 @@ const {
 const { choosePlayer } = require('../player/players.js');
 const logger = require('../utils/logger.js');
 const { trackKey } = require('./notification.js');
-const { confirmedLikedFile, isHearted, likeFacts } = require('./liked.js');
+const { confirmedLikedFile, isHearted, isReleaseHearted, likeFacts } = require('./liked.js');
 
 // how often the time left is redrawn from the last known position, in milliseconds
 const tickMs = 1000;
@@ -59,7 +59,8 @@ const fileMtime = file => {
  * file), tick() redraws the time left. The heart starts from the cached Liked Songs and follows Spotify
  * while a track plays; when Spotify cannot be asked the last answer stays. A track without its own Spotify
  * id (a local file, or MPD's) also has the heart when it is among the local likes (localLikes), or while
- * those are unknown, when its file was confirmed in Liked Songs (sync --export --confirm).
+ * those are unknown, when its file was confirmed in Liked Songs (sync --export --confirm). The heart is
+ * dimmed when only the release its library file is linked to is liked, not the one playing.
  * Whether a track is an instrumental comes from its file's tags, else from sleeve (instrumental(track)).
  * Dependencies: players { mpd, spotify }, openDb() the library database or null, readSong(file) its tags,
  * liked(trackId) Spotify's answer, likes (optional) localLikes, writer { write, remove }, and for tests
@@ -105,6 +106,7 @@ const createBarPublisher = ({
             rating: song.rating,
             instrumental: _.isBoolean(song.instrumental) ? song.instrumental : heard.answer,
             liked: hearted(),
+            releaseLiked: isReleaseHearted(song, likes),
             remaining: current.duration ? current.duration - position : null
           }
         : null;
@@ -173,24 +175,25 @@ const createBarPublisher = ({
     if (asking || !song || now() - likedAt < likedMs) {
       return;
     }
-    const { trackId, tags } = song;
+    const { trackId, releaseId, tags } = song;
     const checkLikes = likes && tags;
     if (!trackId && !checkLikes) {
       return;
     }
     asking = true;
     likedAt = now();
-    const askCatalog = trackId
-      ? Promise.resolve()
-          .then(() => liked(trackId))
-          .then(answer => {
-            if (_.isBoolean(answer) && current && current.key === key) {
-              song = { ...song, catalogLiked: answer };
-              publish();
-            }
-          })
-          .catch(err => logger.debug(`Bar: no Liked Songs answer: ${err.message}`))
-      : null;
+    const ask = (id, field) =>
+      Promise.resolve()
+        .then(() => liked(id))
+        .then(answer => {
+          if (_.isBoolean(answer) && current && current.key === key) {
+            song = { ...song, [field]: answer };
+            publish();
+          }
+        })
+        .catch(err => logger.debug(`Bar: no Liked Songs answer: ${err.message}`));
+    const askCatalog = trackId ? ask(trackId, 'catalogLiked') : null;
+    const askRelease = releaseId ? ask(releaseId, 'releaseLiked') : null;
     const askLikes = checkLikes
       ? likes.refresh().then(changed => {
           if (changed && current) {
@@ -198,7 +201,7 @@ const createBarPublisher = ({
           }
         })
       : null;
-    Promise.all([askCatalog, askLikes]).finally(() => {
+    Promise.all([askCatalog, askRelease, askLikes]).finally(() => {
       asking = false;
     });
   };
@@ -248,7 +251,11 @@ const createBarPublisher = ({
       // rated, or moved by beets; a file not found yet keeps what it showed until the track ends
       const fresh = await loadSong(active);
       if (fresh.inLibrary) {
-        song = { ...fresh, catalogLiked: song.catalogLiked };
+        song = {
+          ...fresh,
+          catalogLiked: song.catalogLiked,
+          releaseLiked: fresh.releaseId === song.releaseId ? song.releaseLiked : fresh.releaseLiked
+        };
       }
     }
     current = {

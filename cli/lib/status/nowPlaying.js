@@ -26,16 +26,14 @@ const fieldValue = (value, multi) => {
 /**
  * The library side of the playing track: its file (MPD's, the one linked to the Spotify track, or the
  * one a Spotify local file was made from), its Spotify id, its status fields, and the cached playlists
- * holding it. db is null without a library database, which leaves only the file of an MPD song.
+ * holding it; releasePlaylists are those holding only the release its file is linked to, when another one
+ * plays. db is null without a library database, which leaves only the file of an MPD song.
  */
 const librarySong = async ({ config, db, readSong, player, track }) => {
   const file = libraryFileForPlaying(db, config, player, track);
-  const trackId =
-    player.source === 'spotify'
-      ? track.trackId
-      : db && file
-        ? trackForLibraryFile(db, config, file)
-        : null;
+  const linkedId = db && file ? trackForLibraryFile(db, config, file) : null;
+  const trackId = player.source === 'spotify' ? track.trackId : linkedId;
+  const namesOf = id => _.map(cachedPlaylists(db, id), 'name');
   const meta = file ? (await readSong(file)) || {} : null;
   const multi = new Set(_.get(config, 'stats.multiFields', []));
   const fields = meta
@@ -54,11 +52,15 @@ const librarySong = async ({ config, db, readSong, player, track }) => {
     fields,
     playlists: db
       ? _.uniq([
-          ..._.map(cachedPlaylists(db, trackId), 'name'),
+          ...namesOf(trackId),
           // a track without its own id may also be a local file in a playlist
           ..._.map(track.trackId ? [] : cachedLocalPlaylists(db, track), 'name')
         ])
-      : []
+      : [],
+    releasePlaylists:
+      linkedId && trackId && linkedId !== trackId
+        ? _.difference(namesOf(linkedId), namesOf(trackId))
+        : []
   };
 };
 

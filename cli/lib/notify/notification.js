@@ -8,10 +8,10 @@ const { coverFor } = require('../menu/cover.js');
 const { chipColors, defaultChip, tones } = require('../menu/menu.js');
 const { escapeMarkup } = require('../menu/rofi.js');
 const { shownAlbum } = require('../status/album.js');
-const { barSettings, glyphs } = require('../status/bar.js');
+const { barSettings, glyphs, heartColor } = require('../status/bar.js');
 const { spotifyMprisNames } = require('../player/players.js');
 const logger = require('../utils/logger.js');
-const { isHearted, likeFacts } = require('./liked.js');
+const { isHearted, isReleaseHearted, likeFacts } = require('./liked.js');
 
 // fields shown as tags when daemon.fields is not set
 const defaultFields = ['context', 'mood', 'picks'];
@@ -64,16 +64,18 @@ const colored = (color, text, font) =>
 
 /**
  * What goes right of the title (Pango markup, for notifyd's x-notifyd-title-end hint): the icon of lyrics timed
- * by word or by line, the bar's heart (status/bar.js glyph and color) when the song is in Liked Songs, then the rating of a rated library
- * song as a number, or a small question mark for an unrated one; '' when there is nothing to show. The
+ * by word or by line, the bar's heart (status/bar.js glyph and color) when the song is in Liked Songs
+ * (dimmed when only another release of it is), then the rating of a rated library song as a number, or a
+ * small question mark for an unrated one; '' when there is nothing to show. The
  * icons are drawn in font (a Nerd Font; '' for the daemon's own).
  */
 const titleEnd = (notice, colors = barSettings({}).colors, font = defaultGlyphFont) => {
   const value = Number(notice.rating);
   const lyrics = lyricsIcons[notice.lyrics];
+  const heart = heartColor(notice, colors);
   return _.compact([
     lyrics ? colored(colors.lyrics, lyrics, font) : null,
-    notice.liked ? colored(colors.heart, glyphs.heart, font) : null,
+    heart ? colored(heart, glyphs.heart, font) : null,
     notice.inLibrary ? (value ? value.toFixed(1) : unratedMark) : null
   ]).join(' ');
 };
@@ -204,9 +206,10 @@ const songNotice = async (
     facts = libraryFacts() || facts;
   }
   const { file } = facts;
-  const [meta, answer, art, timed, shuffled] = await Promise.all([
+  const [meta, answer, releaseAnswer, art, timed, shuffled] = await Promise.all([
     file ? Promise.resolve(readSong(file)).then(read => read || null) : null,
     answering,
+    liked && facts.releaseId ? answerWithin(liked, facts.releaseId, likedWait) : null,
     Promise.resolve()
       .then(() => cover(track, { file }))
       .catch(() => null),
@@ -217,6 +220,11 @@ const songNotice = async (
       .then(() => (smart ? smart(context) : null))
       .catch(() => null)
   ]);
+  const known = {
+    ...facts,
+    ...(_.isBoolean(answer) ? { catalogLiked: answer } : {}),
+    ...(_.isBoolean(releaseAnswer) ? { releaseLiked: releaseAnswer } : {})
+  };
   return {
     source: player.name,
     player: player.source,
@@ -225,7 +233,8 @@ const songNotice = async (
     album: shownAlbum(config, { source: player.source, file, meta, album: track.album }),
     rating: meta && meta.rating ? meta.rating : null,
     inLibrary: Boolean(meta),
-    liked: isHearted(_.isBoolean(answer) ? { ...facts, catalogLiked: answer } : facts, likes),
+    liked: isHearted(known, likes),
+    releaseLiked: isReleaseHearted(known, likes),
     meta,
     cover: art,
     file,

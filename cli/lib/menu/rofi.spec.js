@@ -681,6 +681,10 @@ describe('Menu rofi', () => {
     expect(buttonMarkup({ icon: 'V', label: 'x', tone: '#123456', disabled: true })).to.not.include(
       'foreground'
     );
+    // an iconTone shows on a disabled button too, apart from its fade
+    expect(
+      buttonMarkup({ icon: 'V', label: 'x', tone: '#123456', iconTone: '#654321', disabled: true })
+    ).to.include('<span font_size="x-large" foreground="#654321" alpha="100%">V</span>');
     expect(buttonText({ icon: 'I', label: 'Study', key: 'Alt+a', active: true })).to.equal(
       'I ✓\nStudy   M-a'
     );

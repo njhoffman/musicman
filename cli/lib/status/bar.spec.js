@@ -98,6 +98,14 @@ describe('Bar line', () => {
       );
     });
 
+    it('should dim the heart when only another release is liked', () => {
+      const dimmed = `%{F${colors.heartDim}}${glyphs.heart}%{F-}`;
+      expect(renderBar({ ...view, releaseLiked: true }, {})).to.contain(dimmed);
+      const both = renderBar({ ...view, liked: true, releaseLiked: true }, {});
+      expect(both).to.contain(`%{F${colors.heart}}${glyphs.heart}%{F-}`);
+      expect(both).to.not.contain(dimmed);
+    });
+
     it('should end with the time left, the heart, then the star, for MPD as for Spotify', () => {
       const line = renderBar(
         { ...view, source: 'mpd', liked: true, inLibrary: true, rating: '5.0' },

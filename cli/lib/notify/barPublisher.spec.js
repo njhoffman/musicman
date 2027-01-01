@@ -4,7 +4,7 @@ const os = require('os');
 const path = require('path');
 
 const { openDatabase } = require('../db/database.js');
-const { glyphs } = require('../status/bar.js');
+const { barDefaults, glyphs } = require('../status/bar.js');
 const { spotifyIdFrame } = require('../sync/match.js');
 const { barFile, barWriter, createBarPublisher } = require('./barPublisher.js');
 const { likedOnSpotify, localLikes } = require('./liked.js');
@@ -57,6 +57,7 @@ describe('Bar publisher', () => {
   const setup = ({
     liked = async () => null,
     likedCached = false,
+    releaseIsrc = false,
     meta = { rating: '4.5' },
     instrumental = async () => null
   } = {}) => {
@@ -78,6 +79,13 @@ describe('Bar publisher', () => {
         spotifyIdFrame,
         'sp1'
       );
+      if (releaseIsrc) {
+        // sp2 is another release of the song, known by its ISRC
+        db.prepare(
+          "INSERT INTO song_tags (song_id, frame_id, value) VALUES (1, 'TXXX.sp_isrc', 'US1')"
+        ).run();
+        db.prepare("INSERT INTO spotify_track_isrcs (track_id, isrc) VALUES ('sp2', 'US1')").run();
+      }
       if (likedCached) {
         db.prepare(
           "INSERT INTO spotify_playlists (id, name) VALUES ('liked', 'Liked Songs')"
@@ -212,6 +220,49 @@ describe('Bar publisher', () => {
     await settle();
     expect(context.asks).to.equal(2);
     expect(context.last().text).to.not.contain(glyphs.heart);
+  });
+
+  describe('another release of a liked library song', () => {
+    const other = { ...spotifyTrack, trackId: 'sp2' };
+    const dimmed = `%{F${barDefaults.colors.heartDim}}${glyphs.heart}%{F-}`;
+    const bright = `%{F${barDefaults.colors.heart}}${glyphs.heart}%{F-}`;
+    const play = async options => {
+      const context = setup({ ...options, releaseIsrc: true });
+      context.players.spotify.current = playing(other);
+      await context.publisher.refresh();
+      return context;
+    };
+
+    it('should dim the heart from the cache', async () => {
+      const context = await play({ likedCached: true });
+      expect(context.last().text).to.contain(dimmed);
+    });
+
+    it('should follow Spotify for both releases, the one playing first', async () => {
+      const likes = new Set(['sp1']);
+      const context = await play({ liked: async id => likes.has(id) });
+      await new Promise(resolve => setImmediate(resolve));
+      expect(context.last().text).to.contain(dimmed);
+      likes.add('sp2');
+      context.clock += 30000;
+      await context.publisher.refresh();
+      await new Promise(resolve => setImmediate(resolve));
+      expect(context.last().text).to.contain(bright);
+      likes.clear();
+      context.clock += 30000;
+      await context.publisher.refresh();
+      await new Promise(resolve => setImmediate(resolve));
+      expect(context.last().text).to.not.contain(glyphs.heart);
+    });
+
+    it('should keep the dimmed heart when the file is written while it plays', async () => {
+      const context = await play({ liked: async id => id === 'sp1' });
+      await new Promise(resolve => setImmediate(resolve));
+      context.times[path.join(base, 'Rated/a.mp3')] = 2;
+      await context.publisher.refresh();
+      expect(context.reads).to.equal(2);
+      expect(context.last().text).to.contain(dimmed);
+    });
   });
 
   it('should keep the last heart when Spotify cannot be asked', async () => {

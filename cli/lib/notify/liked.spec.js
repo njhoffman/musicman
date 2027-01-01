@@ -1,6 +1,6 @@
 const { expect } = require('chai');
 
-const { isHearted, sharedAnswers } = require('./liked.js');
+const { isHearted, isReleaseHearted, sharedAnswers } = require('./liked.js');
 
 describe('Liked Songs lookup', () => {
   describe('sharedAnswers', () => {
@@ -36,7 +36,12 @@ describe('Liked Songs lookup', () => {
       await ask('a');
       await ask('b');
       await ask('a');
-      expect(calls).to.deep.equal(['a', 'a', 'b', 'a']);
+      expect(calls).to.deep.equal(['a', 'a', 'b']);
+      // two are kept, a track's own and its library release's
+      await ask('c');
+      await ask('b');
+      await ask('a');
+      expect(calls).to.deep.equal(['a', 'a', 'b', 'c', 'a']);
     });
 
     it('should not keep a failure or an answer that is not a yes or no', async () => {
@@ -52,6 +57,15 @@ describe('Liked Songs lookup', () => {
       expect(await askNull('a')).to.equal(null);
       await askNull('a');
       expect(unusable.calls).to.deep.equal(['a', 'a']);
+    });
+  });
+
+  describe('isReleaseHearted', () => {
+    it('should be true only when the linked release is liked and the one playing is not', () => {
+      const facts = { catalogLiked: false, releaseLiked: true, tags: null };
+      expect(isReleaseHearted(facts)).to.equal(true);
+      expect(isReleaseHearted({ ...facts, catalogLiked: true })).to.equal(false);
+      expect(isReleaseHearted({ ...facts, releaseLiked: false })).to.equal(false);
     });
   });
 

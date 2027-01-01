@@ -289,9 +289,18 @@ const fileSize = bytes => `${(bytes / 1048576).toFixed(1)} MB`;
 /**
  * The details screen of a song: the file (path, size, modified) and every tag with a value, or the
  * track as Spotify plays it when the song is not in the library; then its Spotify link and the cached
- * Spotify playlists it is in. unset fields are listed also without a value, to be given one.
+ * Spotify playlists it is in, and those only the release its file is linked to is in. unset fields are
+ * listed also without a value, to be given one.
  */
-const songInfo = ({ track, file, meta, playlists, unset = [], stat = fs.statSync }) => {
+const songInfo = ({
+  track,
+  file,
+  meta,
+  playlists,
+  releasePlaylists = [],
+  unset = [],
+  stat = fs.statSync
+}) => {
   const rows = [];
   if (file) {
     rows.push(detailRow('file', file));
@@ -336,6 +345,9 @@ const songInfo = ({ track, file, meta, playlists, unset = [], stat = fs.statSync
   }
   if (playlists.length) {
     rows.push(detailRow('playlists', playlists.join(', ')));
+  }
+  if (releasePlaylists.length) {
+    rows.push(detailRow('other release in', releasePlaylists.join(', ')));
   }
   return rows;
 };
@@ -683,6 +695,20 @@ const songActions = ({
     const likedLive = remote
       ? await withDb(db => likedNow(db, track.trackId, { patience: likePatience }))
       : null;
+    // another release of the library song than the one its file is linked to: whether Spotify has this one
+    // in Liked Songs, and the linked one
+    const linkedId = local ? _.get(current, 'meta.sp_track_id') : null;
+    const otherRelease = Boolean(track && track.trackId && linkedId && linkedId !== track.trackId);
+    const [likedThis, likedLinked] = otherRelease
+      ? await withDb(db =>
+          Promise.all(
+            _.map([track.trackId, linkedId], async id => {
+              const live = await likedNow(db, id, { patience: likePatience });
+              return live === null ? cachedIn(db, likedId, id) : live;
+            })
+          )
+        )
+      : [false, false];
     // a library song without a Spotify id can only be in Liked Songs as a local file, whatever its rating
     const likedLocal =
       local && !(track && track.trackId) && !_.get(current, 'meta.sp_track_id')
@@ -884,6 +910,11 @@ const songActions = ({
                 ..._.map(track.trackId ? [] : cachedLocalPlaylists(db, track), 'name')
               ])
             ),
+            releasePlaylists: otherRelease
+              ? await withDb(db =>
+                  _.difference(playlistNames(db, linkedId), playlistNames(db, track.trackId))
+                )
+              : [],
             stat
           }),
           row => ({
@@ -929,13 +960,18 @@ const songActions = ({
       };
     });
 
-    const liked = local
-      ? likedLocal === null
+    const localLiked = () => {
+      if (otherRelease) {
+        return likedThis;
+      }
+      return likedLocal === null
         ? Number(_.get(current, 'meta.rating')) >= likedRating
-        : likedLocal
-      : likedLive === null
-        ? inTarget.has(likedId)
-        : likedLive;
+        : likedLocal;
+    };
+    const remoteLiked = () => (likedLive === null ? inTarget.has(likedId) : likedLive);
+    const liked = local ? localLiked() : remoteLiked();
+    // only the release the file is linked to is liked: a dimmed heart, as in the bar and notifications
+    const releaseLiked = !liked && likedLinked;
     const ignored = inTarget.has(ignoreId);
     return [
       detailsEntry,
@@ -948,6 +984,9 @@ const songActions = ({
         caption: local ? 'liked' : 'like',
         key: likeKey,
         tone: tones.like,
+        // a library song's button is disabled, so its heart is colored apart from the faded rest
+        ...(local && liked ? { iconTone: tones.like } : {}),
+        ...(releaseLiked ? { iconTone: tones.likeDim, hint: 'another release is liked' } : {}),
         active: liked,
         // songs in the library are in Liked Songs by their rating, or as local files in the app
         disabled: !remote,

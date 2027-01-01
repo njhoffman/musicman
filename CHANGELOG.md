@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- A dimmed heart when another release of a liked song plays, such as the album track of a single you liked: in
+  the status bar line, the notifications and the menu (`bar.colors.heartDim` sets its color in the first
+  two). Before, such a song showed its rating and tags but no heart, as if it had been unliked. `musicman
+  status` and the menu's details list the playlists of the liked release apart.
+
+### Changed
+
+- The menu's heart is drawn in its color for a liked library song; before, it was faded with the rest of its
+  button and hard to tell from a song not liked.
+
 ## [1.167.2] - 2026-12-30
 
 ### Fixed
