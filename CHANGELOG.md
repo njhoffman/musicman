@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.171.0] - 2027-01-01
+
 ### Added
 
 - Edit in `musicman ui`: a click rates a song, its picks, context and mood are added and taken out one by one, and Edit
@@ -3137,7 +3139,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.170.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.171.0...HEAD
+[1.171.0]: https://github.com/njhoffman/musicman/compare/v1.170.0...v1.171.0
 [1.170.0]: https://github.com/njhoffman/musicman/compare/v1.169.2...v1.170.0
 [1.169.2]: https://github.com/njhoffman/musicman/compare/v1.169.1...v1.169.2
 [1.169.1]: https://github.com/njhoffman/musicman/compare/v1.169.0...v1.169.1
