@@ -15,7 +15,9 @@ describe('replaceFile', () => {
   beforeEach(() => {
     directory = fs.mkdtempSync(path.join(os.tmpdir(), 'musicman-replace-'));
     file = path.join(directory, 'song.mp3');
-    fs.writeFileSync(file, 'old', { mode: 0o640 });
+    fs.writeFileSync(file, 'old');
+    // set apart from the write, whose mode the umask cuts
+    fs.chmodSync(file, 0o640);
   });
 
   afterEach(() => {
