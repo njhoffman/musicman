@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.169.0] - 2027-01-01
+
 ### Added
 
 - Song notifications show the tags suggested for a library song, the ones on the menu's `suggested` line, on a
@@ -3081,7 +3083,8 @@ Maintenance release with no user-facing changes.
 - Initial server with music-metadata handlers and the first routes
 - React client scaffold
 
-[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.168.0...HEAD
+[Unreleased]: https://github.com/njhoffman/musicman/compare/v1.169.0...HEAD
+[1.169.0]: https://github.com/njhoffman/musicman/compare/v1.168.0...v1.169.0
 [1.168.0]: https://github.com/njhoffman/musicman/compare/v1.167.2...v1.168.0
 [1.167.2]: https://github.com/njhoffman/musicman/compare/v1.167.1...v1.167.2
 [1.167.1]: https://github.com/njhoffman/musicman/compare/v1.167.0...v1.167.1
