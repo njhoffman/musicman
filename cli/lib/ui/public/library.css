@@ -309,7 +309,8 @@
 
 /* the cover of a row stands before its title; the scrollbar's width keeps the columns in line */
 .library .heads {
-  padding: 0 0.5rem 0.3rem 3.75rem;
+  padding: 0 0.5rem 0.3rem 5.5rem;
+  position: relative;
   border-bottom: 1px solid var(--line);
   overflow-y: scroll;
   scrollbar-gutter: stable;
@@ -349,12 +350,41 @@
   position: relative;
 }
 
-.library .row {
+.library .line {
   position: absolute;
   left: 0;
   right: 0;
   height: 48px;
-  padding: 0 0.5rem 0 3.75rem;
+}
+
+.library .pick {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.library .line .pick,
+.library .heads .pick {
+  position: absolute;
+  z-index: 1;
+  left: 0.6rem;
+}
+
+.library .line .pick {
+  top: 15px;
+}
+
+.library .tracks .picks {
+  width: 2rem;
+}
+
+.library .row {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0 0.5rem 0 5.5rem;
   font: inherit;
   color: inherit;
   text-align: left;
@@ -372,7 +402,7 @@
 
 .library .row .image {
   position: absolute;
-  left: 0.5rem;
+  left: 2.25rem;
   top: 4px;
   width: 40px;
 }
@@ -496,15 +526,23 @@
   gap: 0.75rem;
 }
 
-.library .pictures a {
+.library .pictures figure {
   width: 9rem;
+  margin: 0;
 }
 
-.library .pictures a.background {
+.library .pictures figure.background {
   width: 16rem;
 }
 
-.library .pictures a.background .image {
+.library .pictures figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.3rem;
+}
+
+.library .pictures figure.background .image {
   aspect-ratio: 16 / 9;
 }
 
@@ -571,6 +609,278 @@
   font-size: 0.9em;
 }
 
+/* editing */
+
+.library .action {
+  font: inherit;
+  color: var(--text);
+  background: var(--row);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.2rem 0.65rem;
+  cursor: pointer;
+}
+
+.library .action:hover {
+  background: var(--row-hover);
+}
+
+.library .action.main {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.library .action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.library label.action:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.library label.action input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.library .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.library .panel .buttons {
+  margin: 0.75rem 0;
+}
+
+/* the rating bar, a step at a time */
+.library .rate {
+  display: flex;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+
+.library .rate button {
+  width: 1.15rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(var(--line), var(--line)) center / calc(100% - 2px) 0.5rem no-repeat;
+  cursor: pointer;
+}
+
+.library .rate button.filled {
+  background-image: linear-gradient(var(--warn), var(--warn));
+}
+
+.library .rate:hover button:not(:disabled) {
+  background-image: linear-gradient(var(--warn), var(--warn));
+  background-size: calc(100% - 2px) 0.8rem;
+}
+
+.library .rate button:not(:disabled):hover ~ button {
+  background-image: linear-gradient(var(--line), var(--line));
+  background-size: calc(100% - 2px) 0.5rem;
+}
+
+.library .rate output {
+  margin-left: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.library .panel h3 {
+  font-size: 1rem;
+  margin: 0 0 0.3rem;
+}
+
+.library .tag-field {
+  margin: 0.9rem 0;
+}
+
+.library .tag-field h3::first-letter,
+.library .fields-form span::first-letter {
+  text-transform: uppercase;
+}
+
+.library .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  list-style: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+}
+
+.library .chips li {
+  display: flex;
+  align-items: center;
+  padding-left: 0.6rem;
+  background: var(--row);
+  border-radius: 3px;
+}
+
+.library .chips li.add {
+  color: var(--good);
+}
+
+.library .chips li.remove {
+  color: var(--bad);
+}
+
+.library .chips button {
+  font: inherit;
+  color: var(--dim);
+  background: none;
+  border: 0;
+  padding: 0.15rem 0.5rem;
+  cursor: pointer;
+}
+
+.library .chips button:hover {
+  color: var(--text);
+}
+
+.library .value {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.3rem;
+}
+
+.library .value .action {
+  flex: 0 0 5rem;
+}
+
+.library .value input,
+.library .fields-form input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.2rem 0.5rem;
+}
+
+.library .value select {
+  flex: 0 1 7.5rem;
+  min-width: 0;
+}
+
+.library .fields-form label {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.3rem;
+  color: var(--dim);
+}
+
+.library .fields-form span {
+  display: block;
+}
+
+.library .error {
+  color: var(--bad);
+}
+
+.library .preview ol,
+.library .changes,
+.library .history ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.library .preview li,
+.library .changes li {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.library .preview del {
+  color: var(--bad);
+}
+
+.library .preview ins {
+  color: var(--good);
+  text-decoration: none;
+}
+
+.library .history li.run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.library .history li.run > div {
+  flex: 1 1 20rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.library .history .title {
+  display: block;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.library .history .title:hover {
+  text-decoration: underline;
+}
+
+.library .history .changes {
+  flex: 1 1 100%;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.library .panel .changes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.5rem;
+}
+
+.library .panel .changes .action {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+}
+
+.library .message {
+  position: fixed;
+  z-index: 3;
+  left: 1rem;
+  bottom: 1rem;
+  max-width: min(40rem, calc(100vw - 2rem));
+}
+
+.library .message p {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  background: var(--row-hover);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
 @media (max-width: 60rem) {
   .library .panel {
     position: fixed;
@@ -581,13 +891,25 @@
     z-index: 2;
   }
 
+  /* the list stays in reach while songs are picked */
+  .library .panel.picked {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 50vh;
+    border-top: 1px solid var(--line);
+  }
+
+  .library .body:has(.panel.picked) main {
+    padding-bottom: 50vh;
+  }
+
   .library .heads,
   .library .row {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 6.5rem;
   }
 
   /* title, artist and rating are left */
-  .library .heads button:not(:nth-child(1), :nth-child(2), :nth-child(5)),
+  .library .heads button:not(:nth-of-type(1), :nth-of-type(2), :nth-of-type(5)),
   .library .row > span:nth-child(n + 4):not(:nth-child(6)),
   .library .tracks .tags {
     display: none;
@@ -595,6 +917,10 @@
 }
 
 @media (max-width: 44rem) {
+  .library .body:has(.panel.picked) .facets {
+    display: none;
+  }
+
   .library .songs {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);

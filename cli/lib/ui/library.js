@@ -19,6 +19,9 @@ const extraFrames = { TPOS: 'disc', TRCK: 'trackNumber' };
 // the fields of a song in the lists
 const listFields = ['artist', 'title', 'album', 'year', 'genre', 'grouping'];
 
+// a field of one value with more values than this has none to suggest
+const maxValues = 400;
+
 const keyOf = text => crypto.createHash('sha1').update(text).digest('hex').slice(0, 16);
 
 const mostCommon = values => _.first(_.maxBy(_.entries(_.countBy(_.compact(values))), 1)) || null;
@@ -131,15 +134,22 @@ const albumsOf = (songs, layouts) => {
   });
 };
 
-const pictureOf = ({ id, kind, source, width, height }) => ({ id, kind, source, width, height });
+const pictureOf = ({ id, kind, source, width, height, banned }) => ({
+  id,
+  kind,
+  source,
+  width,
+  height,
+  banned: Boolean(banned)
+});
 
-// the pictures not banned of every artist row, by the artist's MusicBrainz id, Spotify id, or name
+// the pictures of every artist row, by the artist's MusicBrainz id, Spotify id, or name
 const readPictures = db => {
   const byArtist = _.groupBy(
     db
       .prepare(
-        `SELECT p.id, p.artist_id, p.kind, p.source, p.width, p.height FROM artist_pictures p
-         WHERE p.banned = 0 ORDER BY p.kind DESC,
+        `SELECT p.id, p.artist_id, p.kind, p.source, p.width, p.height, p.banned FROM artist_pictures p
+         ORDER BY p.kind DESC,
            CASE p.source WHEN 'file' THEN 0 WHEN 'manual' THEN 1 WHEN 'theaudiodb' THEN 2
              WHEN 'fanarttv' THEN 3 ELSE 4 END, p.id`
       )
@@ -174,13 +184,15 @@ const artistsOf = (db, songs, albumOfSong) => {
       if (own.length === 0) {
         return null;
       }
+      const [banned, pictures] = _.partition(picturesFor(group), 'banned');
       const best = _.maxBy(own, song => song.rating || 0);
       return {
         key: keyOf(group.mbid || group.spotifyId || group.name.toLowerCase()),
         name: group.name,
         mbid: group.mbid,
         spotifyId: group.spotifyId,
-        pictures: picturesFor(group),
+        pictures,
+        banned,
         // shown for an artist without a picture
         cover: best.id,
         rating: average(_.reject(_.map(own, 'rating'), _.isNull)),
@@ -257,9 +269,9 @@ const libraryService = ({ db, config, startedAt = Date.now() }) => {
 
   const tags = _.get(config, 'library.tags', []);
   const multiFields = _.map(_.filter(tags, 'multi'), 'name');
-  // the fields counted beside the songs, those of the menu's tags first
+  // the fields counted beside the songs, those of the menu's tags first; ids say nothing to a reader
   const facetFields = _.uniq([..._.get(config, 'menu.tagFields', []), ...multiFields]).filter(
-    name => multiFields.includes(name)
+    name => multiFields.includes(name) && !name.endsWith('_id')
   );
   const shownTags = _.take(facetFields, 3);
 
@@ -394,6 +406,30 @@ const libraryService = ({ db, config, startedAt = Date.now() }) => {
       };
     },
 
+    // who an artist is, for looking it up
+    artistIds: key => {
+      const artist = current().artists.get(key);
+      if (!artist) {
+        throw notFound('That artist is not in the library any more');
+      }
+      return _.pick(artist, ['name', 'mbid', 'spotifyId']);
+    },
+
+    // the values songs have of a field, the most common first; none of a field nearly every song has another of
+    values: name => {
+      const several = multiFields.includes(name);
+      const counts = _.countBy(
+        _.flatMap([...current().songs.values()], ({ meta }) =>
+          _.compact(_.map(several ? `${meta[name] || ''}`.split(',') : [meta[name]], _.trim))
+        )
+      );
+      const values = _.map(
+        _.orderBy(_.entries(counts), [1, 0], ['desc', 'asc']),
+        ([value]) => value
+      );
+      return several || values.length <= maxValues ? values : [];
+    },
+
     artists: () => _.map([...current().artists.values()], artistCard),
 
     artist: key => {
@@ -405,6 +441,7 @@ const libraryService = ({ db, config, startedAt = Date.now() }) => {
       return {
         ...artistCard(artist),
         pictures: artist.pictures,
+        banned: artist.banned,
         albums: _.map(_.sortBy(_.reject(artist.albums, 'single'), 'year'), albumCard),
         tracks: _.map(
           _.orderBy(artist.songs, [({ rating }) => rating || 0, 'meta.title'], ['desc', 'asc']),

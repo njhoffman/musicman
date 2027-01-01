@@ -11,6 +11,8 @@ const { syncPlan } = require('../sync/plan.js');
 const { lazyUserClient } = require('../spotify/userClient.js');
 const { ignorePlaylistId, playlistTargets, songTargets } = require('../sync/targets.js');
 const { reviewActions } = require('../ui/actions.js');
+const { artistPictures } = require('../ui/artistPictures.js');
+const { editService } = require('../ui/edit.js');
 const { pruneThumbs } = require('../ui/images.js');
 const { libraryService } = require('../ui/library.js');
 const { smartService } = require('../smart/service.js');
@@ -31,7 +33,7 @@ const untilSignal = (signals = ['SIGINT', 'SIGTERM', 'SIGHUP']) =>
 
 /**
  * ui: serves the page on 127.0.0.1 (ui.port) until ctrl-c (the musicman-ui service runs it too): the
- * library to browse (songs, albums, artists), the smart playlists, and Spotify: the matches waiting for
+ * library to browse and edit (songs, albums, artists), the smart playlists, and Spotify: the matches waiting for
  * review, accepted, and rejected, with both versions to play and compare and accept or reject, and what
  * the last sync found to transfer between Spotify and the library. Accepting fetches Spotify fields with
  * the app credentials; without them the id alone is written.
@@ -77,6 +79,8 @@ const uiCommand = async ({
     library,
     config,
     actions,
+    edits: editService({ db, config, library, recorded: actions.recorded }),
+    artistPictures: artistPictures({ db, config, env }),
     getClient,
     librarySongs: async () =>
       songTargets(

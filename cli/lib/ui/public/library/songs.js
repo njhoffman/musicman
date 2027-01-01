@@ -7,7 +7,7 @@ import {
   useState
 } from '../vendor/htm-preact.js';
 import { clock, coverUrl, plural, sortBy, termsOf, toggleTerm } from './format.js';
-import { Image, Note, Rating, pending, useApi } from './parts.js';
+import { Image, Note, Pick, Rating, pending, useApi } from './parts.js';
 
 // the height of a row in library.css, and the rows drawn beyond those in view
 const rowHeight = 48;
@@ -59,9 +59,11 @@ const Facet = ({ name, values, terms, onToggle }) => {
 
 /**
  * The songs, only the rows in view drawn. The arrow keys move between rows; a row is a button that opens
- * the song.
+ * the song, x picks it, and a click on its box with Shift picks all from the last one on. list names what is
+ * listed: another list starts at its top, the same one with changed songs stays where it is.
  */
-const Rows = ({ songs, selected, onOpen }) => {
+const Rows = ({ songs, list, selected, onOpen, picked, onPick }) => {
+  const lastPicked = useRef(null);
   const box = useRef(null);
   const [view, setView] = useState({ top: 0, height: 800 });
   const [focused, setFocused] = useState(null);
@@ -73,11 +75,11 @@ const Rows = ({ songs, selected, onOpen }) => {
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, []);
-  // another list starts at its top
   useEffect(() => {
     box.current.scrollTop = 0;
     setFocused(null);
-  }, [songs]);
+    lastPicked.current = null;
+  }, [list]);
   useEffect(() => {
     const row = focused !== null && box.current.querySelector(`[data-row="${focused}"]`);
     if (row) {
@@ -88,8 +90,20 @@ const Rows = ({ songs, selected, onOpen }) => {
   const first = Math.max(0, Math.floor(view.top / rowHeight) - spare);
   const last = Math.min(songs.length, Math.ceil((view.top + view.height) / rowHeight) + spare);
 
+  const pick = (at, on, range = false) => {
+    const from = range && lastPicked.current !== null ? lastPicked.current : at;
+    lastPicked.current = at;
+    onPick(
+      songs.slice(Math.min(from, at), Math.max(from, at) + 1).map(({ id }) => id),
+      on
+    );
+  };
   const onKey = event => {
     const at = Number(event.target.dataset.row);
+    if (event.key === 'x' && songs[at] && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      pick(at, !picked.has(songs[at].id));
+      return;
+    }
     const page = Math.max(1, Math.floor(view.height / rowHeight) - 1);
     const steps = {
       ArrowDown: at + 1,
@@ -124,31 +138,38 @@ const Rows = ({ songs, selected, onOpen }) => {
     <div style=${`height: ${songs.length * rowHeight}px`}>
       ${songs.slice(first, last).map((song, i) => {
         const at = first + i;
-        return html`<button
-          type="button"
-          key=${song.id}
-          class="row ${selected === song.id ? 'selected' : ''}"
-          style=${`top: ${at * rowHeight}px`}
-          data-row=${at}
-          tabindex=${at === (focused === null ? first : focused) ? 0 : -1}
-          aria-expanded=${selected === song.id}
-          onClick=${() => onOpen(song.id)}
-        >
-          <${Image} src=${coverUrl(song.id, 96)} />
-          <span class="title">${song.title || 'Untitled'}</span>
-          <span>${song.artist}</span>
-          <span class="dim">${song.album}</span>
-          <span class="dim">${(song.year || '').slice(0, 4)}</span>
-          <span><${Rating} value=${song.rating} /></span>
-          <span class="dim">${(song.addedAt || '').slice(0, 10)}</span>
-          <span class="dim length">${clock(song.duration)}</span>
-        </button>`;
+        const focusable = at === (focused === null ? first : focused) ? 0 : -1;
+        return html`<div key=${song.id} class="line" style=${`top: ${at * rowHeight}px`}>
+          <${Pick}
+            on=${picked.has(song.id)}
+            label=${`Pick ${song.title || 'Untitled'}`}
+            tabindex=${focusable}
+            onPick=${(on, range) => pick(at, on, range)}
+          />
+          <button
+            type="button"
+            class="row ${selected === song.id || picked.has(song.id) ? 'selected' : ''}"
+            data-row=${at}
+            tabindex=${focusable}
+            aria-expanded=${selected === song.id}
+            onClick=${() => onOpen(song.id)}
+          >
+            <${Image} src=${coverUrl(song.id, 96)} />
+            <span class="title">${song.title || 'Untitled'}</span>
+            <span>${song.artist}</span>
+            <span class="dim">${song.album}</span>
+            <span class="dim">${(song.year || '').slice(0, 4)}</span>
+            <span><${Rating} value=${song.rating} /></span>
+            <span class="dim">${(song.addedAt || '').slice(0, 10)}</span>
+            <span class="dim length">${clock(song.duration)}</span>
+          </button>
+        </div>`;
       })}
     </div>
   </div>`;
 };
 
-export const SongsPage = ({ params, version, selected, onOpen, onParams }) => {
+export const SongsPage = ({ params, version, selected, onOpen, picked, onPick, onParams }) => {
   const query = params.q || '';
   const sort = params.sort || 'artist';
   const descending = params.desc === '1';
@@ -215,6 +236,15 @@ export const SongsPage = ({ params, version, selected, onOpen, onParams }) => {
     </div>
     <div class="list">
       <div class="heads" role="group" aria-label="Sort by">
+        <${Pick}
+          on=${songs.length > 0 && songs.every(({ id }) => picked.has(id))}
+          label="Pick all songs listed"
+          onPick=${on =>
+            onPick(
+              songs.map(({ id }) => id),
+              on
+            )}
+        />
         ${columns.map(
           column =>
             html`<button
@@ -232,7 +262,14 @@ export const SongsPage = ({ params, version, selected, onOpen, onParams }) => {
         pending(state) ||
         (songs.length === 0
           ? html`<${Note}>No songs match. Take a filter out, or search for less.<//>`
-          : html`<${Rows} songs=${songs} selected=${selected} onOpen=${onOpen} />`)
+          : html`<${Rows}
+              songs=${songs}
+              list=${`${query}|${sort}|${descending}`}
+              selected=${selected}
+              onOpen=${onOpen}
+              picked=${picked}
+              onPick=${onPick}
+            />`)
       }
     </div>
   </div>`;

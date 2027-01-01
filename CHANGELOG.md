@@ -6,6 +6,26 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Edit in `musicman ui`: a click rates a song, its picks, context and mood are added and taken out one by one, and Edit
+  fields changes the rest. Songs are written as `musicman edit` writes them, so beets files a song that got its rating
+  and grouping.
+- Pick songs with their boxes (Shift for a range, `x` on a row) in the list, an album or an artist to change up to 2,000
+  at once; the page shows before and after first.
+- Undo after every edit, a History page with the runs of every command and their undo (not those that changed Spotify),
+  and a song's own history with Put back.
+- An artist's pictures can be banned, unbanned, looked up and added in the page.
+
+### Changed
+
+- Edits in the page are counted apart in the undo history (`history.keep`), so they push out no other run.
+
+### Fixed
+
+- The songs in the page stay where they were scrolled to when the library changes.
+- Spotify artist ids are no longer listed among the filters of the page.
+
 ## [1.170.0] - 2027-01-01
 
 ### Added

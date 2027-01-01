@@ -306,6 +306,8 @@ describe('musicman ui library', () => {
     let dom;
     let page;
     let loaded = 0;
+    let posts;
+    let posted;
 
     const until = async (test, what) => {
       for (let i = 0; i < 200; i += 1) {
@@ -341,7 +343,37 @@ describe('musicman ui library', () => {
               ? library.song(Number(key))
               : { songs: library.songs(query), facets: library.facets(query) },
           albums: () => (key ? library.album(key) : { albums: library.albums() }),
-          artists: () => (key ? library.artist(key) : { artists: library.artists() })
+          artists: () => (key ? library.artist(key) : { artists: library.artists() }),
+          fields: () => ({
+            ratingMax: 5,
+            fields: [
+              { name: 'genre', multi: false, values: ['Rock'] },
+              { name: 'mood', multi: true, values: ['Calm'] }
+            ]
+          }),
+          runs: () => ({
+            runs: [
+              {
+                id: 'run-1',
+                command: 'ui-edit',
+                args: ['edit', '2 songs', 'mood=+Dark'],
+                startedAt: '2027-01-01T10:00:00Z',
+                files: 2,
+                undoneBy: null,
+                blocked: null
+              },
+              {
+                id: 'run-0',
+                command: 'sync',
+                args: ['sync'],
+                startedAt: '2027-01-01T09:00:00Z',
+                files: 1,
+                spotify: 3,
+                undoneBy: null,
+                blocked: 'It changed Spotify playlists'
+              }
+            ]
+          })
         }[list]();
       };
       const values = {
@@ -350,9 +382,12 @@ describe('musicman ui library', () => {
         Node: dom.window.Node,
         requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
         cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
-        fetch: async url => {
+        fetch: async (url, { method, body: sent } = {}) => {
           try {
-            const body = answer(url);
+            if (method === 'POST') {
+              posts.push([url, JSON.parse(sent)]);
+            }
+            const body = method === 'POST' ? posted(url) : answer(url);
             return { ok: true, status: 200, json: async () => body };
           } catch (err) {
             return { ok: false, status: 404, json: async () => ({ error: err.message }) };
@@ -362,6 +397,8 @@ describe('musicman ui library', () => {
       Object.entries(values).forEach(([name, value]) =>
         Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
       );
+      posts = [];
+      posted = () => ({ runId: 'run-9', changed: 1, unchanged: 0, failed: [], sorted: [] });
       loaded += 1;
       const url = pathToFileURL(path.join(publicDirectory, 'library', 'main.js')).href;
       page = await import(`${url}?test=${loaded}`);
@@ -393,7 +430,8 @@ describe('musicman ui library', () => {
       $('.tracks .title').click();
       await until(() => $('.panel h2'), 'the song');
       expect($('.panel h2').textContent).to.equal('Soon');
-      expect($('.panel .fields').textContent).to.include('Calm, Deep Focus');
+      await until(() => $('.panel .chips'), 'its tags');
+      expect($('.panel .chips').textContent).to.match(/Calm.*Deep Focus/s);
       $('.panel a').click();
       await until(() => $('.artist-page'), 'the artist');
       expect($('.panel')).to.equal(null);
@@ -410,6 +448,106 @@ describe('musicman ui library', () => {
       await until(() => calm().getAttribute('aria-pressed') === 'true', 'the filter pressed');
       calm().click();
       await until(() => all('.row').length === 3, 'all songs again');
+    });
+
+    const type = (field, value) => {
+      field.value = value;
+      field.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    };
+    const button = (text, within = '#app') =>
+      all(`${within} button`).find(el => el.textContent.trim() === text);
+
+    it('should rate and tag a song from its panel, and undo it', async () => {
+      go('#/songs?q=Soon');
+      await until(() => $('.row'), 'the song');
+      $('.row').click();
+      await until(() => $('.panel .chips'), 'its tags');
+      $('[aria-label="Rate 5.0"]').click();
+      await until(() => /1 song changed/.test($('.message').textContent), 'the message');
+      expect(posts).to.deep.equal([
+        ['/api/library/edit', { ids: [ids.second], changes: { rating: '5.0' } }]
+      ]);
+      await until(() => !$('[aria-label="Remove Calm"]').disabled, 'the panel ready again');
+      $('[aria-label="Remove Calm"]').click();
+      await until(() => posts.length === 2, 'the tag');
+      expect(posts[1][1].changes).to.deep.equal({ mood: { remove: ['Calm'] } });
+      await until(() => !button('Undo', '.message').disabled, 'undo');
+      posted = () => ({ complete: true, files: 1 });
+      button('Undo', '.message').click();
+      await until(() => /Undone, 1 song/.test($('.message').textContent), 'undone');
+      expect(posts[2][0]).to.equal('/api/history/run-9/undo');
+    });
+
+    it('should save only the fields that changed, and keep the form when it fails', async () => {
+      go('#/songs?q=Loser');
+      await until(() => $('.row'), 'the song');
+      $('.row').click();
+      await until(() => button('Edit fields'), 'the button');
+      button('Edit fields').click();
+      await until(() => $('[name=genre]'), 'the form');
+      expect($('[name=genre]').value).to.equal('Rock');
+      expect(button('Save').disabled).to.equal(true);
+      type($('[name=genre]'), 'Folk');
+      await until(() => !button('Save').disabled, 'save');
+      posted = () => {
+        throw new Error('disk full');
+      };
+      button('Save').click();
+      await until(() => /disk full/.test($('.message').textContent), 'the error');
+      expect(posts[0][1].changes).to.deep.equal({ genre: 'Folk' });
+      expect($('[name=genre]').value).to.equal('Folk');
+    });
+
+    it('should change the songs picked only after showing before and after', async () => {
+      go('#/songs');
+      await until(() => all('.row').length === 3, 'the songs');
+      all('.line .pick')[0].click();
+      await until(() => $('.panel.picked'), 'the panel');
+      all('.line .pick')[2].dispatchEvent(
+        new dom.window.MouseEvent('click', { bubbles: true, shiftKey: true })
+      );
+      await until(() => /3 songs picked/.test($('.panel h2').textContent), 'all three');
+      expect(button('Preview').disabled).to.equal(true);
+      type($('[name=values-mood-add]'), 'Dark');
+      await until(() => !button('Add', '.panel').disabled, 'add');
+      button('Add', '.panel').click();
+      await until(() => !button('Preview').disabled, 'the preview button');
+      posted = () => ({
+        songs: [
+          {
+            id: 1,
+            title: 'Soon',
+            changes: [{ field: 'mood', before: 'Calm', after: 'Dark, Calm' }]
+          }
+        ],
+        unchanged: 2,
+        missing: []
+      });
+      button('Preview').click();
+      await until(() => $('.preview ins'), 'the preview');
+      expect($('.preview').textContent).to.include('Dark, Calm');
+      expect(button('Change 1 song')).to.not.equal(undefined);
+
+      // another change needs another look
+      $('[aria-label="Rate 4.0"]').click();
+      await until(() => button('Preview') && !$('.preview'), 'the preview gone');
+      button('Preview').click();
+      await until(() => button('Change 1 song'), 'the preview again');
+      posted = () => ({ runId: 'r', changed: 1, unchanged: 2, failed: [], sorted: [] });
+      button('Change 1 song').click();
+      await until(() => /1 song changed/.test($('.message').textContent), 'the message');
+      const [url, { ids: sent, changes }] = posts[posts.length - 1];
+      expect(url).to.equal('/api/library/edit');
+      expect(sent).to.have.members(Object.values(ids));
+      expect(changes).to.deep.equal({ mood: { add: ['Dark'], remove: [] }, rating: '4.0' });
+    });
+
+    it('should list the runs, with undo for those the page can undo', async () => {
+      go('#/history');
+      await until(() => all('.run').length === 2, 'the runs');
+      expect($('.run').textContent).to.include('edit 2 songs mood=+Dark');
+      expect(all('.run')[1].textContent).to.include('changed Spotify playlists');
+      expect(all('.run .action')).to.have.lengthOf(1);
     });
 
     it('should say so when nothing matches, or an album is gone', async () => {

@@ -330,7 +330,7 @@ const recordUndo = (undoneId, { complete = true } = {}) => {
 
 /**
  * Removes the runs beyond the newest keep, with their changes, never the ones still going (running, their
- * ids). Menu presses, a run each, and host syncs (sync --hosts, the daemon's every 15 minutes) are each
+ * ids). Menu presses and edits in the page, a run each, and host syncs (sync --hosts, the daemon's every 15 minutes) are each
  * counted apart, so they push out no other run. A run is as new as its last tag change, so one that took
  * hours is not old the moment it ends.
  */
@@ -343,6 +343,7 @@ const pruneHistory = (db, keep = defaultKeep, { running = [], onPruned = _.noop 
              PARTITION BY CASE
                WHEN h.command = 'menu' THEN 1
                WHEN h.command = 'sync' AND h.args LIKE '%"--hosts"%' THEN 2
+               WHEN h.command = 'ui-edit' THEN 3
                ELSE 0 END
              ORDER BY MAX(h.started_at, COALESCE(last.at, '')) DESC, h.id DESC
            ) AS place

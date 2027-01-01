@@ -1,9 +1,11 @@
 // the library pages: albums, artists and songs, by the part of the address after #
-import { html, render, useEffect, useRef, useState } from '../vendor/htm-preact.js';
+import { html, render, useEffect, useMemo, useRef, useState } from '../vendor/htm-preact.js';
 import { api } from '../dom.js';
 import { AlbumPage, AlbumsPage } from './albums.js';
 import { ArtistPage, ArtistsPage } from './artists.js';
+import { Message, PickedPanel, useEdits } from './edit.js';
 import { href, parseHash } from './format.js';
+import { HistoryPage } from './history.js';
 import { Note } from './parts.js';
 import { SongPanel } from './song.js';
 import { SongsPage } from './songs.js';
@@ -14,7 +16,8 @@ const pollMs = 15000;
 const pages = [
   { page: 'albums', label: 'Albums', List: AlbumsPage, One: AlbumPage },
   { page: 'artists', label: 'Artists', List: ArtistsPage, One: ArtistPage },
-  { page: 'songs', label: 'Songs', List: SongsPage }
+  { page: 'songs', label: 'Songs', List: SongsPage },
+  { page: 'history', label: 'History', List: HistoryPage }
 ];
 
 const useHash = () => {
@@ -32,10 +35,16 @@ const useHash = () => {
   return [hash, replace];
 };
 
-// a number that goes up when the library changed since the page was opened
+// a number that goes up when the library changed since the page was opened, and asking for it now
 const useVersion = () => {
   const [version, setVersion] = useState(0);
   const seen = useRef(null);
+  const refresh = useRef(async () => {
+    const answer = await api('/api/library/version').catch(() => null);
+    // the history also changes with what the lists do not show
+    seen.current = answer ? answer.version : seen.current;
+    setVersion(count => count + 1);
+  });
   useEffect(() => {
     const ask = async () => {
       if (document.visibilityState === 'hidden') {
@@ -59,18 +68,22 @@ const useVersion = () => {
       document.removeEventListener('visibilitychange', ask);
     };
   }, []);
-  return version;
+  return [version, refresh.current];
 };
 
 const App = () => {
   const [hash, replace] = useHash();
-  const version = useVersion();
+  const [version, refresh] = useVersion();
+  const edits = useEdits({ version, refresh });
   const [song, setSong] = useState(null);
+  const [picked, setPicked] = useState(() => new Set());
+  const pickedIds = useMemo(() => [...picked], [picked]);
   const { page, key, params } = parseHash(hash);
   const current = pages.find(entry => entry.page === page);
 
   useEffect(() => {
     setSong(null);
+    setPicked(new Set());
     window.scrollTo(0, 0);
     document.title = `${current ? current.label : 'Not found'} - musicman`;
   }, [page, key]);
@@ -89,7 +102,21 @@ const App = () => {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  const shared = { version, selected: song, onOpen: id => setSong(id === song ? null : id) };
+  const onPick = (ids, on) => {
+    const next = new Set(picked);
+    ids.forEach(id => (on ? next.add(id) : next.delete(id)));
+    setPicked(next);
+    // the panel is for one song or for the picked ones
+    setSong(null);
+  };
+  const shared = {
+    version,
+    edits,
+    selected: song,
+    onOpen: id => setSong(id === song ? null : id),
+    picked,
+    onPick
+  };
   const View = current && (key ? current.One : current.List);
   return html`<header>
       <h1>musicman</h1>
@@ -131,10 +158,22 @@ const App = () => {
           key="panel"
           id=${song}
           version=${version}
+          edits=${edits}
           onClose=${() => setSong(null)}
         />`
       }
-    </div>`;
+      ${
+        song === null &&
+        picked.size > 0 &&
+        html`<${PickedPanel}
+          key="picked"
+          ids=${pickedIds}
+          edits=${edits}
+          onClear=${() => setPicked(new Set())}
+        />`
+      }
+    </div>
+    <${Message} edits=${edits} />`;
 };
 
 const root = document.getElementById('app');

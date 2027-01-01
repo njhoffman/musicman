@@ -7,7 +7,9 @@ const { candidateOf, looseQuery, matchSimilarity, searchQuery } = require('../sp
 const { addToManifest, downloadStatus } = require('../sync/pull.js');
 const { searchTracks, songFields } = require('../sync/match.js');
 const { runningRuns, runsDirectory } = require('../utils/runs.js');
-const { HttpError, sendFile } = require('./http.js');
+const { editRun } = require('./edit.js');
+const { editRoutes } = require('./editRoutes.js');
+const { HttpError, readBody, sendFile } = require('./http.js');
 const { imageService } = require('./images.js');
 const { libraryService } = require('./library.js');
 const { libraryRoutes } = require('./libraryRoutes.js');
@@ -47,26 +49,6 @@ const sendJson = (res, status, body) => {
   });
   res.end(JSON.stringify(body));
 };
-
-const readBody = req =>
-  new Promise((resolve, reject) => {
-    let text = '';
-    req.on('data', chunk => {
-      text += chunk;
-      if (text.length > 64 * 1024) {
-        reject(new HttpError(413, 'Request body too large'));
-        req.destroy();
-      }
-    });
-    req.on('end', () => {
-      try {
-        resolve(text ? JSON.parse(text) : {});
-      } catch {
-        reject(new HttpError(400, 'Request body is not JSON'));
-      }
-    });
-    req.on('error', reject);
-  });
 
 // a file of the page, never outside the public directory
 const sendStatic = async (res, urlPath) => {
@@ -201,7 +183,7 @@ const trackIdOf = body => {
  *   POST /api/downloads/cancel           stop the download the page started
  *   POST /api/spotify/refresh            refresh the cached Spotify playlists, as sync does first
  *   GET  /api/history                    the runs of the page with what undoing each would do
- *   POST /api/history/<run id>/undo      { force } undo a run of the page
+ *   POST /api/history/<run id>/undo      { force } undo a run that did not change Spotify
  * Only requests from the page itself are answered (checkOrigin), so another site can neither read
  * the access token nor act. getUserToken() resolves to { accessToken, scope } of the logged in user.
  * Dependencies: db, config, actions (reviewActions), getClient() a Spotify app client or null without
@@ -228,14 +210,18 @@ const createHandler = ({
   // the smart playlists (smart/service.js), null to leave their page without data
   smart = null,
   library = libraryService({ db, config }),
-  images = imageService()
+  images = imageService(),
+  // editService and artistPictures, null to leave the library pages reading only
+  edits = null,
+  artistPictures = null
 }) => {
   const baseDirectory = path.resolve(config.mpd.baseDirectory);
 
-  // runs of other commands going on now; the page's own accept and reject are ui runs
+  // runs of other commands going on now, without the page's own
   const otherRuns = () =>
-    _.map(_.reject(running(), { command: 'ui' }), run =>
-      _.pick(run, ['id', 'command', 'args', 'startedAt'])
+    _.map(
+      _.reject(running(), ({ command }) => ['ui', editRun].includes(command)),
+      run => _.pick(run, ['id', 'command', 'args', 'startedAt'])
     );
 
   /**
@@ -295,6 +281,7 @@ const createHandler = ({
 
   const routes = [
     ...libraryRoutes({ db, baseDirectory, library, images }),
+    ...(edits ? editRoutes({ library, edits, artistPictures }) : []),
     ...(smart
       ? smartRoutes({ service: smart, readBody, invalid: message => new HttpError(400, message) })
       : []),
@@ -454,6 +441,8 @@ const createHandler = ({
         }
         return {
           ok: true,
+          // false when something changed since was kept as it is
+          complete: _.get(result, 'complete', true),
           files: _.get(result, 'tags.restored.length', 0),
           matches: _.get(result, 'matches.length', 0),
           moves: _.get(result, 'moves.restored.length', 0)

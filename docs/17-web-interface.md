@@ -1,7 +1,7 @@
 # Web interface
 
 `musicman ui` at `http://127.0.0.1:6660/`: what the command line does, where a page does it as well or better.
-Agreed on 2027-01-01; built in phases, each a release. Status: phase 1.
+Agreed on 2027-01-01; built in phases, each a release. Status: phase 2.
 
 ## Decisions
 
@@ -16,18 +16,18 @@ Agreed on 2027-01-01; built in phases, each a release. Status: phase 1.
 
 ## Commands
 
-| Command                                     | In the page                             | Phase |
-| ------------------------------------------- | --------------------------------------- | ----- |
-| `view` `search` `values` `stats`            | songs, filters with counts              | 1     |
-| `artists`                                   | artist pages                            | 1     |
-| `artists` ban, unban, add, fetch            | on the artist's page                    | 2     |
-| `edit` `history` `undo` `logs`              | song panel, editing many, list of runs  | 2     |
-| `player` `play` `add` `back` `status` `spotify` | player bar and queue                | 3     |
-| `playlist` `smart` `save`                   | playlists                               | 4     |
-| `triage` `shuffle` `recommend` `discography` `charts` | rating view, discover         | 5     |
-| `check` `sync` `report` `sort`              | maintenance, with the Spotify lists     | 5     |
-| `analyze` `youtube` `musixmatch`, `db` update and backup | jobs to start and follow   | 5     |
-| `db` restore and compact, `sync --login` and `--hosts`, `scrobble login`, `menu` `completion` `manpage` `ui` | no | |
+| Command                                                                                                      | In the page                            | Phase |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------- | ----- |
+| `view` `search` `values` `stats`                                                                             | songs, filters with counts             | 1     |
+| `artists`                                                                                                    | artist pages                           | 1     |
+| `artists` ban, unban, add, fetch                                                                             | on the artist's page                   | 2     |
+| `edit` `history` `undo` `logs`                                                                               | song panel, editing many, list of runs | 2     |
+| `player` `play` `add` `back` `status` `spotify`                                                              | player bar and queue                   | 3     |
+| `playlist` `smart` `save`                                                                                    | playlists                              | 4     |
+| `triage` `shuffle` `recommend` `discography` `charts`                                                        | rating view, discover                  | 5     |
+| `check` `sync` `report` `sort`                                                                               | maintenance, with the Spotify lists    | 5     |
+| `analyze` `youtube` `musixmatch`, `db` update and backup                                                     | jobs to start and follow               | 5     |
+| `db` restore and compact, `sync --login` and `--hosts`, `scrobble login`, `menu` `completion` `manpage` `ui` | no                                     |       |
 
 ## Phases
 
@@ -52,15 +52,40 @@ Agreed on 2027-01-01; built in phases, each a release. Status: phase 1.
   `~/.cache/musicman/thumbs` up to 300 MB, pruned when the server starts. Without `magick` the originals are sent.
 - **Changes** elsewhere show within 15 seconds: the page asks for `/api/library/version`.
 
-| Route                            | Answer                                            |
-| -------------------------------- | ------------------------------------------------- |
-| `/api/library/version`           | a text that changes when the lists do             |
-| `/api/library/songs?q=`          | the songs of a query, and the counts of its values |
-| `/api/library/songs/ID`          | every field of a song                             |
-| `/api/library/albums`, `/KEY`    | albums; one with its tracks                       |
-| `/api/library/artists`, `/KEY`   | artists; one with pictures, albums and songs      |
-| `/api/songs/ID/cover?size=`      | a cover, the original without a size              |
-| `/api/pictures/ID?size=`         | an artist picture that is not banned              |
+## How phase 2 works
+
+- **Writing** (`ui/edit.js`) uses the functions of `musicman edit`: the files are read again just before, only the fields
+  assigned are written, songs that would not change are left alone, then the database is updated and beets files what is
+  ready. Ratings go in half steps and are never taken away; undo does that.
+- **Runs** are archived as `ui-edit`, one per edit, in the queue of the review actions: the journal records one run at a
+  time. `pruneHistory` counts them apart from other commands.
+- **Many songs**: at most 2,000 in an edit, and in a run undone here. The preview comes from the database, and from the
+  files that changed since.
+- **Undo** takes any run that is over and did not change Spotify. What changed since is kept, and the page says so;
+  `musicman undo --force` restores that too. A file beets moved stays in its new place.
+- **Pictures** (`ui/artistPictures.js`) go through `musicman artists`. A ban is not a run, it is taken back with Unban.
+
+| Route                                                | Does                                       |
+| ---------------------------------------------------- | ------------------------------------------ |
+| `/api/library/fields`                                | the fields to edit, with values to suggest |
+| POST `/api/library/preview`, `/edit`                 | `{ ids, changes }`: compares, writes       |
+| `/api/library/songs/ID/history`                      | a song's changes; POST `/CHANGE/put-back`  |
+| `/api/library/runs`, `/ID`                           | the runs; one with its changes             |
+| POST `/api/history/ID/undo`                          | undoes a run                               |
+| POST `/api/pictures/ID/ban`, `/unban`                | bans a picture, or takes that back         |
+| POST `/api/library/artists/KEY/look-up`, `/pictures` | looks for pictures; adds one (base64)      |
+
+## Routes of phase 1
+
+| Route                          | Answer                                             |
+| ------------------------------ | -------------------------------------------------- |
+| `/api/library/version`         | a text that changes when the lists do              |
+| `/api/library/songs?q=`        | the songs of a query, and the counts of its values |
+| `/api/library/songs/ID`        | every field of a song                              |
+| `/api/library/albums`, `/KEY`  | albums; one with its tracks                        |
+| `/api/library/artists`, `/KEY` | artists; one with pictures, albums and songs       |
+| `/api/songs/ID/cover?size=`    | a cover, the original without a size               |
+| `/api/pictures/ID?size=`       | an artist picture that is not banned               |
 
 ## The service
 

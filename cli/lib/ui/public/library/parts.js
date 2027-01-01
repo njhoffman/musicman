@@ -56,6 +56,18 @@ export const Rating = ({ value }) =>
         <span aria-hidden="true">${Number(value).toFixed(1)}</span>
       </span>`;
 
+// the box that picks a song, or all; onPick(on, range) with range when Shift was held
+export const Pick = ({ on, label, tabindex = 0, onPick }) =>
+  html`<input
+    type="checkbox"
+    class="pick"
+    name="pick"
+    checked=${on}
+    aria-label=${label}
+    tabindex=${tabindex}
+    onClick=${event => onPick(event.target.checked, event.shiftKey)}
+  />`;
+
 // a bar per song in album order, as high as its rating: what an album is like at a glance
 export const Profile = ({ ratings }) => {
   const rated = ratings.filter(rating => rating !== null);
@@ -96,10 +108,21 @@ export const ArtistCard = ({ artist }) =>
   </a>`;
 
 // a table of some songs, all of its rows drawn: for an album or an artist
-export const TrackTable = ({ tracks, numbered = false, onOpen, selected }) =>
+export const TrackTable = ({ tracks, numbered = false, onOpen, selected, picked, onPick }) =>
   html`<table class="tracks">
     <thead>
       <tr>
+        <th class="picks" scope="col">
+          <${Pick}
+            on=${tracks.length > 0 && tracks.every(({ id }) => picked.has(id))}
+            label="Pick all songs"
+            onPick=${on =>
+              onPick(
+                tracks.map(({ id }) => id),
+                on
+              )}
+          />
+        </th>
         ${numbered && html`<th class="number" scope="col">No.</th>`}
         <th scope="col">Title</th>
         <th scope="col">${numbered ? 'Artist' : 'Album'}</th>
@@ -111,7 +134,17 @@ export const TrackTable = ({ tracks, numbered = false, onOpen, selected }) =>
     <tbody>
       ${tracks.map(
         song =>
-          html`<tr key=${song.id} class=${selected === song.id ? 'selected' : ''}>
+          html`<tr
+            key=${song.id}
+            class=${selected === song.id || picked.has(song.id) ? 'selected' : ''}
+          >
+            <td class="picks">
+              <${Pick}
+                on=${picked.has(song.id)}
+                label=${`Pick ${song.title || 'Untitled'}`}
+                onPick=${on => onPick([song.id], on)}
+              />
+            </td>
             ${
               numbered &&
               html`<td class="number">

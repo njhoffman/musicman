@@ -847,7 +847,13 @@ describe('musicman ui', () => {
       const body = await (await fetch(`${base}/api/history`)).json();
       expect(body).to.deep.equal({ runs: [], marker: changeMarkers(db).history });
       const undone = await post('/api/history/20261101-100000-ui/undo', { force: true });
-      expect(await undone.json()).to.deep.equal({ ok: true, files: 1, matches: 1, moves: 0 });
+      expect(await undone.json()).to.deep.equal({
+        ok: true,
+        complete: true,
+        files: 1,
+        matches: 1,
+        moves: 0
+      });
       expect((await post('/api/history/gone/undo', {})).status).to.equal(404);
       expect(calls).to.deep.equal([
         ['undo', '20261101-100000-ui', { force: true }],

@@ -19,7 +19,8 @@ const {
 } = require('../sync/match.js');
 const { pathLayouts } = require('../beets/layout.js');
 const { readBeetsConfig } = require('../spotify/beets.js');
-const { finishRun, startRun } = require('../utils/runs.js');
+const { finishRun, runningRuns, runsDirectory, startRun } = require('../utils/runs.js');
+const { editRun, maxSongs } = require('./edit.js');
 const { applyUndo, findHistoryRun, listHistory, planUndo } = require('../history/undo.js');
 
 /**
@@ -95,9 +96,10 @@ const reviewActions = ({ db, config, getClient, beet }) => {
   };
   const layouts = () => pathLayouts(_.get(readBeetsConfig(config.sync.beetsConfig), 'paths'));
 
-  const recorded = (args, work) => {
+  // work as one run; discard(result) tells of a run that changed nothing, which is not archived
+  const recorded = (args, work, { command = 'ui', discard = () => false } = {}) => {
     const next = queue.then(async () => {
-      const run = startRun({ command: 'ui', args, config });
+      const run = startRun({ command, args, config });
       beginJournal({ run, config, db });
       let result;
       let error;
@@ -113,6 +115,7 @@ const reviewActions = ({ db, config, getClient, beet }) => {
           config,
           result,
           error,
+          discard: !error && discard(result),
           exitCode: error || _.get(result, 'failed.length') ? 1 : 0
         });
       }
@@ -137,11 +140,17 @@ const reviewActions = ({ db, config, getClient, beet }) => {
     return err;
   };
 
-  // a ui run that can be undone: recorded, not undone yet, without Spotify changes
+  // a run that can be undone here: recorded, over, not undone yet, without Spotify changes
   const undoableRun = runId => {
     const run = _.find(listHistory(db), { id: runId });
-    if (!run || run.command !== 'ui') {
-      throw fail(404, `No run ${runId} of the page`);
+    if (!run) {
+      throw fail(404, `No run ${runId}`);
+    }
+    if (_.some(runningRuns(runsDirectory(config)), { id: runId })) {
+      throw fail(409, `${runId} is still going`);
+    }
+    if (run.files > maxSongs) {
+      throw fail(409, `${runId} changed ${run.files} files, undo it with musicman undo ${runId}`);
     }
     if (run.undoneBy) {
       throw fail(409, `${runId} was already undone by ${run.undoneBy}`);
@@ -153,6 +162,7 @@ const reviewActions = ({ db, config, getClient, beet }) => {
   };
 
   return {
+    recorded,
     remember,
     /**
      * Repairs duplicate groups from the page, each { files, keep }: the plan is made again from the
@@ -184,10 +194,10 @@ const reviewActions = ({ db, config, getClient, beet }) => {
     },
     // resolves once the actions going on are done
     idle: () => queue,
-    // undoes a run of the page (force: also files and rows changed since), as musicman undo does
+    // undoes a run (force: also files and rows changed since), as musicman undo does
     undo: (runId, { force = false } = {}) => {
-      undoableRun(runId);
-      return recorded(['undo', runId], async () => {
+      const { command } = undoableRun(runId);
+      const undo = async () => {
         const run = undoableRun(runId);
         const plan = planUndo(db, findHistoryRun(listHistory(db), run.id), {
           force,
@@ -195,7 +205,8 @@ const reviewActions = ({ db, config, getClient, beet }) => {
         });
         const result = await applyUndo({ db, config, client: null, plan, beet });
         return { ...result, failed: [...result.moves.failed, ...result.tags.failed] };
-      });
+      };
+      return recorded(['undo', runId], undo, { command: command === 'ui' ? 'ui' : editRun });
     },
     accept: (songId, trackId) => {
       const item = itemFor(songId, trackId);

@@ -52,7 +52,8 @@ const libraryRoutes = ({ db, baseDirectory, library, images }) => {
     get(/^\/api\/pictures\/(\d{1,15})$/, async (req, res, [id]) => {
       const size = sizeOf(req);
       const picture = pictureById(db, Number(id));
-      if (!picture || picture.banned) {
+      // a banned one only for the list it can be taken out of
+      if (!picture || (picture.banned && !paramsOf(req).has('banned'))) {
         throw new HttpError(404, `No picture ${id}`);
       }
       await images.picture(req, res, picture.file, size);

@@ -67,7 +67,7 @@ export const AlbumsPage = ({ params, version, onParams }) => {
     }`;
 };
 
-export const AlbumPage = ({ id, version, selected, onOpen }) => {
+export const AlbumPage = ({ id, version, selected, onOpen, picked, onPick }) => {
   const state = useApi(`/api/library/albums/${id}`, version);
   const album = state.data && state.data.key === id ? state.data : null;
   if (!album) {
@@ -96,6 +96,13 @@ export const AlbumPage = ({ id, version, selected, onOpen }) => {
         </p>
       </div>
     </header>
-    <${TrackTable} tracks=${album.tracks} numbered selected=${selected} onOpen=${onOpen} />
+    <${TrackTable}
+      tracks=${album.tracks}
+      numbered
+      selected=${selected}
+      onOpen=${onOpen}
+      picked=${picked}
+      onPick=${onPick}
+    />
   </article>`;
 };

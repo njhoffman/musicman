@@ -1,4 +1,5 @@
 import { html, useMemo } from '../vendor/htm-preact.js';
+import { api } from '../dom.js';
 import { includesText, pictureUrl, plural, sortBy } from './format.js';
 import { AlbumCard, ArtistCard, Image, Note, TrackTable, pending, useApi } from './parts.js';
 
@@ -55,7 +56,101 @@ export const ArtistsPage = ({ params, version, onParams }) => {
     }`;
 };
 
-export const ArtistPage = ({ id, version, selected, onOpen }) => {
+// a file as base64, as the server takes it
+const readFile = file =>
+  new Promise((resolve, reject) => {
+    const reader = new window.FileReader();
+    reader.onload = () => resolve(reader.result.replace(/^[^,]*,/, ''));
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+
+const Picture = ({ picture, edits }) => {
+  const query = picture.banned ? '&banned=1' : '';
+  const action = picture.banned ? 'unban' : 'ban';
+  return html`<figure class=${picture.kind}>
+    <a
+      href=${`${pictureUrl(picture.id)}${picture.banned ? '?banned=1' : ''}`}
+      target="_blank"
+      rel="noopener"
+      aria-label=${`Open ${picture.kind} ${picture.id} from ${picture.source}`}
+    >
+      <${Image} src=${`${pictureUrl(picture.id, 320)}${query}`} />
+    </a>
+    <figcaption>
+      <span class="dim">${picture.source}</span>
+      <button
+        type="button"
+        class="action"
+        disabled=${edits.saving}
+        aria-label=${`${picture.banned ? 'Unban' : 'Ban'} ${picture.kind} ${picture.id}`}
+        onClick=${() =>
+          edits.act(
+            () => api(`/api/pictures/${picture.id}/${action}`, {}),
+            () => ({ text: picture.banned ? 'Picture unbanned' : 'Picture banned' })
+          )}
+      >
+        ${picture.banned ? 'Unban' : 'Ban'}
+      </button>
+    </figcaption>
+  </figure>`;
+};
+
+const Pictures = ({ artist, edits }) => {
+  const url = `/api/library/artists/${artist.key}`;
+  const lookUp = () =>
+    edits.act(
+      () => api(`${url}/look-up`, {}),
+      ({ pictures, error }) => ({
+        text: `${plural(pictures, 'picture')}${error ? `. ${error}` : ''}`,
+        error: Boolean(error)
+      })
+    );
+  const add = event => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (file) {
+      edits.act(
+        async () => api(`${url}/pictures`, { name: file.name, data: await readFile(file) }),
+        () => ({ text: 'Picture added' })
+      );
+    }
+  };
+  const shown = pictures =>
+    html`<div class="pictures">
+      ${pictures.map(
+        picture => html`<${Picture} key=${picture.id} picture=${picture} edits=${edits} />`
+      )}
+    </div>`;
+  return html`<section>
+    <h2>Pictures</h2>
+    ${shown(artist.pictures)}
+    <p class="buttons">
+      <button type="button" class="action" disabled=${edits.saving} onClick=${lookUp}>
+        ${edits.saving ? 'Working...' : 'Look for pictures'}
+      </button>
+      <label class="action">
+        Add a picture
+        <input
+          type="file"
+          name="picture"
+          accept="image/jpeg,image/png,image/webp"
+          disabled=${edits.saving}
+          onChange=${add}
+        />
+      </label>
+    </p>
+    ${
+      artist.banned.length > 0 &&
+      html`<details>
+        <summary>${plural(artist.banned.length, 'banned picture')}</summary>
+        ${shown(artist.banned)}
+      </details>`
+    }
+  </section>`;
+};
+
+export const ArtistPage = ({ id, version, selected, onOpen, picked, onPick, edits }) => {
   const state = useApi(`/api/library/artists/${id}`, version);
   const artist = state.data && state.data.key === id ? state.data : null;
   if (!artist) {
@@ -87,28 +182,14 @@ export const ArtistPage = ({ id, version, selected, onOpen }) => {
     }
     <section>
       <h2>Songs</h2>
-      <${TrackTable} tracks=${artist.tracks} selected=${selected} onOpen=${onOpen} />
+      <${TrackTable}
+        tracks=${artist.tracks}
+        selected=${selected}
+        onOpen=${onOpen}
+        picked=${picked}
+        onPick=${onPick}
+      />
     </section>
-    ${
-      artist.pictures.length > 0 &&
-      html`<section>
-        <h2>Pictures</h2>
-        <div class="pictures">
-          ${artist.pictures.map(
-            picture =>
-              html`<a
-                key=${picture.id}
-                class=${picture.kind}
-                href=${pictureUrl(picture.id)}
-                target="_blank"
-                rel="noopener"
-                aria-label=${`Open ${picture.kind} ${picture.id} from ${picture.source}`}
-              >
-                <${Image} src=${pictureUrl(picture.id, 320)} />
-              </a>`
-          )}
-        </div>
-      </section>`
-    }
+    <${Pictures} artist=${artist} edits=${edits} />
   </article>`;
 };

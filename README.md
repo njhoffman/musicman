@@ -217,8 +217,9 @@ for `musicman undo`. [docs/08-check.md](docs/08-check.md)
 lists the checks and repairs.
 
 `musicman ui` serves a web page on 127.0.0.1 (`ui.port`, 6660); the `musicman-ui` service keeps it running. It opens on
-the library: albums, artists with their pictures, and songs with the filters of `musicman search`
-([docs/17-web-interface.md](docs/17-web-interface.md)).
+the library: albums, artists with their pictures, and songs with the filters of `musicman search`.
+Ratings, tags and other fields are edited there, one song or many at once, and its History page undoes the runs of every
+command ([docs/17-web-interface.md](docs/17-web-interface.md)).
 
 Its Spotify page (`/spotify.html`) lists the Spotify
 matches waiting for review, accepted in review, and rejected; picking a song shows the local file and the
