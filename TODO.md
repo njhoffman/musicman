@@ -199,6 +199,13 @@ Docs: `docs/07-menu.md`, README "Spotify shuffle".
       the playlist) has run only in specs. Set `shuffle.listSize` to 3 or so (1.77.0), shuffle, and listen past
       the third track, once with the desktop app and once on the phone with the app closed
       (`journalctl --user -u musicman-notify` logs a failure).
+- [ ] **The heart ignores other releases of a liked song.** (p3) [bug] (added 2026-12-31) With another release playing, the song's rating and tags show but no heart
+      and no playlists: Starcadian - Interspace is liked as the single (4sZ3hUbwzxGo2ERNoekmzI), and the
+      Midnight Signals album track (0ViVqX6QDJKUD2sDKYDint, another ISRC, found by its tags) is not.
+      `likeFacts` (cli/lib/notify/liked.js) and the playlists of `musicman status` ask only for the playing
+      track's id. Suggested: when the library file is linked to another track id, also count that id's
+      like and playlists; to decide first, whether the heart should look different then, since Spotify's
+      own app shows the playing release as not liked.
 
 ## 11. Research and other services
 
