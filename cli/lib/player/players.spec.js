@@ -691,6 +691,28 @@ describe('Menu players', () => {
       expect(failed).to.deep.equal({ state: null, error: 'failed (403): Premium required' });
     });
 
+    it('should start the song again when Spotify refuses to go back, not on other errors', async () => {
+      const refusing = message => {
+        const sent = [];
+        const request = async (method, url) => {
+          sent.push([method, url]);
+          if (method === 'POST') {
+            throw Object.assign(new Error(message), { status: 403 });
+          }
+          return null;
+        };
+        return { sent, player: spotifyConnectPlayer({ client: () => ({ request }) }) };
+      };
+      const back = ['POST', '/me/player/previous'];
+      const refused = refusing('failed (403): Player command failed: Restriction violated');
+      await refused.player.prev();
+      expect(refused.sent).to.deep.equal([back, ['PUT', '/me/player/seek?position_ms=0']]);
+      const free = refusing('failed (403): Player command failed: Premium required');
+      const error = await free.player.prev().catch(err => err);
+      expect(error.message).to.include('Premium required');
+      expect(free.sent).to.deep.equal([back]);
+    });
+
     it('should send play, pause, next, previous, absolute seek and volume, repeat and open', async () => {
       const fake = fakeClient(playback());
       const player = spotifyConnectPlayer(fake);

@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- `prev` also starts the song again when Spotify refuses to go back on another device (a phone, a speaker), instead
+  of failing.
+
 ## [1.169.1] - 2027-01-01
 
 ### Changed

@@ -542,6 +542,9 @@ const spotifyPlayer = ({ run = runFile, names = spotifyMprisNames } = {}) => {
 const connectRepeat = { off: 'off', playlist: 'context', track: 'track' };
 const connectRepeatModes = _.invert(connectRepeat);
 
+// the Web API's message (a 403, as a missing scope or Premium is) for a command not allowed at the moment
+const restrictedPattern = /restriction violated/i;
+
 /**
  * Spotify playing on another Spotify Connect device (a phone, a speaker) through the Web API player
  * endpoints (Premium, the playback scopes), for when the desktop app on this computer is not the one
@@ -615,7 +618,16 @@ const spotifyConnectPlayer = ({ client, hostname = os.hostname() }) => {
     pause: () => put('/me/player/pause'),
     stop: () => put('/me/player/pause'),
     next: () => client().request('POST', '/me/player/next'),
-    prev: () => client().request('POST', '/me/player/previous'),
+    // the song starts again when Spotify does not allow going back, as on this computer
+    prev: () =>
+      client()
+        .request('POST', '/me/player/previous')
+        .catch(err => {
+          if (err.status !== 403 || !restrictedPattern.test(err.message)) {
+            throw err;
+          }
+          return seekTo(0);
+        }),
     // the Web API seeks and sets the volume to absolute values, so steps start from the current ones
     seek: async seconds => seekTo(((await current()).progress_ms || 0) / 1000 + seconds),
     seekTo,
