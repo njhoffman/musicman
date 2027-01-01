@@ -13,6 +13,7 @@ const { HttpError, readBody, sendFile } = require('./http.js');
 const { imageService } = require('./images.js');
 const { libraryService } = require('./library.js');
 const { libraryRoutes } = require('./libraryRoutes.js');
+const { playerRoutes } = require('./playerRoutes.js');
 const { smartRoutes } = require('./smart.js');
 const { downloadJobs, importJobs } = require('./download.js');
 const {
@@ -213,7 +214,9 @@ const createHandler = ({
   images = imageService(),
   // editService and artistPictures, null to leave the library pages reading only
   edits = null,
-  artistPictures = null
+  artistPictures = null,
+  // playerService, null to leave the page without its player bar
+  playback = null
 }) => {
   const baseDirectory = path.resolve(config.mpd.baseDirectory);
 
@@ -282,6 +285,7 @@ const createHandler = ({
   const routes = [
     ...libraryRoutes({ db, baseDirectory, library, images }),
     ...(edits ? editRoutes({ library, edits, artistPictures }) : []),
+    ...(playback ? playerRoutes({ playback }) : []),
     ...(smart
       ? smartRoutes({ service: smart, readBody, invalid: message => new HttpError(400, message) })
       : []),

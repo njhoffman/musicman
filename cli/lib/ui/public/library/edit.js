@@ -1,6 +1,7 @@
 import { html, useEffect, useState } from '../vendor/htm-preact.js';
 import { api } from '../dom.js';
 import { plural } from './format.js';
+import { PlayButtons } from './player.js';
 
 // songs of a preview that are listed
 const listedSongs = 200;
@@ -174,7 +175,7 @@ const Preview = ({ preview }) =>
  * The panel for the songs picked: changes are gathered, shown as before and after, and only then written.
  * edits is useEdits'; ids the songs picked.
  */
-export const PickedPanel = ({ ids, edits, onClear }) => {
+export const PickedPanel = ({ ids, edits, player, onClear }) => {
   const [changes, setChanges] = useState({});
   const [field, setField] = useState('');
   const [text, setText] = useState('');
@@ -229,6 +230,7 @@ export const PickedPanel = ({ ids, edits, onClear }) => {
   return html`<aside class="panel picked" aria-label="Edit the picked songs">
     <button type="button" class="close" onClick=${onClear}>Clear</button>
     <h2>${plural(ids.length, 'song')} picked</h2>
+    <${PlayButtons} ids=${ids} label="picked songs" player=${player} />
     <section class="tag-field">
       <h3>Rating</h3>
       <${RatingButtons}
@@ -442,6 +444,7 @@ export const useEdits = ({ version, refresh }) => {
     saving,
     message,
     act,
+    tell: setMessage,
     dismiss: () => setMessage(null),
     save: (ids, changes) => act(() => api('/api/library/edit', { ids, changes }), saved),
     putBack: (id, change) =>

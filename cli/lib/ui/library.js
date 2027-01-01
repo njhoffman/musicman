@@ -1,5 +1,6 @@
 const _ = require('lodash');
 const crypto = require('crypto');
+const { join: joinPath, resolve: resolvePath } = require('path');
 
 const { artistGroups } = require('../artists/library.js');
 const { beetsLayouts, songLayout } = require('../beets/layout.js');
@@ -246,6 +247,7 @@ const notFound = message => Object.assign(new Error(message), { status: 404 });
  * (or warm) and brought up to date by the first one after the database changed.
  */
 const libraryService = ({ db, config, startedAt = Date.now() }) => {
+  const baseDirectory = resolvePath(config.mpd.baseDirectory);
   let index = null;
   let counter = null;
   let pictures = null;
@@ -363,6 +365,15 @@ const libraryService = ({ db, config, startedAt = Date.now() }) => {
           })
         )
       };
+    },
+
+    // songs as musicman search finds them ([absolute file, fields]), in the order of ids, those gone left out
+    pairs: ids => {
+      const { songs } = current();
+      return _.map(_.compact(_.map(_.uniq(ids), id => songs.get(id))), ({ path, meta }) => [
+        joinPath(baseDirectory, path),
+        meta
+      ]);
     },
 
     // everything the library knows of a song, its fields in the order of library.tags

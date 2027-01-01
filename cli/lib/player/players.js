@@ -61,8 +61,10 @@ const songNames = (config, song) => {
   };
 };
 
-// an MPD song as a queue entry: its place (1-based), file, title, artist, and length
+// an MPD song as a queue entry: its id, place (1-based), file, title, artist, and length
 const queueEntry = (config, song) => ({
+  // MPD's own id, which stays when the queue changes around it
+  ...(song.Id ? { id: Number(song.Id) } : {}),
   position: Number(song.Pos) + 1,
   ...songNames(config, song),
   duration: Number(song.duration || song.Time) || 0
@@ -229,6 +231,9 @@ const mpdPlayer = (
       }
       return send(`setvol ${_.clamp(Math.round(percent), 0, 100)}`);
     },
+    // plays an entry of the queue, or takes it out
+    jump: id => send(`playid ${id}`),
+    remove: id => send(`deleteid ${id}`),
     // the next count songs of the queue after the one playing (from the start when stopped)
     queue: async count => {
       const status = await send('status');

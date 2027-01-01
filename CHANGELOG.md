@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- A player bar on the library pages of `musicman ui`: what MPD or Spotify plays (on another device too), play and pause,
+  skip, the place in the song, volume, shuffle and repeat, switching between the two, and going back to what played
+  before.
+- Play, Shuffle and Add to queue for a song, an album, an artist, the songs a search found, and picked songs. They do
+  what `musicman play` and `musicman add` do: play in MPD with a way back, add to the player in use.
+- The queue beside the list, where songs of MPD's queue can be played at once or removed.
+- `musicman player queue --format json` gives each song of MPD's queue its `id`.
+
 ## [1.172.0] - 2027-01-01
 
 ### Added

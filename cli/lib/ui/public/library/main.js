@@ -7,6 +7,7 @@ import { Message, PickedPanel, useEdits } from './edit.js';
 import { href, parseHash } from './format.js';
 import { HistoryPage } from './history.js';
 import { Note } from './parts.js';
+import { PlayerBar, QueuePanel, usePlayer } from './player.js';
 import { SongPanel } from './song.js';
 import { SongsPage } from './songs.js';
 
@@ -75,6 +76,8 @@ const App = () => {
   const [hash, replace] = useHash();
   const [version, refresh] = useVersion();
   const edits = useEdits({ version, refresh });
+  const player = usePlayer(edits.tell);
+  const [queueOpen, setQueueOpen] = useState(false);
   const [song, setSong] = useState(null);
   const [picked, setPicked] = useState(() => new Set());
   const pickedIds = useMemo(() => [...picked], [picked]);
@@ -102,18 +105,24 @@ const App = () => {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
+  // one panel at a time beside the list
+  const open = id => {
+    setQueueOpen(false);
+    setSong(id);
+  };
   const onPick = (ids, on) => {
     const next = new Set(picked);
     ids.forEach(id => (on ? next.add(id) : next.delete(id)));
     setPicked(next);
     // the panel is for one song or for the picked ones
-    setSong(null);
+    open(null);
   };
   const shared = {
     version,
     edits,
-    selected: song,
-    onOpen: id => setSong(id === song ? null : id),
+    player,
+    selected: queueOpen ? null : song,
+    onOpen: id => open(id === song && !queueOpen ? null : id),
     picked,
     onPick
   };
@@ -153,27 +162,46 @@ const App = () => {
         }
       </main>
       ${
+        queueOpen &&
+        html`<${QueuePanel}
+          key="queue"
+          player=${player}
+          onOpen=${open}
+          onClose=${() => setQueueOpen(false)}
+        />`
+      }
+      ${
+        !queueOpen &&
         song !== null &&
         html`<${SongPanel}
           key="panel"
           id=${song}
           version=${version}
           edits=${edits}
+          player=${player}
           onClose=${() => setSong(null)}
         />`
       }
       ${
+        !queueOpen &&
         song === null &&
         picked.size > 0 &&
         html`<${PickedPanel}
           key="picked"
           ids=${pickedIds}
           edits=${edits}
+          player=${player}
           onClear=${() => setPicked(new Set())}
         />`
       }
     </div>
-    <${Message} edits=${edits} />`;
+    <${Message} edits=${edits} />
+    <${PlayerBar}
+      player=${player}
+      queueOpen=${queueOpen}
+      onQueue=${() => setQueueOpen(!queueOpen)}
+      onOpen=${open}
+    />`;
 };
 
 const root = document.getElementById('app');

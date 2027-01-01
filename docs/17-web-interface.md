@@ -1,7 +1,7 @@
 # Web interface
 
 `musicman ui` at `http://127.0.0.1:6660/`: what the command line does, where a page does it as well or better.
-Agreed on 2027-01-01; built in phases, each a release. Status: phase 2.
+Agreed on 2027-01-01; built in phases, each a release. Status: phase 3.
 
 ## Decisions
 
@@ -77,6 +77,27 @@ Agreed on 2027-01-01; built in phases, each a release. Status: phase 2.
 | POST `/api/history/ID/undo`                          | undoes a run                               |
 | POST `/api/pictures/ID/ban`, `/unban`                | bans a picture, or takes that back         |
 | POST `/api/library/artists/KEY/look-up`, `/pictures` | looks for pictures; adds one (base64)      |
+
+## How phase 3 works
+
+- **Commands** (`ui/player.js`) run `musicman player` with the songs given, so the page has its rules: Play goes to MPD
+  as a side trip (whatever plays is remembered, and returned to when the songs end), Add to queue to the player in use.
+  Play keeps the order of the list; `player.search.order` is for searches typed in a terminal. They run one at a time.
+- **The bar** asks every 2 seconds while its tab is visible, and moves the time on by itself in between. Spotify on
+  another device is asked through the Web API, at most every 15 seconds or after a command.
+- **The player shown** is the one that plays, else of two paused ones the one that played last. A command names it, so
+  it never reaches the other one.
+- **The queue** is MPD's next 200 songs, by MPD's own ids, or the about 20 Spotify tells. Spotify has no way to remove
+  one or jump to it. At most 50 songs are added to Spotify's queue at a time, a request each.
+
+| Route                                       | Does                                                              |
+| ------------------------------------------- | ----------------------------------------------------------------- |
+| `/api/player`                               | both players, the one in use, and the way back                    |
+| `/api/player/queue?source=`                 | what comes next in `mpd` or `spotify`                             |
+| POST `/api/player/control`                  | `{ source, remote, action, value }`: toggle, next, seek, vol, ... |
+| POST `/api/player/play`, `/add`             | `{ ids, label, shuffle }`: plays songs, or adds them              |
+| POST `/api/player/back`                     | goes back to what played before                                   |
+| POST `/api/player/queue/ID/jump`, `/remove` | plays a song of MPD's queue, or takes it out                      |
 
 ## Routes of phase 1
 

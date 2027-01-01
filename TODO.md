@@ -357,7 +357,7 @@ Spec: `docs/17-web-interface.md`.
       artists, covers and artist pictures in `musicman ui`, read-only, and the page as a user service.
 - [x] **Edit tags and ratings in the page.** (p2) [feature] (added 2027-01-01) (done 2027-01-01 09:52) Phase 2: one song or many, a before/after
       preview for many, each edit one run to undo, the history of a song; paths that change when beets sorts.
-- [ ] **Control the players from the page.** (p2) [feature] (added 2027-01-01) Phase 3: a bar for MPD and Spotify, the
+- [x] **Control the players from the page.** (p2) [feature] (added 2027-01-01) (done 2027-01-01 10:14) Phase 3: a bar for MPD and Spotify, the
       queue, play and add songs, albums and searches, going back.
 - [ ] **Playlists in the page.** (p2) [feature] (added 2027-01-01) Phase 4: smart, MPD and Spotify playlists in one section,
       and hand-made ones to reorder, kept as MPD playlists with an optional copy on Spotify.

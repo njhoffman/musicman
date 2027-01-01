@@ -64,13 +64,13 @@ describe('Menu players', () => {
       const { sent, connect } = fakeConnect({
         status: 'state: play\nsong: 4\nplaylistlength: 9\n',
         playlistinfo:
-          'file: a/b.mp3\nTitle: B\nArtist: X\nduration: 61.2\nPos: 5\nfile: c.mp3\nPos: 6\nTime: 30\n'
+          'file: a/b.mp3\nTitle: B\nArtist: X\nduration: 61.2\nPos: 5\nId: 12\nfile: c.mp3\nPos: 6\nTime: 30\n'
       });
       expect(await mpdPlayer(config, { connect }).queue(2)).to.deep.equal({
         length: 9,
         current: 5,
         tracks: [
-          { position: 6, file: '/music/a/b.mp3', title: 'B', artist: 'X', duration: 61.2 },
+          { id: 12, position: 6, file: '/music/a/b.mp3', title: 'B', artist: 'X', duration: 61.2 },
           { position: 7, file: '/music/c.mp3', title: 'c', artist: '', duration: 30 }
         ]
       });

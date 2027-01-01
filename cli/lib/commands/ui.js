@@ -2,7 +2,7 @@ const _ = require('lodash');
 
 const { getFilteredFiles, reportErrors } = require('./common.js');
 const { openLibrary } = require('../db/index.js');
-const { spotifyPlayer } = require('../player/players.js');
+const { mpdPlayer, spotifyConnectPlayer, spotifyPlayer } = require('../player/players.js');
 const { createClient } = require('../spotify/api.js');
 const { appTokenGetter, readTokens, userAccessToken } = require('../spotify/auth.js');
 const { getCredentials, missingCredentials, tokenPath } = require('../spotify/credentials.js');
@@ -15,6 +15,7 @@ const { artistPictures } = require('../ui/artistPictures.js');
 const { editService } = require('../ui/edit.js');
 const { pruneThumbs } = require('../ui/images.js');
 const { libraryService } = require('../ui/library.js');
+const { playerService } = require('../ui/player.js');
 const { smartService } = require('../smart/service.js');
 const { createHandler, startServer } = require('../ui/server.js');
 const logger = require('../utils/logger.js');
@@ -86,6 +87,13 @@ const uiCommand = async ({
     actions,
     edits: editService({ db, config, library, recorded: actions.recorded, getUserClient }),
     artistPictures: artistPictures({ db, config, env }),
+    playback: playerService({
+      db,
+      config,
+      library,
+      client: userClient,
+      players: [player, mpdPlayer(config), spotifyConnectPlayer({ client: userClient })]
+    }),
     getClient,
     librarySongs: async () =>
       songTargets(

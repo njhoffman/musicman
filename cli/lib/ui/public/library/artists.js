@@ -2,6 +2,7 @@ import { html, useMemo } from '../vendor/htm-preact.js';
 import { api } from '../dom.js';
 import { includesText, pictureUrl, plural, sortBy } from './format.js';
 import { AlbumCard, ArtistCard, Image, Note, TrackTable, pending, useApi } from './parts.js';
+import { PlayButtons } from './player.js';
 
 const sorts = {
   name: { label: 'Name' },
@@ -150,7 +151,7 @@ const Pictures = ({ artist, edits }) => {
   </section>`;
 };
 
-export const ArtistPage = ({ id, version, selected, onOpen, picked, onPick, edits }) => {
+export const ArtistPage = ({ id, version, selected, onOpen, picked, onPick, edits, player }) => {
   const state = useApi(`/api/library/artists/${id}`, version);
   const artist = state.data && state.data.key === id ? state.data : null;
   if (!artist) {
@@ -182,6 +183,11 @@ export const ArtistPage = ({ id, version, selected, onOpen, picked, onPick, edit
     }
     <section>
       <h2>Songs</h2>
+      <${PlayButtons}
+        ids=${artist.tracks.map(track => track.id)}
+        label=${artist.name}
+        player=${player}
+      />
       <${TrackTable}
         tracks=${artist.tracks}
         selected=${selected}

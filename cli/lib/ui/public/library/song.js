@@ -3,6 +3,7 @@ import { FieldsForm, RatingButtons, Tags } from './edit.js';
 import { clock, coverUrl, href } from './format.js';
 import { SongHistory } from './history.js';
 import { Image, pending, useApi } from './parts.js';
+import { PlayButtons } from './player.js';
 
 // fields that musicman fills in by itself, folded away below the tags set by hand
 const isFilledIn = name => /^(sp|es|mx|rb)_/.test(name);
@@ -17,7 +18,7 @@ const Fields = ({ fields }) =>
     )}
   </dl>`;
 
-const SongBody = ({ song, version, edits, onClose }) => {
+const SongBody = ({ song, version, edits, player, onClose }) => {
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState(false);
   const save = changes => edits.save([song.id], changes);
@@ -44,6 +45,7 @@ const SongBody = ({ song, version, edits, onClose }) => {
         <a href=${href('albums', song.albumKey)} onClick=${onClose}>${song.album}</a>
       </p>`
     }
+    <${PlayButtons} ids=${[song.id]} label=${song.title} player=${player} />
     <${RatingButtons}
       value=${song.rating}
       max=${edits.ratingMax}
@@ -101,7 +103,7 @@ const SongBody = ({ song, version, edits, onClose }) => {
 };
 
 // the panel beside a list with everything known of a song
-export const SongPanel = ({ id, version, edits, onClose }) => {
+export const SongPanel = ({ id, version, edits, player, onClose }) => {
   const state = useApi(`/api/library/songs/${id}`, version);
   const close = useRef(null);
   // what had the focus (the song's row) gets it back
@@ -124,6 +126,7 @@ export const SongPanel = ({ id, version, edits, onClose }) => {
             song=${song}
             version=${version}
             edits=${edits}
+            player=${player}
             onClose=${onClose}
           />`
         : pending({ ...state, data: null })

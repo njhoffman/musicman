@@ -8,6 +8,7 @@ import {
 } from '../vendor/htm-preact.js';
 import { clock, coverUrl, plural, sortBy, termsOf, toggleTerm } from './format.js';
 import { Image, Note, Pick, Rating, pending, useApi } from './parts.js';
+import { PlayButtons } from './player.js';
 
 // the height of a row in library.css, and the rows drawn beyond those in view
 const rowHeight = 48;
@@ -169,7 +170,16 @@ const Rows = ({ songs, list, selected, onOpen, picked, onPick }) => {
   </div>`;
 };
 
-export const SongsPage = ({ params, version, selected, onOpen, picked, onPick, onParams }) => {
+export const SongsPage = ({
+  params,
+  version,
+  selected,
+  onOpen,
+  picked,
+  onPick,
+  onParams,
+  player
+}) => {
   const query = params.q || '';
   const sort = params.sort || 'artist';
   const descending = params.desc === '1';
@@ -198,6 +208,7 @@ export const SongsPage = ({ params, version, selected, onOpen, picked, onPick, o
     () => (state.data ? sortBy(state.data.songs, sort, descending) : []),
     [state.data, sort, descending]
   );
+  const ids = useMemo(() => songs.map(({ id }) => id), [songs]);
   const terms = termsOf(query);
 
   return html`<div class="songs">
@@ -217,6 +228,7 @@ export const SongsPage = ({ params, version, selected, onOpen, picked, onPick, o
         placeholder="Artist or title, or mood:Chill rating:4.5 ~genre:Rock"
         aria-label="Search songs"
       />
+      <${PlayButtons} ids=${ids} label=${query || 'the library'} player=${player} />
       <span role="status">${state.data && plural(songs.length, 'song')}</span>
     </form>
     <div class="facets" role="group" aria-label="Filters">

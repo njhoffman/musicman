@@ -1,6 +1,7 @@
 import { html, useMemo } from '../vendor/htm-preact.js';
 import { clock, coverUrl, href, includesText, plural, sortBy } from './format.js';
 import { AlbumCard, Image, Note, Rating, TrackTable, pending, useApi } from './parts.js';
+import { PlayButtons } from './player.js';
 
 const sorts = {
   artist: { label: 'Artist' },
@@ -67,7 +68,7 @@ export const AlbumsPage = ({ params, version, onParams }) => {
     }`;
 };
 
-export const AlbumPage = ({ id, version, selected, onOpen, picked, onPick }) => {
+export const AlbumPage = ({ id, version, selected, onOpen, picked, onPick, player }) => {
   const state = useApi(`/api/library/albums/${id}`, version);
   const album = state.data && state.data.key === id ? state.data : null;
   if (!album) {
@@ -94,6 +95,11 @@ export const AlbumPage = ({ id, version, selected, onOpen, picked, onPick }) => 
           <span>${clock(length)}</span>
           <${Rating} value=${album.rating} />
         </p>
+        <${PlayButtons}
+          ids=${album.tracks.map(track => track.id)}
+          label=${album.name}
+          player=${player}
+        />
       </div>
     </header>
     <${TrackTable}

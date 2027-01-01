@@ -308,6 +308,8 @@ describe('musicman ui library', () => {
     let loaded = 0;
     let posts;
     let posted;
+    let playing;
+    let queue;
 
     const until = async (test, what) => {
       for (let i = 0; i < 200; i += 1) {
@@ -334,6 +336,12 @@ describe('musicman ui library', () => {
       dom.window.scrollTo = () => {};
       const answer = url => {
         const { pathname, searchParams } = new URL(url, 'http://127.0.0.1');
+        if (pathname === '/api/player') {
+          return playing;
+        }
+        if (pathname === '/api/player/queue') {
+          return queue;
+        }
         const [list, key] = pathname.replace('/api/library/', '').split('/');
         const query = searchParams.get('q') || '';
         return {
@@ -398,6 +406,44 @@ describe('musicman ui library', () => {
         Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
       );
       posts = [];
+      const shared = {
+        name: 'MPD',
+        remote: false,
+        volume: 40,
+        shuffle: 'off',
+        repeat: 'off',
+        shuffleModes: ['off', 'on'],
+        repeatModes: ['off', 'playlist', 'back']
+      };
+      playing = {
+        active: 'mpd',
+        players: [
+          {
+            ...shared,
+            source: 'mpd',
+            state: 'playing',
+            queue: { position: 1, length: 3 },
+            track: { title: 'Soon', artist: 'Low', position: 61, duration: 200, songId: ids.second }
+          },
+          {
+            ...shared,
+            source: 'spotify',
+            name: 'Spotify',
+            state: 'paused',
+            shuffle: 'smart',
+            track: { title: 'Elsewhere', artist: 'X', position: 5, duration: 90, songId: null }
+          }
+        ],
+        back: null
+      };
+      queue = {
+        source: 'mpd',
+        length: 3,
+        current: 1,
+        tracks: [
+          { id: 7, position: 2, title: 'Home', artist: 'Low', duration: 100, songId: ids.tenth }
+        ]
+      };
       posted = () => ({ runId: 'run-9', changed: 1, unchanged: 0, failed: [], sorted: [] });
       loaded += 1;
       const url = pathToFileURL(path.join(publicDirectory, 'library', 'main.js')).href;
@@ -562,6 +608,100 @@ describe('musicman ui library', () => {
       expect($('.run').textContent).to.include('edit 2 songs mood=+Dark');
       expect(all('.run')[1].textContent).to.include('changed Spotify playlists');
       expect(all('.run .action')).to.have.lengthOf(1);
+    });
+
+    it('should show what plays and control the player shown', async () => {
+      await until(() => $('.now .title'), 'the song');
+      expect($('.now .title').textContent).to.contain('Soon');
+      expect($('.time').textContent).to.match(/1:0\d.*3:20/s);
+      posted = () => ({ ...playing, players: [{ ...playing.players[0], state: 'paused' }] });
+      $('[aria-label="Pause"]').click();
+      await until(() => $('.transport [aria-label="Play"]'), 'the play button');
+      const control = { source: 'mpd', remote: false };
+      expect(posts).to.deep.equal([['/api/player/control', { ...control, action: 'toggle' }]]);
+
+      posted = () => playing;
+      const time = $('[aria-label="Position in the song"]');
+      time.value = '90';
+      time.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+      await until(() => /1:30/.test($('.time').textContent), 'the time moved to');
+      expect(posts).to.have.lengthOf(1);
+      time.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+      await until(() => posts.length === 2 && all('.choice button')[1], 'both players');
+      expect(posts[1][1]).to.deep.equal({ ...control, action: 'seek', value: 90 });
+
+      all('.choice button')[1].click();
+      await until(() => /Elsewhere/.test($('.now').textContent), 'the other player');
+      expect($('.settings select').value).to.equal('smart');
+      $('[aria-label="Next song"]').click();
+      await until(() => posts.length === 3, 'the command');
+      expect(posts[2][1]).to.deep.equal({ source: 'spotify', remote: false, action: 'next' });
+    });
+
+    it('should play and add an album, the songs found, and the picked ones', async () => {
+      posted = () => ({ ...playing, done: { source: 'mpd', count: 2 } });
+      const press = async text => {
+        const button = await until(
+          () =>
+            all('main .play button, .panel .play button').find(
+              el => el.textContent.trim() === text && !el.disabled
+            ),
+          text
+        );
+        const sent = posts.length;
+        button.click();
+        await until(() => posts.length > sent && $('.message p'), 'the message');
+        return posts.at(-1);
+      };
+      const album = [ids.second, ids.tenth];
+      go(`#/albums/${library.albums().find(({ name }) => name === 'Secret Name').key}`);
+      await until(() => $('.album .play'), 'the album');
+      expect(await press('Play')).to.deep.equal([
+        '/api/player/play',
+        { ids: album, label: 'Secret Name', shuffle: false }
+      ]);
+      await until(() => /Playing 2 songs in MPD/.test($('.message').textContent), 'what plays');
+      expect((await press('Shuffle'))[1]).to.include({ shuffle: true });
+      go('#/songs?q=mood:Calm&sort=title');
+      await until(() => $('.songs .row'), 'the songs');
+      expect(await press('Add to queue')).to.deep.equal([
+        '/api/player/add',
+        { ids: [ids.tenth, ids.second] }
+      ]);
+      await until(
+        () => /Added 2 songs to the MPD queue/.test($('.message').textContent),
+        'the add'
+      );
+      posted = () => {
+        throw new Error('MPD is not running');
+      };
+      await press('Play');
+      await until(
+        () => $('.message .error') && /MPD is not running/.test($('.message .error').textContent),
+        'the error'
+      );
+    });
+
+    it('should list the queue, play and remove its songs, and go back', async () => {
+      playing.back = { source: 'spotify', artist: 'X', title: 'Before' };
+      // asks again, as when the tab is shown
+      dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange'));
+      const button = text => all('.player button').find(el => el.textContent.trim() === text);
+      (await until(() => button('Go back') && button('Queue'), 'the bar')).click();
+      await until(() => $('.queue li'), 'the queue');
+      expect($('.queue').textContent).to.match(
+        /Before this: X - Before, in Spotify.*Home.*And 1 more song/s
+      );
+      posted = () => playing;
+      queue = { ...queue, length: 2, tracks: [] };
+      $('[aria-label="Remove Home from the queue"]').click();
+      await until(() => /Nothing. Add songs/.test($('.queue').textContent), 'the empty queue');
+      button('Go back').click();
+      await until(() => posts.length === 2, 'both commands');
+      expect(posts.map(([url]) => url)).to.deep.equal([
+        '/api/player/queue/7/remove',
+        '/api/player/back'
+      ]);
     });
 
     it('should say so when nothing matches, or an album is gone', async () => {

@@ -220,6 +220,8 @@ lists the checks and repairs.
 the library: albums, artists with their pictures, and songs with the filters of `musicman search`.
 Ratings, tags and other fields are edited there, one song or many at once, and its History page undoes the runs of every
 command ([docs/17-web-interface.md](docs/17-web-interface.md)).
+The bar at its foot controls MPD and Spotify, and songs, albums, artists and searches have Play, Shuffle and Add to
+queue, which work as `musicman play` and `musicman add`.
 
 Its Spotify page (`/spotify.html`) lists the Spotify
 matches waiting for review, accepted in review, and rejected; picking a song shows the local file and the
